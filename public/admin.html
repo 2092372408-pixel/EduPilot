@@ -1,181 +1,498 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <script src="ui-en.js"></script>
-  <script src="i18n.js"></script>
-  <script src="settings.js"></script>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title data-ui="EduPilot · 运行后台">EduPilot · 运行后台</title>
-<style>
-  :root {
-    --bg: #fafafa; --panel: #ffffff; --border: #e3e6ea; --text: #2c2c2a; --text-2: #6b6b66;
-    --primary: #404040; --primary-light: #f1f1f1; --ok: #3b6d11; --ok-light: #eaf3de;
-    --warn: #854f0b; --warn-light: #fdf3e3; --purple: #626262; --purple-light: #f1f1f1;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); }
-  header { background: var(--panel); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; align-items: center; gap: 14px; position: sticky; top: 0; z-index: 10; }
-  header h1 { font-size: 16px; }
-  header .badge { font-size: 12px; background: var(--ok-light); color: var(--ok); border: 1px solid var(--ok); padding: 2px 10px; border-radius: 999px; }
-  header .right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
-  button { font: inherit; border: 1px solid var(--border); background: var(--panel); border-radius: 8px; padding: 6px 14px; cursor: pointer; font-size: 13px; }
-  button:hover { border-color: var(--primary); color: var(--primary); }
-  button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
-  .layout { display: flex; height: calc(100vh - 57px); }
-  .sidebar { width: 280px; border-right: 1px solid var(--border); background: var(--panel); overflow-y: auto; padding: 12px; }
-  .sidebar .title { font-size: 12px; color: var(--text-2); margin-bottom: 8px; }
-  .sess-item { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; cursor: pointer; }
-  .sess-item:hover, .sess-item.active { border-color: var(--primary); background: var(--primary-light); }
-  .sess-item .id { font-weight: 600; font-size: 13px; font-family: monospace; }
-  .sess-item .meta { font-size: 11px; color: var(--text-2); margin-top: 4px; }
-  .main { flex: 1; overflow-y: auto; padding: 20px; }
-  .empty { color: var(--text-2); text-align: center; margin-top: 80px; font-size: 14px; }
-  .turn { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
-  .turn-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-  .turn-head .time { font-size: 12px; color: var(--text-2); font-family: monospace; }
-  .chip { font-size: 12px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); }
-  .chip.agent { background: var(--purple-light); color: var(--purple); border-color: var(--purple); }
-  .chip.intent { background: var(--primary-light); color: var(--primary); border-color: var(--primary); }
-  .chip.phase { background: var(--ok-light); color: var(--ok); border-color: var(--ok); }
-  .chip.dur { background: var(--warn-light); color: var(--warn); border-color: var(--warn); }
-  /* 图路径可视化 */
-  .path { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0 12px; }
-  .path .node { font-size: 12px; padding: 4px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border); }
-  .path .node.start { background: var(--purple-light); color: var(--purple); border-color: var(--purple); }
-  .path .node.worker { background: var(--primary-light); color: var(--primary); border-color: var(--primary); font-weight: 600; }
-  .path .node.end { background: var(--ok-light); color: var(--ok); border-color: var(--ok); }
-  .path .arrow { color: var(--text-2); font-size: 12px; }
-  /* 工具链 */
-  .tools { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
-  .tool { font-size: 11.5px; font-family: monospace; background: var(--warn-light); color: var(--warn); border: 1px solid var(--warn); border-radius: 6px; padding: 2px 8px; }
-  .tool.err { background: #fdeaea; color: #a53f3f; border-color: #a53f3f; }
-  .detail { font-size: 12px; color: var(--text-2); line-height: 1.8; }
-  .detail code { background: #f1f1f1; padding: 1px 5px; border-radius: 4px; font-size: 11px; }
-  .steps { font-size: 12px; color: var(--text-2); margin-top: 6px; }
-  .steps div { padding: 2px 0; }
-  .steps .ok { color: var(--ok); }
-  .sect { font-size: 12px; color: var(--text-2); margin: 10px 0 4px; font-weight: 600; }
-  .msg { font-size: 12.5px; padding: 8px 12px; border-radius: 8px; margin: 4px 0; }
-  .msg.user { background: var(--primary-light); color: var(--primary); }
-  .msg.bot { background: #f4f4f4; color: var(--text); }
-  .msg.bot .preview { display: block; white-space: pre-wrap; font-size: 12px; color: var(--text-2); }
-  .main { min-width: 0; overflow-wrap: anywhere; }
-  .sess-item .id { overflow-wrap: anywhere; }
-  :focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
-  @media (max-width: 760px) {
-    header { flex-wrap: wrap; gap: 8px; padding: 12px; }
-    header .right { margin-left: 0; flex-wrap: wrap; }
-    .layout { height: auto; flex-direction: column; }
-    .sidebar { width: 100%; max-height: 220px; border-right: 0; border-bottom: 1px solid var(--border); }
-    .main { padding: 12px; }
-  }
-</style>
+  <script src="/ui-en.js?v=4"></script>
+  <script src="/i18n.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EduPilot · 运行与监控后台</title>
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #fafafa; --panel: #ffffff; --text: #111111; --text-2: #52525b; --text-3: #71717a;
+      --border: #e4e4e7; --border-strong: #d4d4d8;
+      --ok: #15803d; --ok-bg: #ecfdf5; --ok-bd: #bbf7d0;
+      --warn: #b45309; --warn-bg: #fffbeb; --warn-bd: #fde68a;
+      --err: #b91c1c; --err-bg: #fef2f2; --err-bd: #fecaca;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+    }
+    .hidden { display: none !important; }
+    .topbar {
+      height: 52px; padding: 0 24px; background: var(--panel); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; position: sticky; top: 0; z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { font-size: 15px; font-weight: 620; letter-spacing: -.3px; }
+    .health-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px;
+      border-radius: 999px; font-size: 11.5px; border: 1px solid var(--border); background: var(--bg); color: var(--text-2);
+    }
+    .health-pill.is-ok { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok); }
+    .health-pill.is-err { background: var(--err-bg); border-color: var(--err-bd); color: var(--err); }
+    .health-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      height: 30px; padding: 0 11px; border: 1px solid var(--border-strong); border-radius: 4px;
+      background: var(--panel); color: var(--text); font: inherit; font-size: 12px; font-weight: 500;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover:not(:disabled) { background: var(--bg); border-color: #a1a1aa; }
+    .btn-primary { background: #111111; border-color: #111111; color: #ffffff; }
+    .btn-primary:hover:not(:disabled) { background: #27272a; border-color: #27272a; }
+    .btn-danger { color: var(--err); border-color: var(--err-bd); }
+    .btn-danger:hover:not(:disabled) { background: var(--err-bg); }
+    .btn:disabled { opacity: .5; cursor: wait; }
+
+    .shell { max-width: 1240px; margin: 0 auto; padding: 20px 24px 40px; }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      background: var(--panel); border: 1px solid var(--border); border-radius: 4px; margin-bottom: 16px;
+    }
+    .kpi { padding: 14px 16px; }
+    .kpi + .kpi { border-left: 1px solid var(--border); }
+    .kpi-label { font-size: 11.5px; color: var(--text-3); margin-bottom: 5px; }
+    .kpi-val { font-size: 19px; font-weight: 620; letter-spacing: -.3px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 11px; color: var(--text-2); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+    .tab {
+      padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+      background: transparent; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+    .tab:hover { color: var(--text); }
+    .tab[aria-selected="true"] { color: var(--text); font-weight: 600; border-bottom-color: #111111; }
+
+    .diag-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 14px 16px; }
+    .diag-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .diag-name { font-size: 13px; font-weight: 580; }
+    .badge {
+      display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 3px;
+      font-size: 11px; font-weight: 550; border: 1px solid var(--border); background: var(--bg); color: var(--text-2);
+    }
+    .badge.ok { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok); }
+    .badge.warn { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn); }
+    .badge.error { background: var(--err-bg); border-color: var(--err-bd); color: var(--err); }
+    .diag-detail { font-size: 12px; color: var(--text-2); line-height: 1.5; }
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .toolbar select, .toolbar input {
+      height: 30px; padding: 0 9px; border: 1px solid var(--border-strong); border-radius: 4px;
+      background: var(--panel); color: var(--text); font: inherit; font-size: 12px;
+    }
+    .alert-list, .log-list { display: flex; flex-direction: column; gap: 8px; }
+    .alert-row {
+      background: var(--panel); border: 1px solid var(--border); border-left-width: 3px;
+      border-radius: 4px; padding: 11px 14px;
+    }
+    .alert-row.is-error { border-left-color: var(--err); }
+    .alert-row.is-warn { border-left-color: var(--warn); }
+    .alert-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; font-size: 11.5px; color: var(--text-3); }
+    .alert-msg { font-size: 13px; font-weight: 500; line-height: 1.5; }
+    .alert-hint { font-size: 12px; color: var(--text-2); margin-top: 4px; }
+
+    .split { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 14px; align-items: start; }
+    .table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; overflow-x: auto; margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { font-size: 11.5px; font-weight: 600; color: var(--text-3); background: var(--bg); }
+    tr:last-child td { border-bottom: 0; }
+    .sess-list { max-height: 520px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+    .sess-btn {
+      width: 100%; text-align: left; padding: 8px 10px; border: 1px solid transparent; border-radius: 4px;
+      background: transparent; cursor: pointer; font: inherit; color: var(--text);
+    }
+    .sess-btn:hover { background: var(--bg); }
+    .sess-btn.active { background: #f4f4f5; border-color: var(--border-strong); }
+    .sess-id { font-size: 12px; font-weight: 580; font-family: ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sess-meta { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+
+    .turn { padding: 10px 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel); margin-bottom: 8px; }
+    .turn-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; font-size: 11.5px; color: var(--text-2); }
+    .path { font-size: 11px; color: var(--text-3); font-family: ui-monospace, monospace; margin-bottom: 6px; }
+    .empty { text-align: center; color: var(--text-3); font-size: 12.5px; padding: 32px 12px; }
+    .gate-card { max-width: 380px; margin: 72px auto; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 24px; }
+    .gate-card h2 { font-size: 16.5px; font-weight: 620; margin-bottom: 6px; }
+    .gate-card p { font-size: 12.5px; color: var(--text-2); line-height: 1.55; margin-bottom: 14px; }
+    .gate-card input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 4px; font: inherit; margin-bottom: 10px; }
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .kpi + .kpi { border-left: 0; border-top: 1px solid var(--border); }
+      .split { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 <body>
-<header>
-  <h1 data-ui="EduPilot · 运行后台">EduPilot · 运行后台</h1>
-  <span class="badge" data-ui="LangGraph 轨迹观测">LangGraph 轨迹观测</span>
-  <span id="health" class="badge" style="background:var(--purple-light);color:var(--purple);border-color:var(--purple)" data-ui="检测中…">检测中…</span>
-  <div class="right">
-    <a href="/" target="_blank"><button data-ui="打开对话页">打开对话页</button></a>
-    <button onclick="showLogs()" data-ui="运行日志">运行日志</button>
-    <button id="refreshBtn" class="primary" data-ui="刷新">刷新</button>
-  </div>
-</header>
-<div class="layout">
-  <div class="sidebar">
-    <div class="title" data-ui="会话列表（按最近活动排序）">会话列表（按最近活动排序）</div>
-    <div id="sessList"><div class="empty" data-ui="加载中…">加载中…</div></div>
-  </div>
-  <div class="main" id="detail"><div class="empty" data-ui="← 选择一个会话查看运行轨迹">← 选择一个会话查看运行轨迹</div></div>
-</div>
-<script>
-const $ = (id) => document.getElementById(id);
-let currentSession = null;
-let timer = null;
+  <header class="topbar">
+    <div class="brand">
+      <img src="/logo-mark.png" alt="EduPilot" width="22" height="22" />
+      <h1>EduPilot · 运行与监控后台</h1>
+      <span id="healthPill" class="health-pill"><span class="health-dot"></span><span>检测中…</span></span>
+    </div>
+    <div class="top-actions">
+      <button id="refreshBtn" class="btn" type="button">刷新</button>
+      <a class="btn" href="/">返回学习端</a>
+      <button id="adminLogoutBtn" class="btn hidden" type="button">退出</button>
+    </div>
+  </header>
 
-/** 运行日志（服务端留存，排查工具报错/断连） */
-async function showLogs() {
-  const detail = $('detail');
-  const r = await eduFetch('/api/logs?n=60').catch(() => null);
-  if (!r) { detail.innerHTML = ui("<div class=\"empty\">无法读取日志</div>"); return; }
-  const d = await r.json();
-  detail.innerHTML = `${ui("\n    <div style=\"display:flex;align-items:center;gap:12px;margin-bottom:14px\">\n      <h2 style=\"font-size:16px\">运行日志（服务端留存 · 最近 ")}${d.logs.length}${ui(" 条）</h2>\n      <button onclick=\"refresh()\">刷新</button>\n    </div>\n    ")}${d.logs.map((lg) => `
-      <div class="turn" style="padding:10px 14px">
-        <div class="turn-head">
-          <span class="time">${(lg.at || '').slice(5, 19).replace('T', ' ')}</span>
-          <span class="chip" style="border-color:${lg.level === 'error' ? '#a53f3f' : lg.level === 'warn' ? '#854f0b' : '#3b6d11'};color:${lg.level === 'error' ? '#a53f3f' : lg.level === 'warn' ? '#854f0b' : '#3b6d11'}">${lg.level}</span>
-          <span class="chip intent">${lg.tag}</span>
+  <div id="adminGate" class="gate-card hidden">
+    <h2>管理员验证</h2>
+    <p>请输入部署时配置的管理员口令（<code>EDUOWL_ADMIN_TOKEN</code> 或 <code>EDUOWL_AUTH_TOKEN</code>）以查看系统告警、账号与运行记录。</p>
+    <div id="gateErr" class="badge error hidden" style="margin-bottom:10px;display:block;padding:6px 10px;"></div>
+    <form id="gateForm">
+      <input id="gateTokenInput" type="password" placeholder="输入管理员口令" required />
+      <button class="btn btn-primary" style="width:100%;height:36px;justify-content:center;" type="submit">验证并进入后台</button>
+    </form>
+  </div>
+
+  <main id="adminMain" class="shell hidden">
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab" data-pane="paneAlerts" aria-selected="true" type="button">告警与健康</button>
+      <button class="tab" data-pane="paneUsers" aria-selected="false" type="button">用户与会话</button>
+      <button class="tab" data-pane="paneLogs" aria-selected="false" type="button">运行日志</button>
+      <button class="tab" data-pane="paneDeploy" aria-selected="false" type="button">部署与安全</button>
+    </nav>
+
+    <section id="paneAlerts" class="pane">
+      <div id="diagGrid" class="diag-grid"></div>
+      <div class="card">
+        <div class="toolbar">
+          <strong style="font-size:13.5px;margin-right:auto;">结构化告警记录</strong>
+          <select id="alertCategory">
+            <option value="all">全部类别</option>
+            <option value="web_search">联网检索</option>
+            <option value="llm">模型接口</option>
+            <option value="network">网络异常</option>
+            <option value="sandbox">Python 沙箱</option>
+            <option value="auth">鉴权/防跨站</option>
+            <option value="rate_limit">频率限制</option>
+            <option value="system">系统异常</option>
+          </select>
+          <select id="alertSeverity">
+            <option value="all">全部级别</option>
+            <option value="error">仅错误 (error)</option>
+            <option value="warn">仅告警 (warn)</option>
+          </select>
         </div>
-        <div class="detail" style="margin-top:6px">${lg.msg || ''}</div>
-        ${lg.data ? `<div class="detail" style="margin-top:4px;word-break:break-all"><code>${JSON.stringify(lg.data).slice(0, 300)}</code></div>` : ''}
-      </div>`).join('') || ui("<div class=\"empty\">暂无日志</div>")}`;
-}
+        <div id="alertList" class="alert-list"></div>
+      </div>
+    </section>
 
-async function loadSessions() {
-  try {
-    const r = await eduFetch('/api/sessions');
-    const d = await r.json();
-    const list = $('sessList');
-    if (!d.sessions.length) { list.innerHTML = ui("<div class=\"empty\">暂无会话，先去对话页发几条消息</div>"); return; }
-    list.innerHTML = d.sessions.map((s) => `
-      <div class="sess-item ${s.id === currentSession ? 'active' : ''}" onclick="select('${s.id}')">
-        <div class="id">${s.id}</div>
-        <div class="meta">${s.turns}${ui(" 轮 · 最后: ")}${s.lastIntent || '-'} @ ${(s.lastAgent || {}).name || '-'}</div>
-      </div>`).join('');
-  } catch (e) {
-    $('sessList').innerHTML = ui("<div class=\"empty\">⚠️ 无法连接服务</div>");
-  }
-}
+    <section id="paneUsers" class="pane hidden">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>用户名</th><th>邮箱</th><th>显示昵称</th><th>角色</th><th>状态</th><th>最近登录</th><th>操作</th></tr>
+          </thead>
+          <tbody id="userRows"></tbody>
+        </table>
+      </div>
+      <div class="split">
+        <div class="card">
+          <div class="toolbar"><strong style="font-size:13px;">学习会话列表</strong></div>
+          <div id="sessList" class="sess-list"></div>
+        </div>
+        <div class="card" id="sessDetail"><div class="empty">点击左侧会话查看学习状态机与 LangGraph 轨迹</div></div>
+      </div>
+    </section>
 
-async function select(id) {
-  currentSession = id;
-  await loadSessions();
-  const r = await eduFetch('/api/session/' + encodeURIComponent(id));
-  const s = await r.json();
-  render(s);
-}
+    <section id="paneLogs" class="pane hidden">
+      <div class="card">
+        <div class="toolbar">
+          <strong style="font-size:13.5px;margin-right:auto;">脱敏运行日志（已自动隐藏密钥）</strong>
+          <select id="logLevel">
+            <option value="">全部级别</option>
+            <option value="error">error</option>
+            <option value="warn">warn</option>
+            <option value="info">info</option>
+          </select>
+          <input id="logSearch" type="search" placeholder="筛选关键词或标签…" />
+        </div>
+        <div id="logList" class="log-list"></div>
+      </div>
+    </section>
 
-function pathHtml(p) {
-  if (!p || !p.length) return ui("<div class=\"detail\">（legacy 引擎，无图路径）</div>");
-  const names = { START: 'START', supervisor: '🧭 supervisor', worker_preview: '🔎 worker_preview', worker_learn: '📖 worker_learn', worker_review: '🔁 worker_review', worker_coordinator: '🧭 worker_coordinator', END: 'END' };
-  const cls = { START: 'start', supervisor: '', worker_preview: 'worker', worker_learn: 'worker', worker_review: 'worker', worker_coordinator: 'worker', END: 'end' };
-  return `<div class="path">${p.map((n, i) => (i ? '<span class="arrow">→</span>' : '') + `<span class="node ${cls[n] || ''}">${names[n] || n}</span>`).join('')}</div>`;
-}
+    <section id="paneDeploy" class="pane hidden">
+      <div id="deployCard" class="card"></div>
+    </section>
+  </main>
 
-function render(s) {
-  const detail = $('detail');
-  const turns = [...s.turnLog].reverse();
-  detail.innerHTML = `${ui("\n    <div style=\"display:flex;align-items:center;gap:12px;margin-bottom:16px\">\n      <h2 style=\"font-size:16px\">会话 <code>")}${s.id}</code></h2>
-      <span class="chip">${s.messages.length}${ui(" 条消息</span>\n      <span class=\"chip dur\">创建 ")}${(s.createdAt || '').slice(0, 19).replace('T', ' ')}${ui("</span>\n    </div>\n    <div style=\"display:flex;gap:16px;margin-bottom:16px;flex-wrap:wrap\">\n      <div class=\"chip\">🎯 当前知识点: <b>")}${(s.learning.currentKpId) || '-'}${ui("</b></div>\n      <div class=\"chip\">📝 测验: ")}${s.learning.currentQuiz ? s.learning.currentQuiz.mode + ' ' + s.learning.currentQuizIndex + '/' + s.learning.currentQuiz.total : ui("无")}${ui("</div>\n      <div class=\"chip\">🧩 知识点阶段: ")}${Object.entries(s.learning.kps).map(([id, r]) => id + '=' + r.phase).join(' ')}${ui("</div>\n    </div>\n    <div class=\"sect\">学习状态（状态机）</div>\n    ")}${Object.entries(s.learning.kps).map(([id, r]) => `
-      <div style="font-size:12px;margin:2px 0">  <b>${id}</b> ${r.phaseLabel}${ui(" · 练习正确率 ")}${r.quizTotal ? (r.mastery * 100).toFixed(0) + '%' : ui("未测验")}${ui(" · 答对 ")}${r.quizCorrect}/${r.quizTotal} · ${r.assessment?.passed ? ui("已验证掌握") : r.assessment ? ui("待巩固") : ui("未评估")}</div>`).join('')}${ui("\n    <hr style=\"border:none;border-top:1px solid var(--border);margin:18px 0\">\n    <div class=\"sect\">运行轨迹（最新在前）</div>\n    ")}${turns.map((t) => `
-      <div class="turn">
-        <div class="turn-head">
-          <span class="time">${(t.at || '').slice(11, 19)}${ui("</span>\n          <span class=\"chip intent\">意图: ")}${t.intent}</span>
-          <span class="chip agent">${t.agent.emoji} ${t.agent.name}</span>
-          ${t.handoff && t.handoff.length ? t.handoff.map(h => `<span class="chip" style="border-color:var(--warn);color:var(--warn)">🤝 ${h.from} → ${h.to}</span>`).join('') : ''}
-          <span class="chip dur">${t.durationMs ? (t.durationMs / 1000).toFixed(1) + 's' : ''}${ui("</span>\n          <span class=\"chip\">回复 ")}${t.replyLen}${ui(" 字</span>\n        </div>\n        ")}${pathHtml(t.graphPath)}
-        ${t.toolCalls.length ? `${ui("<div class=\"sect\">工具调用（")}${t.toolCalls.length}${ui("）</div><div class=\"tools\">")}${t.toolCalls.map((c) => `<span class="tool ${c.output && c.output.error ? 'err' : ''}">${c.name}</span>`).join('')}</div>` : ''}
-        ${t.phaseChanged && t.phaseChanged.length ? `${ui("<div class=\"detail\">🔄 阶段变化: ")}${t.phaseChanged.map(p => `<code>${p.kpId}</code> ${p.from} → ${p.to}`).join(ui("，"))}</div>` : ''}
-        ${t.reactSteps && t.reactSteps.length ? `<div class="steps">${t.reactSteps.map(st => st.type === 'tool' ? `<div>⚙️ step${st.step}${ui(" 调工具 → <span class=\"ok\">")}${st.call.name}</span> <code>${JSON.stringify(st.call.input).slice(0, 60)}</code></div>` : `<div>💬 step${st.step} ${st.type === 'finish' ? ui("完成 → 回复学生") : ui("直接输出正文")}</div>`).join('')}</div>` : ''}
-      </div>`).join('')}
-  `;
-}
+  <script>
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    let currentSessionId = null;
+    let activePane = 'paneAlerts';
+    let lastOverview = null;
 
-async function refresh() {
-  const r = await eduFetch('/api/health').catch(() => null);
-  $('health').textContent = r && r.ok ? ui("● 服务在线") : ui("✗ 服务离线");
-  await loadSessions();
-  if (currentSession) {
-    const rs = await eduFetch('/api/session/' + encodeURIComponent(currentSession)).catch(() => null);
-    if (rs && rs.ok) render(await rs.json());
-  }
-}
+    const CAT_LABELS = {
+      web_search: '联网问题', llm: '模型接口', network: '网络异常',
+      sandbox: '沙箱拦截', auth: '鉴权防护', rate_limit: '触发限流', system: '系统异常',
+    };
 
-$('refreshBtn').onclick = refresh;
-refresh();
-timer = setInterval(refresh, 5000); // 5s 自动刷新
-</script>
+    function fmtTime(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      return Number.isFinite(d.getTime()) ? d.toLocaleString('zh-CN', { hour12: false }) : String(iso);
+    }
+
+    function fmtUptime(sec) {
+      const s = Number(sec) || 0;
+      if (s < 60) return s + 's';
+      if (s < 3600) return Math.floor(s / 60) + 'm ' + (s % 60) + 's';
+      return Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm';
+    }
+
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activePane = btn.dataset.pane;
+        document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+        document.querySelectorAll('.pane').forEach(p => p.classList.toggle('hidden', p.id !== activePane));
+        if (activePane === 'paneLogs') loadLogs();
+        if (activePane === 'paneUsers') { loadUsers(); loadSessions(); }
+      });
+    });
+
+    async function apiJson(url, options) {
+      const res = await fetch(url, { credentials: 'same-origin', ...options });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401 || res.status === 403) {
+        $('adminMain').classList.add('hidden');
+        $('adminGate').classList.remove('hidden');
+        throw Object.assign(new Error(data.error || '需要管理员认证'), { auth: true });
+      }
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      return data;
+    }
+
+    async function loadOverview() {
+      const ov = await apiJson('/api/admin/overview');
+      lastOverview = ov;
+      $('adminGate').classList.add('hidden');
+      $('adminMain').classList.remove('hidden');
+      if (ov.diagnostics?.deployment?.authMode === 'cloud') $('adminLogoutBtn').classList.remove('hidden');
+
+      const pill = $('healthPill');
+      pill.className = 'health-pill ' + (ov.diagnostics.ok ? 'is-ok' : 'is-err');
+      pill.lastElementChild.textContent = ov.diagnostics.ok ? '系统运行正常' : '存在异常依赖';
+
+      const al = ov.diagnostics.alerts || {};
+      const mem = ov.diagnostics.memoryMB || {};
+      const kpis = [
+        { label: '服务状态与运行时长', val: ov.diagnostics.ok ? '在线' : '需关注', sub: `运行 ${fmtUptime(ov.diagnostics.uptimeSec)} · 内存 ${mem.rss || 0}MB` },
+        { label: '模型与引擎', val: ov.runtime.model || '未配置', sub: `${ov.runtime.provider || '-'} · ${ov.runtime.engine}` },
+        { label: '测试账号 / 活跃会话', val: `${ov.users.active || 0} / ${ov.sessionsCount || 0}`, sub: `共注册 ${ov.users.total || 0} 个账号` },
+        { label: '24h 告警（错 / 警）', val: `${al.errors || 0} / ${al.warnings || 0}`, sub: `限流拦截累计 ${ov.diagnostics.rateLimit?.totalBlocked || 0} 次` },
+        { label: '累计 Token 消耗', val: String(ov.usage?.totalTokens || 0), sub: `${ov.usage?.calls || 0} 次模型调用` },
+      ];
+      $('kpiGrid').innerHTML = kpis.map(k => `<div class="kpi"><div class="kpi-label">${esc(k.label)}</div><div class="kpi-val">${esc(k.val)}</div><div class="kpi-sub">${esc(k.sub)}</div></div>`).join('');
+
+      $('diagGrid').innerHTML = (ov.diagnostics.checks || []).map(c => `
+        <div class="card">
+          <div class="diag-head">
+            <span class="diag-name">${esc(c.name)}</span>
+            <span class="badge ${esc(c.status)}">${c.status === 'ok' ? '正常' : c.status === 'warn' ? '提示' : '异常'}</span>
+          </div>
+          <div class="diag-detail">${esc(c.detail)}</div>
+        </div>`).join('');
+
+      const dep = ov.diagnostics.deployment || {};
+      const rules = ov.diagnostics.rateLimit?.rules || {};
+      const blocked = ov.diagnostics.rateLimit?.byBucket || {};
+      $('deployCard').innerHTML = `
+        <h3 style="font-size:14px;font-weight:600;margin-bottom:12px;">部署环境与安全边界状态</h3>
+        <div class="table-wrap" style="margin-bottom:14px;">
+          <table>
+            <tbody>
+              <tr><th>部署模式</th><td>${dep.authMode === 'cloud' ? '云端小批量模式（需登录后使用，测试用户严格隔离）' : '本地桌面免登模式（回环监听 127.0.0.1）'}</td></tr>
+              <tr><th>监听地址 / 端口</th><td><code>${esc(dep.host)}:${esc(dep.port)}</code></td></tr>
+              <tr><th>邮箱注册验证</th><td>${dep.emailVerifyRequired ? '已开启（邮箱 6 位验证码注册）' : '未开启'} · 发信通道：${dep.mail?.configured ? `<code>${esc(dep.mail.provider)}</code>` : '未配置'}</td></tr>
+              <tr><th>云端附件存储策略</th><td>${dep.ephemeralAttachments ? '仅内存临时解析，不落盘不存库（仅保留文字对话与账号状态）' : '本地持久化存储'}</td></tr>
+              <tr><th>注册邀请码保护</th><td>${dep.inviteRequired ? '已开启（需有效邀请码才可注册）' : '未开启（开放邮箱自主注册）'}</td></tr>
+              <tr><th>管理员专属口令</th><td>${dep.adminProtected ? '已配置' : '未配置（仅本机回环可用）'}</td></tr>
+              <tr><th>模型密钥状态</th><td>${ov.config?.hasKey ? `已保存（${esc(ov.config.keyMasked)}）` : '未配置'}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 style="font-size:14px;font-weight:600;margin-bottom:10px;">接口限流与防刷统计</h3>
+        <div class="table-wrap" style="margin-bottom:0;">
+          <table>
+            <thead><tr><th>业务桶</th><th>窗口配额</th><th>已拦截次数</th></tr></thead>
+            <tbody>
+              ${Object.entries(rules).map(([k, r]) => `<tr><td>${esc(r.label)} (<code>${esc(k)}</code>)</td><td>${Number(r.max)} 次 / ${Math.round(r.windowMs / 1000)} 秒</td><td>${Number(blocked[k] || 0)}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    async function loadAlerts() {
+      const cat = $('alertCategory').value;
+      const sev = $('alertSeverity').value;
+      const data = await apiJson(`/api/admin/alerts?category=${encodeURIComponent(cat)}&severity=${encodeURIComponent(sev)}&limit=80`);
+      const box = $('alertList');
+      if (!data.alerts.length) {
+        box.innerHTML = '<div class="empty">当前筛选条件下暂无异常告警记录</div>';
+        return;
+      }
+      box.innerHTML = data.alerts.map(a => `
+        <div class="alert-row is-${esc(a.severity)}">
+          <div class="alert-top">
+            <span class="badge ${esc(a.severity)}">${a.severity === 'error' ? '错误' : '告警'}</span>
+            <span class="badge">${esc(CAT_LABELS[a.category] || a.category)}</span>
+            ${a.code ? `<code>${esc(a.code)}</code>` : ''}
+            <span>${esc(fmtTime(a.at))}</span>
+            ${a.sessionId ? `<span>会话: <code>${esc(a.sessionId)}</code></span>` : ''}
+          </div>
+          <div class="alert-msg">${esc(a.message)}</div>
+          ${a.hint ? `<div class="alert-hint">排查建议：${esc(a.hint)}</div>` : ''}
+        </div>`).join('');
+    }
+
+    async function loadUsers() {
+      const data = await apiJson('/api/admin/users');
+      const tbody = $('userRows');
+      if (!data.users.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无注册账号（云端注册或登录测试用户后在此管理）</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.users.map(u => `
+        <tr>
+          <td><code>${esc(u.username)}</code></td>
+          <td>${u.email ? `${esc(u.email)}${u.emailVerified ? ' ✓' : ''}` : '—'}</td>
+          <td>${esc(u.displayName)}</td>
+          <td>${esc(u.role)}</td>
+          <td><span class="badge ${u.disabled ? 'error' : 'ok'}">${u.disabled ? '已停用' : '正常'}</span></td>
+          <td>${esc(fmtTime(u.lastLoginAt || u.createdAt))}</td>
+          <td><button class="btn ${u.disabled ? '' : 'btn-danger'} user-toggle-btn" data-uid="${esc(u.uid)}" data-disabled="${u.disabled ? '0' : '1'}" type="button">${u.disabled ? '恢复启用' : '停用账号'}</button></td>
+        </tr>`).join('');
+    }
+
+    $('userRows').addEventListener('click', async (e) => {
+      const btn = e.target.closest('.user-toggle-btn');
+      if (!btn) return;
+      btn.disabled = true;
+      try {
+        await apiJson('/api/admin/users/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ uid: btn.dataset.uid, disabled: btn.dataset.disabled === '1' }),
+        });
+        await loadUsers();
+      } catch (err) {
+        alert(err.message);
+        btn.disabled = false;
+      }
+    });
+
+    async function loadSessions() {
+      const d = await apiJson('/api/sessions');
+      const list = $('sessList');
+      if (!d.sessions.length) { list.innerHTML = '<div class="empty">暂无学习会话</div>'; return; }
+      list.innerHTML = d.sessions.map(s => `
+        <button class="sess-btn ${s.id === currentSessionId ? 'active' : ''}" data-sid="${esc(s.id)}" type="button">
+          <div class="sess-id">${esc(s.id)}</div>
+          <div class="sess-meta">${esc(s.courseTitle || s.courseId)} · ${Number(s.turns) || 0} 轮 · ${esc(s.lastAgent?.name || '-')}</div>
+        </button>`).join('');
+    }
+
+    $('sessList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('.sess-btn[data-sid]');
+      if (!btn) return;
+      currentSessionId = btn.dataset.sid;
+      await loadSessions();
+      const s = await apiJson('/api/session/' + encodeURIComponent(currentSessionId));
+      const turns = [...(s.turnLog || [])].reverse();
+      $('sessDetail').innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <strong style="font-size:14px;">会话 <code>${esc(s.id)}</code></strong>
+          <span class="badge">${Number(s.messages?.length || 0)} 条消息</span>
+          <span class="badge">当前点：${esc(s.learning?.currentKpId || '-')}</span>
+        </div>
+        ${turns.length ? turns.map(t => `
+          <div class="turn">
+            <div class="turn-head">
+              <span>${esc((t.at || '').slice(11, 19))}</span>
+              <span class="badge">${esc(t.intent)}</span>
+              <span class="badge">${esc(t.agent?.name || '-')}</span>
+              ${t.durationMs ? `<span>${(t.durationMs / 1000).toFixed(1)}s</span>` : ''}
+              <span>${Number(t.replyLen || 0)} 字</span>
+            </div>
+            ${t.graphPath ? `<div class="path">${esc(t.graphPath.join(' → '))}</div>` : ''}
+            ${(t.toolCalls || []).length ? `<div style="display:flex;flex-wrap:wrap;gap:4px;">${t.toolCalls.map(c => `<span class="badge ${c.output?.error ? 'error' : ''}">${esc(c.name)}</span>`).join('')}</div>` : ''}
+          </div>`).join('') : '<div class="empty">暂无对话轮次记录</div>'}`;
+    });
+
+    async function loadLogs() {
+      const level = $('logLevel').value;
+      const q = $('logSearch').value.trim().toLowerCase();
+      const d = await apiJson(`/api/logs?n=150&level=${encodeURIComponent(level)}`);
+      const rows = (d.logs || []).slice().reverse().filter(lg => !q || JSON.stringify(lg).toLowerCase().includes(q));
+      const box = $('logList');
+      if (!rows.length) { box.innerHTML = '<div class="empty">暂无匹配日志</div>'; return; }
+      box.innerHTML = rows.map(lg => `
+        <div class="alert-row is-${esc(lg.level === 'error' ? 'error' : lg.level === 'warn' ? 'warn' : '')}">
+          <div class="alert-top">
+            <span class="badge ${esc(lg.level === 'error' ? 'error' : lg.level === 'warn' ? 'warn' : 'ok')}">${esc(lg.level)}</span>
+            <span class="badge">${esc(lg.tag)}</span>
+            <span>${esc(fmtTime(lg.at))}</span>
+          </div>
+          <div class="alert-msg" style="font-size:12.5px;font-weight:450;">${esc(lg.msg || '')}</div>
+          ${lg.data ? `<div class="alert-hint" style="font-family:ui-monospace,monospace;word-break:break-all;">${esc(JSON.stringify(lg.data).slice(0, 320))}</div>` : ''}
+        </div>`).join('');
+    }
+
+    async function refreshAll() {
+      try {
+        await loadOverview();
+        await loadAlerts();
+        if (activePane === 'paneUsers') { await loadUsers(); await loadSessions(); }
+        if (activePane === 'paneLogs') await loadLogs();
+      } catch (e) {
+        if (!e.auth) console.error(e);
+      }
+    }
+
+    $('gateForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('gateErr').classList.add('hidden');
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ adminToken: $('gateTokenInput').value.trim() }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          $('gateErr').textContent = data.error || '管理员口令错误';
+          $('gateErr').classList.remove('hidden');
+          return;
+        }
+        await refreshAll();
+      } catch (_) {
+        $('gateErr').textContent = '网络异常：无法连接服务器';
+        $('gateErr').classList.remove('hidden');
+      }
+    });
+
+    $('adminLogoutBtn').addEventListener('click', async () => {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+      location.href = '/login.html?mode=admin';
+    });
+
+    $('alertCategory').addEventListener('change', loadAlerts);
+    $('alertSeverity').addEventListener('change', loadAlerts);
+    $('logLevel').addEventListener('change', loadLogs);
+    $('logSearch').addEventListener('input', loadLogs);
+    $('refreshBtn').addEventListener('click', refreshAll);
+
+    refreshAll();
+    setInterval(refreshAll, 15000);
+  </script>
 </body>
 </html>

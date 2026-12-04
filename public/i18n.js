@@ -15,7 +15,7 @@
   window.eduFetch = (input, options = {}) => {
     const headers = new Headers(options.headers || (input instanceof Request ? input.headers : undefined));
     headers.set('Accept-Language', eduLanguage());
-    return fetch(input, { ...options, headers });
+    return fetch(input, { credentials: options.credentials || 'same-origin', ...options, headers });
   };
   window.applyUiLanguage = () => {
     document.documentElement.lang = eduLanguage();

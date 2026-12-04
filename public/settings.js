@@ -217,10 +217,17 @@ window.t = function(key) { return window.dict?.[eduLanguage()]?.[key] || key; };
 function applySettings() {
   const lang = eduLanguage();
   const fontSize = localStorage.getItem('eduowl_font_size') || 'medium';
+  const density = localStorage.getItem('eduowl_density') || 'comfortable';
+  const layoutWidth = localStorage.getItem('eduowl_layout_width') || 'standard';
+  const showQuickChips = localStorage.getItem('eduowl_show_quick_chips') !== '0';
+  const sendKey = localStorage.getItem('eduowl_send_key') || 'enter';
   
-  document.body.classList.remove('font-small', 'font-large');
+  document.body.classList.remove('font-small', 'font-large', 'density-compact', 'layout-wide', 'hide-quick-chips');
   if (fontSize === 'small') document.body.classList.add('font-small');
   if (fontSize === 'large') document.body.classList.add('font-large');
+  if (density === 'compact') document.body.classList.add('density-compact');
+  if (layoutWidth === 'wide') document.body.classList.add('layout-wide');
+  if (!showQuickChips) document.body.classList.add('hide-quick-chips');
   
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.getAttribute('data-i18n');
@@ -235,6 +242,13 @@ function applySettings() {
     button.setAttribute('aria-pressed', String(button.dataset.language === lang));
   });
 
+  const hintKey = document.querySelector('#inputHint > span:first-child');
+  if (hintKey) {
+    hintKey.textContent = sendKey === 'ctrl_enter'
+      ? (lang === 'en' ? 'Ctrl / ⌘ + Enter to send · Enter for new line' : 'Ctrl / ⌘ + Enter 发送 · Enter 换行')
+      : (lang === 'en' ? 'Enter to send · Shift + Enter for new line' : 'Enter 发送 · Shift + Enter 换行');
+  }
+
   const nowLabel = document.getElementById('nowLabel');
   if(nowLabel && nowLabel.textContent.includes('选择一门课') || nowLabel && nowLabel.textContent.includes('Select a course')) nowLabel.textContent = dict[lang]["nowLabel"];
   
@@ -243,10 +257,79 @@ function applySettings() {
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { const k = el.getAttribute('data-i18n-placeholder'); if(dict[lang][k]) el.placeholder = dict[lang][k]; });
 }
 
+function selectSettingsTab(tabName) {
+  document.querySelectorAll('[data-settings-tab]').forEach(btn => {
+    btn.setAttribute('aria-selected', String(btn.dataset.settingsTab === tabName));
+  });
+  document.querySelectorAll('[data-settings-pane]').forEach(pane => {
+    pane.classList.toggle('hidden', pane.dataset.settingsPane !== tabName);
+  });
+}
+
+function syncSettingsControls() {
+  const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+  setVal('fontSizeSelect', localStorage.getItem('eduowl_font_size') || 'medium');
+  setVal('densitySelect', localStorage.getItem('eduowl_density') || 'comfortable');
+  setVal('layoutWidthSelect', localStorage.getItem('eduowl_layout_width') || 'standard');
+  setVal('startPageSelect', localStorage.getItem('eduowl_start_page') || 'home');
+  setVal('sendKeySelect', localStorage.getItem('eduowl_send_key') || 'enter');
+  const chipsToggle = document.getElementById('showQuickChipsToggle');
+  if (chipsToggle) chipsToggle.checked = localStorage.getItem('eduowl_show_quick_chips') !== '0';
+}
+
+async function exportLearningBackup() {
+  const statusEl = document.getElementById('exportDataStatus');
+  const btn = document.getElementById('exportDataBtn');
+  const lang = eduLanguage();
+  if (btn) btn.disabled = true;
+  if (statusEl) statusEl.textContent = lang === 'en' ? 'Preparing backup…' : '正在整理学习记录…';
+  try {
+    const uid = localStorage.getItem('eduowl_uid') || 'default';
+    const courseId = localStorage.getItem('eduowl_course') || 'python-intro';
+    const fetchFn = window.eduFetch || fetch;
+    const [homeRes, coursesRes, graphRes] = await Promise.all([
+      fetchFn('/api/learning-home?uid=' + encodeURIComponent(uid) + '&lang=' + lang),
+      fetchFn('/api/courses?lang=' + lang),
+      fetchFn('/api/knowledge-graph?sessionId=' + encodeURIComponent(uid + '@' + courseId) + '&lang=' + lang),
+    ]);
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      app: 'EduPilot',
+      uid,
+      preferences: {
+        language: lang,
+        fontSize: localStorage.getItem('eduowl_font_size') || 'medium',
+        density: localStorage.getItem('eduowl_density') || 'comfortable',
+        layoutWidth: localStorage.getItem('eduowl_layout_width') || 'standard',
+        startPage: localStorage.getItem('eduowl_start_page') || 'home',
+        sendKey: localStorage.getItem('eduowl_send_key') || 'enter',
+        showQuickChips: localStorage.getItem('eduowl_show_quick_chips') !== '0',
+      },
+      learningHome: homeRes.ok ? await homeRes.json() : null,
+      courses: coursesRes.ok ? await coursesRes.json() : null,
+      knowledgeGraph: graphRes.ok ? await graphRes.json() : null,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `edupilot-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (statusEl) statusEl.textContent = lang === 'en' ? 'Backup downloaded.' : '已导出 JSON 学习备份。';
+  } catch (e) {
+    if (statusEl) statusEl.textContent = (lang === 'en' ? 'Export failed: ' : '导出失败：') + (e.message || '');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 function openEduSettings(refresh = true) {
   const overlay = document.getElementById('settingsOverlay');
   if (!overlay) return;
-  document.getElementById('fontSizeSelect').value = localStorage.getItem('eduowl_font_size') || 'medium';
+  syncSettingsControls();
   overlay.classList.remove('hidden');
   document.querySelector('.app').inert = true;
   applySettings();
@@ -255,7 +338,7 @@ function openEduSettings(refresh = true) {
     window.loadWebConfig?.();
     window.loadLlmConfig?.();
   }
-  overlay.querySelector('[data-language][aria-pressed="true"]')?.focus();
+  overlay.querySelector('[data-settings-tab][aria-selected="true"]')?.focus();
 }
 
 function closeEduSettings() {
@@ -276,11 +359,34 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('settingsOverlay')?.addEventListener('click', event => {
     if (event.target.id === 'settingsOverlay') closeEduSettings();
   });
+  document.querySelectorAll('[data-settings-tab]').forEach(button => {
+    button.addEventListener('click', () => selectSettingsTab(button.dataset.settingsTab));
+  });
   document.querySelectorAll('[data-language]').forEach(button => {
     button.addEventListener('click', () => setEduLanguage(button.dataset.language));
   });
-  document.getElementById('fontSizeSelect')?.addEventListener('change', event => {
-    localStorage.setItem('eduowl_font_size', event.target.value);
+  const bindSelect = (id, key) => {
+    document.getElementById(id)?.addEventListener('change', event => {
+      localStorage.setItem(key, event.target.value);
+      applySettings();
+      window.EduNavigation?.refreshLanguage?.();
+    });
+  };
+  bindSelect('fontSizeSelect', 'eduowl_font_size');
+  bindSelect('densitySelect', 'eduowl_density');
+  bindSelect('layoutWidthSelect', 'eduowl_layout_width');
+  bindSelect('startPageSelect', 'eduowl_start_page');
+  bindSelect('sendKeySelect', 'eduowl_send_key');
+  document.getElementById('showQuickChipsToggle')?.addEventListener('change', event => {
+    localStorage.setItem('eduowl_show_quick_chips', event.target.checked ? '1' : '0');
+    applySettings();
+  });
+  document.getElementById('exportDataBtn')?.addEventListener('click', exportLearningBackup);
+  document.getElementById('resetPrefsBtn')?.addEventListener('click', () => {
+    for (const key of ['eduowl_font_size', 'eduowl_density', 'eduowl_layout_width', 'eduowl_start_page', 'eduowl_send_key', 'eduowl_show_quick_chips']) {
+      localStorage.removeItem(key);
+    }
+    syncSettingsControls();
     applySettings();
     window.EduNavigation?.refreshLanguage?.();
   });

@@ -12,68 +12,69 @@
 <style>
 /* 选择题页专用样式 */
 .coding-main { height: calc(100vh - 60px); }
-.coding-side { flex: 0 0 210px; }
-.coding-panel { display: flex; flex-direction: column; min-width: 0; }
-.coding-body { flex: 1; overflow-y: auto; padding: 24px clamp(18px, 4vw, 56px); display: flex; flex-direction: column; gap: 12px; }
-.problem-card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
-.problem-card h3 { margin: 0 0 8px; font-size: 15px; }
-.choice-list { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
-.choice-item { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: #fff; }
-.choice-q { font-size: 15px; margin-bottom: 10px; line-height: 1.65; }
+.coding-side { flex: 0 0 220px; }
+.coding-panel { display: flex; flex-direction: column; min-width: 0; background: var(--bg); }
+.coding-body { flex: 1; overflow-y: auto; padding: 24px clamp(18px, 4vw, 48px) 48px; display: flex; flex-direction: column; gap: 14px; max-width: 900px; width: 100%; margin: 0 auto; }
+.problem-card { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 18px 20px; }
+.problem-card h3 { margin: 0 0 12px; font-size: 15.5px; font-weight: 600; color: var(--text); }
+.choice-list { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.choice-item { border: 1px solid var(--border); border-radius: 4px; padding: 14px 16px; background: var(--bg); }
+.choice-q { font-size: 14.5px; margin-bottom: 12px; line-height: 1.65; color: var(--text); }
 .choice-opts { display: flex; flex-wrap: wrap; gap: 8px; }
 .choice-opt {
   font: inherit; font-size: var(--ui-font-size); cursor: pointer; text-align: left;
-  padding: 7px 14px; border: 1px solid var(--border); border-radius: 8px;
-  background: #fff; color: var(--text-1);
+  padding: 7px 13px; border: 1px solid var(--border-strong, #d3d6ce); border-radius: 4px;
+  background: var(--panel); color: var(--text-1); transition: border-color .12s, background .12s;
 }
-.choice-opt:hover { border-color: var(--primary); }
-.choice-opt.right { background: var(--primary-light); color: var(--primary); border-color: var(--primary); }
+.choice-opt:hover { border-color: var(--primary); background: var(--primary-light); }
+.choice-opt.right { background: var(--primary-light); color: var(--primary); border-color: var(--primary); font-weight: 550; }
 .choice-opt.wrong { background: #fcebeb; color: #a32d2d; border-color: #e24b4a; }
 .choice-opt:disabled { cursor: default; opacity: 1; }
-.choice-feedback { font-size: var(--ui-font-size); margin-top: 8px; line-height: 1.6; color: var(--text-2); }
-.choice-stats { margin-top: 14px; font-size: 13px; color: var(--text-2); border-top: 1px dashed var(--border); padding-top: 10px; }
+.choice-feedback { font-size: 13.5px; margin-top: 10px; line-height: 1.65; color: var(--text-2); }
+.choice-stats { margin-top: 14px; font-size: 13px; color: var(--text-2); border-top: 1px solid var(--border); padding-top: 12px; }
 /* 悬浮窗（做题助手） */
 .float-fab {
   position: fixed; right: 24px; bottom: 24px; z-index: 60;
-  width: 52px; height: 52px; border-radius: 50%; border: none; cursor: pointer;
-  background: var(--primary); color: #fff; font-size: 20px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .18);
+  width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(47, 69, 56, 0.14); cursor: pointer;
+  background: var(--primary); color: #fff; display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 16px rgba(24, 34, 26, .16); transition: transform .15s, background .15s;
 }
-.float-fab:hover { transform: scale(1.05); }
+.float-fab:hover { transform: translateY(-1px); background: var(--primary-dark); }
 .float-window {
-  position: fixed; right: 24px; bottom: 88px; z-index: 60;
-  width: 360px; height: 500px; max-height: 70vh;
-  background: #fff; border: 1px solid var(--border); border-radius: 14px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, .10);
+  position: fixed; right: 24px; bottom: 82px; z-index: 60;
+  width: 360px; height: 480px; max-height: 70vh;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(24, 34, 26, .12);
   display: flex; flex-direction: column; overflow: hidden;
   animation: fadeIn .2s ease;
 }
 .float-window.hidden { display: none; }
 .float-head {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 14px; border-bottom: 1px solid var(--border);
-  font-size: 13px; font-weight: 500; background: var(--panel);
+  padding: 12px 16px; border-bottom: 1px solid var(--border);
+  font-size: 13.5px; font-weight: 580; background: var(--panel);
 }
 .float-head button { border: none; background: none; font-size: 16px; cursor: pointer; color: var(--text-2); }
-.float-msgs { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.float-msgs { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .float-msg {
-  max-width: 88%; padding: 8px 12px; border-radius: 10px;
+  max-width: 88%; padding: 8px 12px; border-radius: 12px;
   font-size: var(--chat-font-size); line-height: 1.65; word-break: break-word;
 }
-.float-msg.user { align-self: flex-end; background: #f1f1f1; color: var(--text); border-radius: 12px; }
-.float-msg.bot { align-self: flex-start; background: var(--panel); border: 1px solid var(--border); border-radius: 10px 10px 10px 4px; }
+.float-msg.user { align-self: flex-end; background: #ecefe9; color: var(--text); }
+.float-msg.bot { align-self: flex-start; background: var(--panel); border: 1px solid var(--border); }
 .float-msg.bot.typing { color: var(--text-2); }
 .float-input-bar { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border); }
 .float-input-bar input {
-  flex: 1; border: 1px solid var(--border); border-radius: 8px;
-  padding: 8px 10px; font-size: 13px; outline: none;
+  flex: 1; border: 1px solid var(--border); border-radius: 9px;
+  padding: 8px 11px; font-size: 13px; outline: none;
 }
 .float-input-bar input:focus { border-color: var(--primary); }
 .float-input-bar button {
-  background: #262626; color: #fff; border: none; border-radius: 8px;
-  padding: 8px 14px; cursor: pointer; font-size: 13px;
+  background: var(--primary); color: #fff; border: none; border-radius: 9px;
+  padding: 8px 14px; cursor: pointer; font-size: 13px; font-weight: 500;
 }
 .float-input-bar button:disabled { opacity: .5; cursor: not-allowed; }
+body.app-embedded .coding-panel .chat-head { display: none; }
 </style>
 </head>
 <body>
@@ -123,7 +124,7 @@
 </div>
 
 <!-- 做题助手悬浮窗（选择题页也可问概念） -->
-<button class="float-fab" id="floatFab" title="问做题助手" data-ui-title="问做题助手">💬</button>
+<button class="float-fab" id="floatFab" type="button" aria-label="问做题助手" title="问做题助手" data-ui-title="问做题助手"><svg class="icon" aria-hidden="true"><use href="/icons.svg#chat"></use></svg></button>
 <div class="float-window hidden" id="floatWindow">
   <div class="float-head">
     <span id="floatTitle" data-ui="💬 做题助手">💬 做题助手</span>
@@ -221,6 +222,8 @@ async function loadCourse() {
     });
     list.appendChild(sec);
   });
+  const firstKp = courseData.chapters?.[0]?.knowledgePoints?.[0];
+  if (firstKp && !currentKp) await selectUnit(firstKp);
 }
 
 async function selectUnit(kp) {
@@ -262,7 +265,7 @@ async function selectUnit(kp) {
           opts.querySelectorAll('.choice-opt').forEach((b) => { if (b.textContent.startsWith(q.answer + '.')) b.classList.add('right'); });
         }
         fb.classList.remove('hidden');
-        fb.innerHTML = (correct ? ui("✅ 回答正确！") : ui("❌ 正确答案是 ") + q.answer + ui("。")) + (q.explanation ? '<br/>💡 ' + escapeHtml(q.explanation) : '');
+        fb.innerHTML = (correct ? ui("✅ 回答正确！") : ui("❌ 正确答案是 ") + escapeHtml(q.answer) + ui("。")) + (q.explanation ? '<br/>' + escapeHtml(q.explanation) : '');
         renderChoiceStats();
         // 判分结果回写主会话（报告错题本/复习/主对话记忆可见）
         const status = document.createElement('span');

@@ -125,12 +125,27 @@ function textbookSources(toolCalls) {
   return out;
 }
 
+const NUMBER_RE = /(?:[+\-−＋－]\s*)?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:[eE][+\-−＋－]?\d+)?/g;
+
+function normalizeNumberToken(token) {
+  return String(token || '')
+    .replace(/\s+/g, '')
+    .replace(/,/g, '')
+    .replace(/[＋]/g, '+')
+    .replace(/[−－]/g, '-')
+    .toLowerCase();
+}
+
+function extractNormalizedNumbers(text) {
+  return [...String(text || '').matchAll(NUMBER_RE)].map(m => normalizeNumberToken(m[0]));
+}
+
 // Ignore typography whitespace only; numbers, punctuation and negation must match exactly.
 function sourceContains(source, quote) {
   if (typeof quote !== 'string' || quote.replace(/\s/g, '').length < 2) return false;
   const text = source.replace(/\s/g, '');
   const needle = quote.replace(/\s/g, '');
-  const numberPattern = /(?:[+\-−＋－]\s*)?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:[eE][+\-−＋－]?\d+)?/g;
+  const numberPattern = new RegExp(NUMBER_RE.source, 'g');
   const sourceNumbers = [...source.matchAll(numberPattern)];
   const quoteNumbers = [...needle.matchAll(numberPattern)].map(match => match[0].replace(/\s/g, ''));
   const positions = [];
@@ -144,8 +159,9 @@ function sourceContains(source, quote) {
     const exactNumbers = numbers.length === quoteNumbers.length && numbers.every((match, index) =>
       match.index >= start && match.index + match[0].length <= end
       && match[0].replace(/\s/g, '') === quoteNumbers[index]);
-    // A quote must not silently drop an immediately preceding negation.
-    if (exactNumbers && !/(?:不|未|非|无|禁止|not|never)$/i.test(text.slice(0, offset))) return true;
+    // A quote must not silently drop an immediately preceding negation or prohibition phrase.
+    const prefixWindow = text.slice(Math.max(0, offset - 12), offset);
+    if (exactNumbers && !/(?:不得|不能|不可|严禁|切勿|禁止|不要|勿|不|未|非|无|not|never|cannot|can't|don't|doesn't|mustn't|shouldn't|without|no)$/i.test(prefixWindow)) return true;
     offset = text.indexOf(needle, offset + 1);
   }
   return false;
@@ -206,14 +222,24 @@ async function enforceTextbookEvidence(reply, toolCalls, question, opts = {}) {
       '只输出JSON：{"verdict":"supported|partially|unsupported","unsupported":["缺乏依据的论断"],"coverage":[{"part":"问题子项原文","answerQuote":"回答中的直接答案","sourceIds":[0]}],"sources":[{"id":0,"quote":"连续原文"}],"correctedReply":"仅部分有据时提供修正答案"}。',
     ].join('\n') }, { role: 'user', content: JSON.stringify({ question, answer, sources: sourceData, ...(external ? { external: externalData } : {}), ...(validationFeedback ? { validationFeedback } : {}) }) }], { json: true, maxTokens: 2500 });
     const result = JSON.parse(raw);
+    if (result && typeof result === 'object') {
+      if (result.unsupported == null && result.verdict === 'supported') result.unsupported = [];
+      if (result.coverage == null) result.coverage = [];
+      if (result.sources == null) result.sources = [];
+    }
     if (!['supported', 'partially', 'unsupported'].includes(result.verdict) || !Array.isArray(result.sources) || !Array.isArray(result.unsupported) || !Array.isArray(result.coverage)) throw Error('invalid evidence verdict');
     const used = [];
+    const citedQuotesBySourceId = new Map();
     for (const reference of result.sources) {
       const source = sources.find(s => s.id === reference.id);
       if (!Number.isInteger(reference.id) || !source || !sourceContains(source.content, reference.quote)) throw Error('invalid source quotation');
       if (!used.includes(source)) used.push(source);
+      const list = citedQuotesBySourceId.get(reference.id) || [];
+      list.push(reference.quote);
+      citedQuotesBySourceId.set(reference.id, list);
     }
     if (result.verdict === 'supported' && result.unsupported.length) throw Error('contradictory evidence verdict');
+    const questionNumbers = new Set(extractNormalizedNumbers(question));
     const coveredIds = new Set();
     const coverage = [];
     let hadMissingCoverage = false;
@@ -229,9 +255,19 @@ async function enforceTextbookEvidence(reply, toolCalls, question, opts = {}) {
         continue;
       }
       if (missingEvidence || !item.sourceIds.length) throw Error('invalid question coverage');
+      const allowedNumbers = new Set(questionNumbers);
       for (const id of item.sourceIds) {
         if (!Number.isInteger(id) || !used.some(s => s.id === id)) throw Error('unquoted coverage source');
+        for (const q of citedQuotesBySourceId.get(id) || []) {
+          for (const n of extractNormalizedNumbers(q)) allowedNumbers.add(n);
+        }
+        const srcObj = used.find(s => s.id === id);
+        for (const n of extractNormalizedNumbers(srcObj?.content || '')) allowedNumbers.add(n);
         coveredIds.add(id);
+      }
+      const answerNumbers = extractNormalizedNumbers(item.answerQuote);
+      if (answerNumbers.some(n => !allowedNumbers.has(n))) {
+        throw Error('unverified numeric claim in answerQuote');
       }
       coverage.push(item);
     }
@@ -260,6 +296,18 @@ async function enforceTextbookEvidence(reply, toolCalls, question, opts = {}) {
       }
       const externalUsed = result.externalUsed;
       const hasVerifiedSpans = result.used.length || externalUsed.length;
+      const allowedAllNumbers = new Set([
+        ...extractNormalizedNumbers(question),
+        ...sources.flatMap(s => extractNormalizedNumbers(s.content)),
+      ]);
+      const honestRefusalOnly = result.verdict === 'supported'
+        && !result.unsupported.length
+        && !hasVerifiedSpans
+        && hasMissingEvidence(answer)
+        && extractNormalizedNumbers(answer).every(n => allowedAllNumbers.has(n));
+      if (honestRefusalOnly) {
+        return { reply: answer, sources: [], usedResults: [], grounding: { verdict: 'supported', unsupported: [] } };
+      }
       if (result.hadMissingCoverage && !hasVerifiedSpans) return fallback('本轮没有已核验的回答片段');
       if ((result.verdict === 'partially' || hasMissingEvidence(answer) || result.hadMissingCoverage) && hasVerifiedSpans) {
         // Publish only individually checked question/answer spans, never a free-form repair.

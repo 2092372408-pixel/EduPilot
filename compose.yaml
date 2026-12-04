@@ -6,7 +6,7 @@ services:
     image: edupilot:local
     restart: unless-stopped
     ports:
-      - "${PORT:-8787}:8787"
+      - "${BIND_HOST:-127.0.0.1}:${PORT:-8787}:8787"
     env_file:
       - .env
     environment:
@@ -14,19 +14,45 @@ services:
       PORT: 8787
       EDUOWL_DB: /app/data/app.db
       PYTHON_BIN: /opt/eduowl-venv/bin/python
-      EDUOWL_AUTH_TOKEN: ${EDUOWL_AUTH_TOKEN:?Set EDUOWL_AUTH_TOKEN in .env before starting Docker}
+      EDUOWL_CLOUD_AUTH: "1"
+      CHAT_ATTACHMENTS_EPHEMERAL: "${CHAT_ATTACHMENTS_EPHEMERAL:-1}"
+      EDUOWL_ADMIN_TOKEN: ${EDUOWL_ADMIN_TOKEN:?Set EDUOWL_ADMIN_TOKEN in .env before starting Docker}
     volumes:
       - edupilot-data:/app/data
       - ./.env:/app/.env
     read_only: true
     tmpfs:
-      - /tmp:rw,noexec,nosuid,size=256m
+      - /tmp:rw,noexec,nosuid,size=512m
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
     pids_limit: 128
-    mem_limit: 1g
+    mem_limit: ${EDUOWL_MEM_LIMIT:-2500m}
+
+  caddy:
+    image: caddy:2-alpine
+    profiles:
+      - https
+    restart: unless-stopped
+    depends_on:
+      - edupilot
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    command:
+      - caddy
+      - reverse-proxy
+      - --from
+      - "${EDUPILOT_DOMAIN:?Set EDUPILOT_DOMAIN in .env}"
+      - --to
+      - edupilot:8787
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
 
 volumes:
   edupilot-data:
+  caddy-data:
+  caddy-config:

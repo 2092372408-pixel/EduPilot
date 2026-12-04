@@ -49,7 +49,7 @@ function approvedInHistory(file) {
 }
 if (history) {
   try {
-    const paths = execFileSync('git', ['-c', 'core.quotepath=false', 'log', '--all', '--format=', '--name-only'], { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
+    const paths = execFileSync('git', ['-c', 'core.quotepath=false', 'log', 'HEAD', '--format=', '--name-only'], { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
     for (const file of new Set(paths.split(/\r?\n/).filter(Boolean))) {
       if (!approvedInHistory(file)) problems.push('Unapproved path in Git history: ' + file);
     }

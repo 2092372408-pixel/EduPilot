@@ -29,7 +29,9 @@ const { z } = require('zod');
 const { tools, toolsDescription } = require('../agent/tools');
 const { AGENTS, toolsForAgent } = require('../agent/agents');
 const { buildAgentSystemPrompt } = require('../agent/prompts');
-const profileStore = require('../store/profiles'); // 用户档案（昵称称呼注入）
+const { SystemMessage, HumanMessage, AIMessage } = require('@langchain/core/messages');
+const profileStore = require('../store/profiles'); // 用户档案（昵称与画像注入）
+const learnerProfile = require('../agent/learner-profile');
 const practiceNote = require('../agent/practice-note'); // 做题区记录 → 主对话注入摘要
 const memoryEngine = require('../agent/memory'); // 记忆引擎（注入会话回顾/卡点/语义记忆）
 const courseRegistry = require('../kb/course-registry');
@@ -212,6 +214,14 @@ function getGraphAgent(session, agentCfg) {
       // withProtocol=false：LangGraph 原生 function calling，不注入 JSON 动作协议
       const cfg = AGENTS[session._graphAgentId] || agentCfg;
       const isDynamic = courseRegistry.isDynamicCourseId(session.activeCourseId);
+      const english = require('../locale').english();
+      const learnerObj = profileStore.getOrDefaultProfile(session.id);
+      const learnerLevel = learnerProfile.resolveEffectiveLevel(learnerObj);
+      const learnerProfilePrompt = learnerProfile.buildLearnerProfileSection(session.id, {
+        session,
+        taskStrategy: session._taskStrategy,
+        english,
+      });
       const sys = practiceNote.appendToSystemPrompt(
         buildAgentSystemPrompt(cfg, toolsForAgent(cfg.id, isDynamic, { webMode: session._webMode, attachmentQuestion: session._attachmentQuestion, excludeTextbook: !!session._plainChat }), {
           withProtocol: false,
@@ -221,6 +231,8 @@ function getGraphAgent(session, agentCfg) {
           cardWillRender: session._cardWillRender,
           courseInfo: isDynamic ? courseRegistry.getDynamicCourse(session.activeCourseId) : null,
           learnerName: profileStore.nicknameOf(session.id),
+          learnerLevel,
+          learnerProfilePrompt,
         }),
         session
       );
@@ -260,9 +272,32 @@ const { routeIntent } = require('../agent/agents');
 const SupervisorState = Annotation.Root({
   messages: Annotation({ reducer: (a, b) => b ?? a, default: () => [] }),
   next: Annotation({ reducer: (a, b) => b ?? a, default: () => '' }),
+  specialistOutputs: Annotation({ reducer: (a, b) => b ?? a, default: () => [] }),
+  reply: Annotation(),
 });
 
 const supervisorCache = new Map();
+
+function buildSpecialistPrompt(specialist, session, cfg) {
+  const english = require('../locale').english();
+  const profileObj = profileStore.getOrDefaultProfile(session.id);
+  const level = learnerProfile.resolveEffectiveLevel(profileObj);
+  const bg = profileObj?.preferences?.background ? `（背景：${profileObj.preferences.background}）` : '';
+  if (english) {
+    return [
+      `You are a specialist sub-agent ("${specialist.id}") contributing focused analysis for an internal synthesizer.`,
+      `Your mandate: ${specialist.focus}`,
+      `Target learner level: ${level}. Avoid filler introductions, decorative emojis, or patronizing tone.`,
+      `Keep your draft crisp, factual, and strictly scoped to your angle (~250-450 words max).`,
+    ].join('\n');
+  }
+  return [
+    `你是协作学习系统内部的专项分析节点「${specialist.name}」（基于角色：${cfg?.name || '导师'}）。`,
+    `你的专属分工：${specialist.focus}`,
+    `学习者评估水平：${level}${bg}。`,
+    `输出规范：只针对你的专属维度给出高密度技术分析或关键代码骨架；不写寒暄开场白或结束语，不使用表情图标；篇幅控制在 250~450 字内，后续由整合者统一汇总给用户。`,
+  ].join('\n');
+}
 
 function getSupervisorGraph(session) {
   if (supervisorCache.has(session.id)) return supervisorCache.get(session.id);
@@ -274,6 +309,8 @@ function getSupervisorGraph(session) {
       const agentCfg = AGENTS[agentId];
       const graphAgent = getGraphAgent(session, agentCfg);
       let finalMsgs = null;
+      let streamedReply = '';
+      let afterTools = false;
       // 实时流式转发：delta 到达即推送前端（不可缓冲——缓冲回放会让用户感觉"全部结束才显示"）
       const stream = await graphAgent.stream(
         { messages: state.messages },
@@ -284,13 +321,21 @@ function getSupervisorGraph(session) {
         if (mode === 'messages') {
           const [chunkMsg] = payload;
           if (chunkMsg && chunkMsg.getType?.() === 'ai') {
+            const reasoning = chunkMsg.additional_kwargs?.reasoning_content || chunkMsg.response_metadata?.reasoning_content;
+            if (typeof reasoning === 'string' && reasoning && session._graphOnReasoning) {
+              session._graphOnReasoning(reasoning);
+            }
             const content = chunkMsg.content;
             if (typeof content === 'string' && content && session._graphOnDelta) {
-              session._graphOnDelta(content);
+              const delta = (afterTools && streamedReply ? '\n\n' : '') + content;
+              afterTools = false;
+              streamedReply += delta;
+              session._graphOnDelta(delta);
             }
           }
         } else if (mode === 'updates') {
           if (payload && (payload.agent || payload.tools)) {
+            if (payload.tools) afterTools = true;
             // 注意：createReactAgent 的节点键——LLM 节点是 'agent'，工具节点是 'tools'
             const updMsgs = (payload.agent && payload.agent.messages) || (payload.tools && payload.tools.messages) || [];
             if (payload.agent && payload.agent.messages) finalMsgs = payload.agent.messages;
@@ -313,12 +358,16 @@ function getSupervisorGraph(session) {
       if (!hasRealError && FAKE_PATTERN.test(reply) && session._logger) {
         session._logger.warn('hallucination', `[${session.id}] 回复含编造"工具故障"表述（已记录，流式优先不重试）`, { sessionId: session.id, replyPreview: reply.slice(0, 100) });
       }
-      return { messages: last ? [...state.messages, last] : state.messages };
+      return { messages: last ? [...state.messages, last] : state.messages, reply: streamedReply || reply };
     };
   }
 
-  /** supervisor 节点：按本轮意图路由到对应 worker（当前为规则决策） */
+  /** supervisor 节点：复合型任务进入多 Agent 并行拆解，常规教学与单维问答直接走单 Worker */
   const supervisorNode = async (state) => {
+    const plan = session._parallelPlan;
+    if (plan && Array.isArray(plan.specialists) && plan.specialists.length >= 2) {
+      return { next: 'parallel' };
+    }
     const intent = session._pendingIntent || 'chat';
     // 复用 core 本轮路由结果，确保轨迹、工具权限与实际 worker 一致。
     const next = session._graphAgentId || routeIntent(
@@ -329,15 +378,110 @@ function getSupervisorGraph(session) {
     return { next };
   };
 
+  /** 并行扇出节点：多个专职视角并发分析同一问题与共享上下文 */
+  const parallelDispatchNode = async (state) => {
+    const plan = session._parallelPlan;
+    const specialists = Array.isArray(plan?.specialists) ? plan.specialists : [];
+    const cfg = AGENTS[session._graphAgentId] || AGENTS.general;
+    if (session._graphOnStep) session._graphOnStep({ id: 'parallel', label: '正在多视角并行分析…' });
+
+    const baseMessages = trimMessages(state.messages || []);
+    const runOne = async (spec) => {
+      execution.throwIfAborted();
+      const model = createChatModel();
+      const sysPrompt = buildSpecialistPrompt(spec, session, cfg);
+      const res = await model.invoke(
+        [new SystemMessage(sysPrompt), ...baseMessages],
+        { signal: execution.currentSignal(), maxTokens: 900 }
+      );
+      const text = typeof res?.content === 'string'
+        ? res.content
+        : Array.isArray(res?.content) ? res.content.map((p) => p?.text || '').join('') : '';
+      return { id: spec.id, name: spec.name, content: text.trim() };
+    };
+
+    const settled = await Promise.allSettled(specialists.map(runOne));
+    const specialistOutputs = settled
+      .filter((r) => r.status === 'fulfilled' && r.value?.content)
+      .map((r) => r.value);
+    return { specialistOutputs };
+  };
+
+  /** 结果融合节点：消除重复与冲突，结合学习者画像流式输出单一连贯回答 */
+  const synthesizerNode = async (state) => {
+    execution.throwIfAborted();
+    if (session._graphOnStep) session._graphOnStep({ id: 'synthesize', label: '正在整合多视角结果…' });
+    const cfg = AGENTS[session._graphAgentId] || AGENTS.general;
+    const isDynamic = courseRegistry.isDynamicCourseId(session.activeCourseId);
+    const english = require('../locale').english();
+    const learnerObj = profileStore.getOrDefaultProfile(session.id);
+    const learnerLevel = learnerProfile.resolveEffectiveLevel(learnerObj);
+    const learnerProfilePrompt = learnerProfile.buildLearnerProfileSection(session.id, {
+      session,
+      taskStrategy: session._taskStrategy,
+      english,
+    });
+    const sys = practiceNote.appendToSystemPrompt(
+      buildAgentSystemPrompt(cfg, toolsForAgent(cfg.id, isDynamic, { webMode: session._webMode, attachmentQuestion: session._attachmentQuestion, excludeTextbook: !!session._plainChat }), {
+        withProtocol: false,
+        webMode: session._webMode,
+        webScope: session._webScope,
+        offTopicSubject: session._offTopicSubject,
+        cardWillRender: session._cardWillRender,
+        courseInfo: isDynamic ? courseRegistry.getDynamicCourse(session.activeCourseId) : null,
+        learnerName: profileStore.nicknameOf(session.id),
+        learnerLevel,
+        learnerProfilePrompt,
+      }),
+      session
+    );
+
+    const drafts = Array.isArray(state.specialistOutputs) ? state.specialistOutputs : [];
+    const mergeInstruction = drafts.length
+      ? (english
+        ? `Internal multi-specialist analysis drafts are provided below. Synthesize them into ONE cohesive, non-redundant final response that strictly follows the Learner Portrait & Calibration rules. Resolve any overlap cleanly, do NOT expose internal node names or say "Agent 1 said":\n\n` + drafts.map((d) => `### [${d.id}]\n${d.content}`).join('\n\n')
+        : `以下为系统内部多个专项视角并发生成的分析草稿。请你严格遵守学习者画像与表达规范，对其进行去重、校验冲突并融合为一篇结构清晰、逻辑连贯的最终回答。不要提及内部视角/节点名称或“子代理认为”：\n\n` + drafts.map((d) => `### 【${d.name}】\n${d.content}`).join('\n\n'))
+      : '';
+
+    const trimmed = trimMessages(state.messages || []);
+    const invokeMsgs = [
+      new SystemMessage(sys),
+      ...trimmed,
+      ...(mergeInstruction ? [new SystemMessage(mergeInstruction)] : []),
+    ];
+
+    const model = createChatModel();
+    let streamedReply = '';
+    const stream = await model.stream(invokeMsgs, { signal: execution.currentSignal() });
+    for await (const chunk of stream) {
+      execution.throwIfAborted();
+      const reasoning = chunk?.additional_kwargs?.reasoning_content || chunk?.response_metadata?.reasoning_content;
+      if (typeof reasoning === 'string' && reasoning && session._graphOnReasoning) {
+        session._graphOnReasoning(reasoning);
+      }
+      const content = typeof chunk?.content === 'string' ? chunk.content : '';
+      if (content) {
+        streamedReply += content;
+        if (session._graphOnDelta) session._graphOnDelta(content);
+      }
+    }
+    const aiMsg = new AIMessage(streamedReply);
+    return { messages: [...(state.messages || []), aiMsg], reply: streamedReply };
+  };
+
   const builder = new StateGraph(SupervisorState)
     .addNode('supervisor', supervisorNode)
+    .addNode('parallel_dispatch', parallelDispatchNode)
+    .addNode('synthesizer', synthesizerNode)
     .addNode('worker_preview', makeWorker('preview'))
     .addNode('worker_learn', makeWorker('learn'))
     .addNode('worker_review', makeWorker('review'))
     .addNode('worker_coordinator', makeWorker('coordinator'))
     .addNode('worker_general', makeWorker('general'))
     .addEdge(START, 'supervisor')
-    .addConditionalEdges('supervisor', (state) => `worker_${state.next || 'general'}`)
+    .addConditionalEdges('supervisor', (state) => state.next === 'parallel' ? 'parallel_dispatch' : `worker_${state.next || 'general'}`)
+    .addEdge('parallel_dispatch', 'synthesizer')
+    .addEdge('synthesizer', END)
     .addEdge('worker_preview', END)
     .addEdge('worker_learn', END)
     .addEdge('worker_review', END)
@@ -356,13 +500,17 @@ function getSupervisorGraph(session) {
  */
 async function run(opts, cbs = {}) {
   const { session, userMessage, userContent, attachmentContext, intent, agent, quizPrepared, checkResult, webResult, readonlyResult, knowledge, gate, codingContext, cardWillRender, webMode, webScope, offTopicSubject } = opts;
-  const { onDelta, onTool } = cbs;
+  const { onDelta, onTool, onReasoning, onStep } = cbs;
 
   // 每轮重置调用记录与回调（闭包读取）
   session._graphCalls = [];
   session._graphOnTool = onTool || null;
   session._graphOnDelta = onDelta || null;
+  session._graphOnReasoning = onReasoning || null;
+  session._graphOnStep = onStep || null;
   session._graphAgentId = agent.id;
+  session._taskStrategy = opts.taskStrategy || session._taskStrategy || null;
+  session._parallelPlan = opts.parallelPlan || null;
   session._attachmentQuestion = !!attachmentContext;
   session._webMode = webMode || 'auto'; // 联网模式：off 时工具表隐藏检索类 MCP 工具
   session._webScope = opts.webScope || null; // 课程边界闸门结论（供提示词告知模型）
@@ -491,28 +639,43 @@ async function run(opts, cbs = {}) {
       knowledge.sourceExcerpts?.length ? `教材原文（专属事实以此为准，不补造操作步骤、后果或数值）：\n${knowledge.sourceExcerpts.join('\n')}` : '',
       knowledge.images?.length ? `教材图片引用（尚未读取图像内容；需要图表证据时调用 read_material_image）：\n${JSON.stringify(knowledge.images)}` : '',
       ``,
-      `按当前教学阶段组织回复：预习=先介绍实际教材内容、核心概念与简短示例，再给知识地图，不自动出题；学习=类比→原理→示例→误区→追问；复习=先自测回忆→对照补偏→错题重练→串联。`,
+      `按当前教学阶段与学习者画像组织回复：预习=先讲清核心概念与典型示例再给知识地图，不自动出题；学习=依学习者水平拆解机制、示例与常见误区（不生硬套用低幼类比与装饰图标）；复习=主动回忆→纠偏→错题重练→串联。`,
     ].filter(Boolean).join('\n');
     messages.push({ role: 'system', content: block });
   }
   if (attachmentContext) {
     messages.push({
       role: 'system',
-      content: require('../agent/prompts').ATTACHMENT_ANSWER_RULE + '\n' + attachmentContext,
+      content: require('../agent/prompts').attachmentAnswerRule() + '\n' + attachmentContext,
     });
   }
   const practiceContext = buildPracticeContext(codingContext);
   if (practiceContext) messages.push({ role: 'system', content: practiceContext });
+  const englishMode = require('../locale').english();
   // 幻觉硬约束（贴近用户消息，权重最高）：模型曾反复虚构"讲义接口抽风/连不上"
   messages.push({
     role: 'system',
-    content: '【系统】只有工具实际返回 error 时才说明工具问题，不得虚构故障或提及未调用过的工具。空检索是正常结果，只能说明本次未找到证据，不能断言整本教材没有。用户限定教材时只依据检索片段回答并标注来源，证据不足明确说明；仅当用户允许补充时使用通用知识，并与教材事实区分。',
+    content: englishMode
+      ? '[System] Only report a tool error when a tool actually returns an error field; never invent outages or mention uncalled tools. Empty search results simply mean no matching excerpt was retrieved in this run. When restricted to the textbook, rely strictly on retrieved excerpts and state clearly when evidence is missing.'
+      : '【系统】只有工具实际返回 error 时才说明工具问题，不得虚构故障或提及未调用过的工具。空检索是正常结果，只能说明本次未找到证据，不能断言整本教材没有。用户限定教材时只依据检索片段回答并标注来源，证据不足明确说明；仅当用户允许补充时使用通用知识，并与教材事实区分。',
   });
-  // 专用角色的课程边界不能覆盖通用教育角色。
-  if (agent.id !== 'general') messages.push({
-    role: 'system',
-    content: '【边界】你只服务 Python 课程学习（EduPilot 学习助手）。若学生消息与本课程学习无关——闲聊、写文案/情书、讲笑话、问天气、八卦等——**不要执行该请求**：用一两句话礼貌说明"我是 Python 学习助手，我们继续学课程吧"，并引导回课程（如"要不要学习「变量与赋值」？"）。涉及有害/不当内容（攻击他人、违法、成人、破坏系统）则明确拒绝。只有与编程/技术学习相关的提问才值得回答。',
-  });
+  // 专用角色的课程边界不能覆盖通用教育角色；动态课程按实际课程名称约束，避免硬编码 Python。
+  if (agent.id !== 'general') {
+    const isDynamic = courseRegistry.isDynamicCourseId(session.activeCourseId);
+    const dynCourse = isDynamic ? courseRegistry.getDynamicCourse(session.activeCourseId) : null;
+    const courseLabel = englishMode
+      ? (dynCourse?.title ? `"${dynCourse.title}"` : 'the Python course')
+      : (dynCourse?.title ? `《${dynCourse.title}》课程` : 'Python 课程');
+    const nextHint = englishMode
+      ? (dynCourse?.title ? 'Would you like to continue the current chapter?' : 'Would you like to study "Variables & Assignment"?')
+      : (dynCourse?.title ? '要不要继续学习当前章节？' : '要不要学习「变量与赋值」？');
+    messages.push({
+      role: 'system',
+      content: englishMode
+        ? `[Scope] You serve ${courseLabel} only. If the student asks an unrelated off-topic question (chat, weather, stocks, gossip, etc.), refuse briefly in 1–2 sentences and guide back (${nextHint}). Refuse harmful requests explicitly.`
+        : `【边界】你只服务${courseLabel}学习（EduPilot 学习助手）。若学生消息与本课程学习无关——闲聊、写文案/情书、讲笑话、问天气、八卦等——**不要执行该请求**：用一两句话礼貌说明"我是${courseLabel}学习助手，我们继续学课程吧"，并引导回课程（如"${nextHint}"）。涉及有害/不当内容（攻击他人、违法、成人、破坏系统）则明确拒绝。只有与本课程及学习相关的提问才值得回答。`,
+    });
+  }
   // 记忆注入（会话回顾 / 历史卡点 / 语义记忆），贴近用户消息
   if (memoryEngine.isEnabled()) try {
     const memInject = await memoryEngine.buildMemoryInjection(session, userMessage, { agentId: agent.id });
@@ -520,21 +683,34 @@ async function run(opts, cbs = {}) {
   } catch (e) {
     console.warn('[memory] 记忆注入失败:', e.message);
   }
-  if (agent.id === 'general') messages.push({ role: 'system', content: require('../agent/prompts').GENERAL_ANSWER_RULE });
+  if (agent.id === 'general') messages.push({ role: 'system', content: require('../agent/prompts').generalAnswerRule() });
   messages.push({ role: 'user', content: userContent || userMessage });
 
-  // 执行 supervisor 图（worker 内部负责流式转发）
+  // 执行 supervisor 图（worker 内部负责流式转发）；结束后立即释放缓存，避免长驻进程内存累积
   const graph = getSupervisorGraph(session);
   execution.throwIfAborted();
-  const finalState = await graph.invoke({ messages }, { signal: execution.currentSignal() });
+  let finalState;
+  try {
+    finalState = await graph.invoke({ messages }, { signal: execution.currentSignal() });
+  } finally {
+    graphCache.delete(session.id);
+    supervisorCache.delete(session.id);
+    session._graphOnDelta = null;
+    session._graphOnTool = null;
+    session._graphOnReasoning = null;
+    session._graphOnStep = null;
+    session._parallelPlan = null;
+  }
   execution.throwIfAborted();
 
   // 记录本轮实际走过的图路径（供后台轨迹可视化）
-  session._graphPath = ['START', 'supervisor', `worker_${finalState.next || 'coordinator'}`, 'END'];
+  session._graphPath = finalState.next === 'parallel'
+    ? ['START', 'supervisor', `parallel_dispatch(${(finalState.specialistOutputs || []).map((s) => s.id).join('+')})`, 'synthesizer', 'END']
+    : ['START', 'supervisor', `worker_${finalState.next || 'coordinator'}`, 'END'];
 
   const allMsgs = finalState.messages;
   const lastMsg = allMsgs[allMsgs.length - 1];
-  let reply = lastMsg && typeof lastMsg.content === 'string' ? lastMsg.content : '';
+  let reply = finalState.reply || (lastMsg && typeof lastMsg.content === 'string' ? lastMsg.content : '');
   // 空回复兜底（模型偶发空输出）
   if (!reply.trim()) reply = require('../locale').translate("（模型未生成内容，请再试一次）");
 

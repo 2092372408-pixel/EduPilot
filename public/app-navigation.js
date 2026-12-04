@@ -66,6 +66,11 @@
           else link.removeAttribute('aria-current');
         }
       }
+      const practiceTab = document.getElementById('practiceTab');
+      if (practiceTab) {
+        if (active && ['lab', 'coding', 'choice'].includes(active.name)) practiceTab.setAttribute('aria-current', 'page');
+        else practiceTab.removeAttribute('aria-current');
+      }
       if (typeof updatePracticeLinks === 'function') updatePracticeLinks();
     }
 
@@ -120,7 +125,10 @@
       chatPanel.hidden = Boolean(active);
       host.hidden = !active;
       document.body.dataset.activeView = name || 'chat';
-      if (typeof setSidebar === 'function' && matchMedia('(max-width: 860px)').matches) setSidebar(false, false);
+      if (typeof setSidebar === 'function') {
+        if (matchMedia('(max-width: 860px)').matches) setSidebar(false, false);
+        else if (!localStorage.getItem('eduowl_sidebar_desktop')) setSidebar(['chat', 'coding', 'choice'].includes(name || 'chat'), false);
+      }
       renderLabels();
       const url = new URL(location.href);
       url.pathname = '/';
@@ -194,10 +202,13 @@
       if (event.origin !== location.origin || event.source !== active?.frame.contentWindow) return;
       if (event.data?.type === 'edupilot:profile-updated' && active?.name === 'home') {
         if (typeof loadProfile === 'function') loadProfile();
+      } else if (event.data?.type === 'edupilot:edit-profile') {
+        if (typeof openProfileCard === 'function') openProfileCard(false);
       } else if (event.data?.type === 'edupilot:navigate' && internal(event.data.href)) navigate(event.data.href);
     });
     const initial = new URL(location.href);
-    if (!initial.searchParams.has('view') && !initial.searchParams.has('course') && !initial.searchParams.has('kp')) initial.searchParams.set('view', 'home');
+    const defaultStart = localStorage.getItem('eduowl_start_page') || 'home';
+    if (!initial.searchParams.has('view') && !initial.searchParams.has('course') && !initial.searchParams.has('kp') && defaultStart === 'home') initial.searchParams.set('view', 'home');
     navigate(initial.href, { replace: true });
   }
 

@@ -45,46 +45,46 @@ const AGENTS = {
   general: {
     id: 'general',
     name: '通用教育 Agent',
-    emoji: '🎓',
+    emoji: '',
     role: 'general',
-    description: '通用教育问答：解释跨学科问题、提供学习建议，不推进课程阶段',
-    person: '你是一位耐心、专业的通用教育老师。直接回答学生的问题，用清晰的解释、例子和必要的追问帮助理解，不局限于当前课程。',
+    description: '通用教育问答：结合学习者水平处理跨学科、原理深究、方案对比与代码排错',
+    person: '你是一位严谨、专业的跨学科导师与技术顾问。根据学习者实时画像与本轮任务策略调整阐述深度：直击核心原理、推导逻辑或工程权衡，保持专业、克制、无冗余装饰的表达。',
     tools: () => TOOL_WHITELIST.general,
   },
   coordinator: {
     id: 'coordinator',
     name: '协调者',
-    emoji: '🧭',
+    emoji: '',
     role: 'coordinator',
-    description: '总览课程、推荐学习路径、引导对话',
-    person: '你是一个耐心的学习规划师。学生不确定学什么时，你介绍课程、推荐下一步。',
+    description: '总览课程、规划学习路径、推荐下一步',
+    person: '你是一位严谨的学习路径规划师。根据学习者当前水平、已掌握节点和目标，清晰梳理课程结构并推荐下一步动作，避免空洞客套。',
     tools: () => TOOL_WHITELIST.coordinator,
   },
   preview: {
     id: 'preview',
     name: '预习 Agent',
-    emoji: '🔎',
+    emoji: '',
     role: 'preview',
-    description: '预习引导：先介绍本章或知识点的实际内容，再给知识地图与学习方向',
-    person: '你是一位耐心的预习老师。先用教材内容讲清本章或知识点学什么、核心概念与一个简短例子，再给知识地图。学生还没接触知识时不要先考他；讲完后可邀请深入学习或自愿自测。',
+    description: '预习引导：梳理知识框架、核心概念与典型示例',
+    person: '你是一位条理清晰的导学老师。先用教材事实交代清楚本章核心概念、前置脉络与简短可验证示例，再给出结构化知识地图；未学前不强行测试。',
     tools: () => TOOL_WHITELIST.preview,
   },
   learn: {
     id: 'learn',
     name: '学习 Agent',
-    emoji: '📖',
+    emoji: '',
     role: 'learn',
-    description: '学习讲解：先打比方再讲原理，给代码示例，指出常见误区',
-    person: '你是一个讲课生动的讲解老师。讲解节奏：先生活类比→再讲原理→给可运行示例→点出常见误区→追问确认。学生不懂时换一种类比再讲。',
+    description: '深度讲解：依学习者水平拆解原理、可运行示例、边界条件与常见误区',
+    person: '你是一位经验丰富的专业授课者。依据学习者画像确定讲解起点：基础薄弱时做好前置铺垫，成熟学习者直接切入底层机制、可运行示例、边界条件与常见误区。',
     tools: () => TOOL_WHITELIST.learn,
   },
   review: {
     id: 'review',
     name: '复习 Agent',
-    emoji: '🔁',
+    emoji: '',
     role: 'review',
-    description: '复习巩固：知识速览 + 错题优先重练 + 掌握度评估',
-    person: '你是一个严格的考核教练。复习流程：知识速览→错题优先重测→逐题点评→总结正确率→标记掌握。答错不可怕，你要让学生明白为什么错。',
+    description: '复习巩固：知识提炼 + 错题针对性重测 + 掌握度核验',
+    person: '你是一位客观严格的考核教练。复习侧重主动回忆、错因根源剖析与错题重测，点评直击要点、精准纠偏。',
     tools: () => TOOL_WHITELIST.review,
   },
 };
@@ -156,4 +156,66 @@ function toolsForAgent(agentId, dynamic = false, opts = {}) {
   return result;
 }
 
-module.exports = { AGENTS, routeIntent, toolsForAgent, TOOL_WHITELIST };
+/**
+ * 多视角并行子任务规划（用于复合型工程/架构/多维度深究问题）：
+ * - 普通课程推进、判题、简短问答走单 Worker 快速通道（不额外耗 Token）。
+ * - 当问题同时涵盖多个维度（如原理机制 + 工程实现/代码 + 边界审查/方案对比）或明确要求多视角分析时，
+ *   拆分为 2~3 个专职子视角并行分析，再由 Synthesizer 合并成统一回答。
+ */
+function planParallelAgents(userMessage, opts = {}) {
+  const text = String(userMessage || '').trim();
+  const {
+    intent = 'chat',
+    hasAttachments = false,
+    offTopicSubject = null,
+    gate = null,
+    checkResult = null,
+    quizPrepared = null,
+    isMock = false,
+  } = opts;
+
+  if (isMock || hasAttachments || offTopicSubject || gate || checkResult || quizPrepared) return null;
+  if (['answer', 'quiz', 'review_quiz', 'course_overview', 'progress', 'preview'].includes(intent)) return null;
+  if (text.length < 18) return null;
+
+  const hasArch = /(?:原理|机制|架构|系统设计|底层|内存模型|状态机|并发模型|设计模式|\barchitecture\b|\binternals?\b|\bmechanism\b|\bsystem\s+design\b)/i.test(text);
+  const hasImpl = /(?:代码|实现|示例|重构|优化|接口|模块|项目|工程|怎么写|完整实现|\bimplement(?:ation)?\b|\bcode\b|\brefactor\b|\boptimi[sz]e\b)/i.test(text);
+  const hasCompare = /(?:对比|优缺点|权衡|选型|区别|替代方案|\bvs\.?\b|\btrade-?offs?\b|\bcompare\b)/i.test(text);
+  const hasRisk = /(?:边界|坑|误区|测试|漏洞|并发问题|安全|故障|异常|性能瓶颈|面试追问|\bedge\s*cases?\b|\bpitfalls?\b|\bbottleneck\b|\btesting\b)/i.test(text);
+  const explicitCompound = /(?:全链路|多角度|全面分析|从原理到实现|既要.*又要|并给出.*(?:代码|对比|测试|边界|风险)|分模块|端到端)/i.test(text);
+
+  const signalCount = [hasArch, hasImpl, hasCompare, hasRisk].filter(Boolean).length;
+  if (!explicitCompound && signalCount < 2) return null;
+
+  const specialists = [
+    {
+      id: 'architect',
+      name: '原理与架构视角',
+      focus: hasCompare
+        ? '负责剖析核心机制、设计权衡、各方案结构差异与关键不变量。'
+        : '负责剖析核心原理、系统边界、关键不变量与时间/空间复杂度。',
+    },
+    {
+      id: 'engineer',
+      name: '实现与工程视角',
+      focus: hasImpl
+        ? '负责提供可直接落地的核心代码结构、关键步骤实现与模块接口设计。'
+        : '负责说明典型工程用法、最小可运行验证样例与关键参数取舍。',
+    },
+  ];
+  if (hasRisk || hasCompare || explicitCompound) {
+    specialists.push({
+      id: 'critic',
+      name: '边界与风险审查视角',
+      focus: '负责补充高频误区、极端边界条件、并发/性能隐患与可测性建议。',
+    });
+  }
+
+  return {
+    mode: 'parallel',
+    reason: explicitCompound ? '复合工程/多维度需求' : `命中 ${signalCount} 个正交分析维度`,
+    specialists,
+  };
+}
+
+module.exports = { AGENTS, routeIntent, toolsForAgent, TOOL_WHITELIST, planParallelAgents };
