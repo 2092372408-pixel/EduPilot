@@ -141,9 +141,10 @@ const ENTITIES = {
 };
 
 function decodeEntities(text) {
+  const safeCodePoint = (n, fallback) => (Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : fallback);
   return text
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&#x([0-9a-f]{1,8});/gi, (m, h) => safeCodePoint(parseInt(h, 16), m))
+    .replace(/&#(\d{1,10});/g, (m, d) => safeCodePoint(Number(d), m))
     .replace(/&([a-z]+);/gi, (m, n) => (ENTITIES[n.toLowerCase()] !== undefined ? ENTITIES[n.toLowerCase()] : m));
 }
 

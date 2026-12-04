@@ -545,6 +545,9 @@ async function upkeep(session, turn, userMessage, context) {
     store.enqueueDreaming(session.id);
     await maybeExtractMemories(session);
     await maybeSummarize(session);
+    try {
+      require('./learner-profile').updatePortraitAfterTurn(session.id, session, turn, userMessage);
+    } catch (_) {}
     if (newLearningEvents > 0 || turnCountOf(session) % 3 === 0) memoryWiki.sync(session.id);
   } catch (e) {
     execution.throwIfAborted();

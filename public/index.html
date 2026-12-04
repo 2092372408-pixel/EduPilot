@@ -10,145 +10,200 @@
 <link rel="stylesheet" href="/vendor/driver-1.9.0/driver.css" />
 <link rel="stylesheet" href="/style.css?v=51" />
 <link rel="stylesheet" href="/course-manager.css" />
-<link rel="stylesheet" href="/run-activity.css" />
 <link rel="icon" type="image/png" href="/favicon.png" />
 <link rel="apple-touch-icon" href="/logo-mark.png" />
 </head>
 <body class="learning-page">
 <div class="app">
-  <!-- ===== 顶部栏 ===== -->
-  <header class="topbar">
-    <button id="sidebarToggle" class="btn-ghost sidebar-toggle icon-button" type="button" aria-controls="courseSidebar" aria-expanded="true" aria-label="收起侧边栏" title="收起侧边栏" data-ui-aria-label="收起侧边栏" data-ui-title="收起侧边栏"><svg class="icon" aria-hidden="true"><use href="/icons.svg#sidebar"></use></svg></button>
-    <div class="brand">
-      <div class="logo"><img src="/logo-mark.png" alt="EduPilot" width="28" height="28" /></div>
-      <div>
-        <h1>EduPilot</h1>
-        <p class="sub" data-ui="学习 · 独立练习 · 连接知识">学习 · 独立练习 · 连接知识</p>
-        </div>
-      </div>
-    <div class="workspace-heading"><span data-ui="学习空间">学习空间</span><span class="workspace-divider" aria-hidden="true">/</span><span id="workspaceTitle" data-ui="学习对话">学习对话</span></div>
-    <div class="top-right">
-      <!-- 学习功能区 -->
-
-      <span class="tb-sep" aria-hidden="true"></span>
-      
-      <!-- 身份 -->
-      <button id="userChip" class="tb-btn user-chip hidden" title="学习主页" data-ui-title="学习主页"><span id="userAvatar" class="user-avatar"></span><span id="userNick"></span></button>
-      <!-- 设置 -->
-      <button id="tutorialBtn" class="tb-btn" type="button" disabled title="重看新手教程" aria-label="新手教程" data-ui-title="重看新手教程" data-ui-aria-label="新手教程">
-        <svg class="icon" aria-hidden="true"><use href="/icons.svg#book"></use></svg>
-        <span data-ui="教程">教程</span>
-      </button>
-      <button id="settingsBtn" class="tb-btn" title="全局设置" data-ui-title="全局设置">
-        <svg class="icon" aria-hidden="true"><use href="/icons.svg#settings"></use></svg>
-        <span data-i18n="settingsBtn">设置</span>
-      </button>
-      
-    </div>
+  <!-- ===== 仅移动端显示的极简顶栏（桌面端零顶栏，全高 Agent 工作区） ===== -->
+  <header class="mobile-topbar">
+    <button id="mobileMenuBtn" class="rail-icon-btn" type="button" aria-label="打开导航" title="打开导航" data-ui-aria-label="打开导航"><svg class="icon" aria-hidden="true"><use href="/icons.svg#menu"></use></svg></button>
+    <a class="brand" href="/home.html">
+      <div class="logo"><img src="/logo-mark.png" alt="EduPilot" width="22" height="22" /></div>
+      <h1>EduPilot</h1>
+    </a>
+    <button id="mobileAvatarBtn" class="mobile-avatar-btn" type="button" title="个人资料与设置" aria-label="个人资料与设置"><span id="mobileAvatar" class="user-avatar"></span></button>
   </header>
+  <span class="sr-only"><span data-ui="学习空间">学习空间</span> / <span id="workspaceTitle" data-ui="学习对话">学习对话</span></span>
+  <div id="globalAlertBar" class="global-alert-bar hidden" role="status" aria-live="polite">
+    <span class="global-alert-dot" aria-hidden="true"></span>
+    <span id="globalAlertMsg" class="global-alert-msg"></span>
+    <a id="globalAlertAction" class="global-alert-action hidden" href="/login.html">去登录</a>
+    <button id="globalAlertClose" class="global-alert-close" type="button" aria-label="关闭提醒">×</button>
+  </div>
+  <button id="selectionAskPill" class="selection-ask-pill hidden" type="button">
+    <svg class="icon" aria-hidden="true"><use href="/icons.svg#chat"></use></svg>
+    <span data-ui="问问选中内容">问问选中内容</span>
+  </button>
 
   <div class="main">
-    <!-- ===== 左栏：课程大纲与进度 ===== -->
-    <aside class="sidebar" id="courseSidebar" aria-label="课程与学习进度" aria-hidden="false" data-ui-aria-label="课程与学习进度">
-      <nav class="tb-group workspace-nav" aria-label="学习工具" data-ui-aria-label="学习工具">
-        <a id="learningHomeLink" class="tb-btn" href="/home.html"><svg class="icon" aria-hidden="true"><use href="/icons.svg#home"></use></svg><span data-ui="学习主页">学习主页</span></a>
-        <a id="chatLink" class="tb-btn" href="/" aria-current="page"><svg class="icon" aria-hidden="true"><use href="/icons.svg#chat"></use></svg><span data-ui="学习对话">学习对话</span></a>
-        <a id="codingLink" class="tb-btn" href="/coding.html" title="编程实践：写代码 + 试运行 + 提交判分" data-ui-title="编程实践：写代码 + 试运行 + 提交判分">
-          <svg class="icon" aria-hidden="true"><use href="/icons.svg#code"></use></svg>
-          <span data-i18n="codeBtn">代码实践</span>
+    <!-- ===== 现代 Agent 左侧可折叠图标栏（56px 极简图标栏 ↔ 248px 展开工作区） ===== -->
+    <aside class="sidebar agent-rail" id="courseSidebar" aria-label="导航与课程" aria-hidden="false" data-ui-aria-label="导航与课程">
+      <div class="rail-head">
+        <a class="brand rail-brand" href="/home.html" title="EduPilot">
+          <div class="logo"><img src="/logo-mark.png" alt="EduPilot" width="22" height="22" /></div>
+          <span class="rail-label rail-brand-name">EduPilot</span>
         </a>
-        <a id="learningLabLink" class="tb-btn" href="/learning-lab.html" title="诊断练习：找到卡点，用一道新题确认理解" data-ui-title="诊断练习：找到卡点，用一道新题确认理解">
-          <svg class="icon" aria-hidden="true"><use href="/icons.svg#checklist"></use></svg>
-          <span data-ui="诊断练习">诊断练习</span>
-        </a>
-        <a id="knowledgeGraphLink" class="tb-btn" href="/knowledge-graph.html" title="个人知识图谱" data-ui-title="个人知识图谱"><svg class="icon" aria-hidden="true"><use href="/icons.svg#chart"></use></svg><span data-ui="知识图谱">知识图谱</span></a>
-        <a id="choiceLink" class="tb-btn" href="/choice.html" title="选择题练习" data-ui-title="选择题练习">
-          <svg class="icon" aria-hidden="true"><use href="/icons.svg#checklist"></use></svg>
-          <span data-i18n="quizBtn">选择题</span>
-        </a>
-        <a id="reportLink" class="tb-btn" href="/report.html" title="学习报告：学习旅程 / 复习清单 / 错题本" data-ui-title="学习报告：学习旅程 / 复习清单 / 错题本">
-          <svg class="icon" aria-hidden="true"><use href="/icons.svg#chart"></use></svg>
-          <span data-i18n="reportBtn">报告</span>
-        </a>
-      </nav>
-      <div class="home-sidebar-actions"><a class="tb-btn" href="/upload.html"><svg class="icon" aria-hidden="true"><use href="/icons.svg#upload"></use></svg><span data-ui="导入教材">导入教材</span></a><button class="tb-btn" id="homeManageCourses" type="button"><svg class="icon" aria-hidden="true"><use href="/icons.svg#book"></use></svg><span data-ui="管理全部课程">管理全部课程</span></button><p data-ui="每门课程都有进度，每一步学习都有积累。">每门课程都有进度，每一步学习都有积累。</p></div>
-      <div class="side-head">
-        <div class="course-switch">
-          <select id="courseSelect" title="切换课程" aria-label="切换课程" data-ui-title="切换课程" data-ui-aria-label="切换课程"></select>
-          <button id="addCourseBtn" class="btn-ghost small" title="进入独立上传页：可一次选择多个文件，创建新课程或追加到已有课程" data-ui-title="进入独立上传页：可一次选择多个文件，创建新课程或追加到已有课程"><svg class="icon" aria-hidden="true"><use href="/icons.svg#upload"></use></svg><span data-ui="上传">上传</span></button>
-        </div>
-        <h2 id="courseTitle" data-ui="课程">课程</h2>
-        <details class="course-manage">
-          <summary data-ui="管理课程">管理课程</summary>
-        <div class="course-tools">
-          <button id="renameCourseBtn" class="btn-ghost small" disabled title="修改本课程名称（仅用户上传的课程可改名）" data-ui-title="修改本课程名称（仅用户上传的课程可改名）"><svg class="icon" aria-hidden="true"><use href="/icons.svg#edit"></use></svg><span data-i18n="renameBtn">改名</span></button>
-          <button id="deleteCourseBtn" class="btn-ghost small" disabled title="删除本课程（不可恢复）" data-ui-title="删除本课程（不可恢复）"><svg class="icon" aria-hidden="true"><use href="/icons.svg#trash"></use></svg><span data-i18n="deleteBtn">删除</span></button>
-        </div>
-        </details>
-        <!-- 学习旅程：预习（抛砖引玉）→ 学习（教授知识）→ 复习（巩固知识）
-             三阶段是"教师角色"，不做百分比折算；高亮学生此刻所处的这一步 -->
-        <details class="course-progress" id="courseProgress"><summary data-ui="学习进度">学习进度</summary>
-        <div class="overall" id="overallBox">
-          <div class="journey">
-            <div class="journey-steps" id="journeySteps">
-              <span class="jstep" data-phase="preview"><b data-ui="预习">预习</b><i data-ui="抛砖引玉">抛砖引玉</i></span>
-              <span class="jsep">›</span>
-              <span class="jstep" data-phase="learning"><b data-ui="学习">学习</b><i data-ui="教授知识">教授知识</i></span>
-              <span class="jsep">›</span>
-              <span class="jstep" data-phase="reviewing"><b data-ui="复习">复习</b><i data-ui="巩固知识">巩固知识</i></span>
-            </div>
-            <b id="overallText" data-ui="开始你的学习吧">开始你的学习吧</b>
-            <small id="overallSub" data-ui="挑一个知识点，我陪你一步步来">挑一个知识点，我陪你一步步来</small>
-            <small id="overallCounts"></small>
-          </div>
-        </div>
-        </details>
-        <div id="dueBar" class="due-bar hidden" title="到期复习的知识点（艾宾浩斯间隔 1/3/7/14/30 天）" data-ui-title="到期复习的知识点（艾宾浩斯间隔 1/3/7/14/30 天）">
-          <span id="dueText" data-ui="🔁 待复习 0">🔁 待复习 0</span>
-          <button id="dueReviewBtn" class="btn-primary tiny" data-ui="开始复习">开始复习</button>
-        </div>
-        <div id="quizResumeBar" class="due-bar quiz-resume hidden" title="进行中的测验按知识点保存，随时可以接着答" data-ui-title="进行中的测验按知识点保存，随时可以接着答">
-          <span id="quizResumeText" data-ui="📝 有未完成的测验">📝 有未完成的测验</span>
-          <button id="quizResumeBtn" class="btn-primary tiny" data-ui="继续作答">继续作答</button>
-        </div>
-        <!-- 错题本：答错自动收录，点开可重练（走同一张互动卡片），也可删除 -->
-        <button id="mistakeEntry" class="exam-entry mistake-entry" type="button" title="错题本：答错自动收录，可点开重练或删除" data-ui-title="错题本：答错自动收录，可点开重练或删除">
-          <span class="exam-entry-head"><span class="entry-label"><svg class="icon" aria-hidden="true"><use href="/icons.svg#book"></use></svg><span data-ui="错题本">错题本</span></span><span class="exam-entry-state" id="mistakeCount" data-ui="0 题">0 题</span></span>
-          <span class="exam-entry-sub" id="mistakeSub" data-ui="答错的题会自动收进来">答错的题会自动收进来</span>
+        <button id="sidebarToggle" class="rail-icon-btn sidebar-toggle" type="button" aria-controls="courseSidebar" aria-expanded="true" aria-label="收起侧边栏" title="收起侧边栏" data-ui-aria-label="收起侧边栏" data-ui-title="收起侧边栏"><svg class="icon" aria-hidden="true"><use href="/icons.svg#sidebar"></use></svg></button>
+      </div>
+
+      <div class="rail-cta-wrap">
+        <button id="newConversationBtn" class="rail-new-chat conversation-new-action" type="button" title="新对话" data-ui-title="新对话">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"></use></svg>
+          <span class="rail-label" data-ui="新对话">新对话</span>
         </button>
       </div>
-      <div class="sidebar-content">
-        <h3 class="sidebar-section-title" data-ui="课程目录">课程目录</h3>
-        <div class="chapter-list" id="chapterList"></div>
-        <button id="newConversationBtn" class="btn-ghost small conversation-new-action" type="button" data-ui="新对话" data-ui-title="保留学习进度与长期记忆，开始新的对话" title="保留学习进度与长期记忆，开始新的对话">新对话</button>
-        <details id="conversationHistory" class="conversation-history">
-          <summary><span data-ui="历史对话">历史对话</span><span id="conversationCount" class="conversation-count"></span></summary>
-          <div class="conversation-history-body">
-            <p class="conversation-memory-note" data-ui="对话按课程分别保存；学习进度归属本课，长期记忆在所有课程间共享。">对话按课程分别保存；学习进度归属本课，长期记忆在所有课程间共享。</p>
-            <nav id="conversationList" class="conversation-list" aria-label="历史对话" data-ui-aria-label="历史对话"></nav>
+
+      <nav class="rail-nav" aria-label="主导航" data-ui-aria-label="主导航">
+        <a id="learningHomeLink" class="rail-item" href="/home.html" title="主页" data-ui-title="主页">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#home"></use></svg>
+          <span class="rail-label" data-ui="主页">主页</span>
+        </a>
+        <a id="chatLink" class="rail-item" href="/" aria-current="page" title="对话" data-ui-title="对话">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#chat"></use></svg>
+          <span class="rail-label" data-ui="对话">对话</span>
+        </a>
+        <a id="practiceTab" class="rail-item" href="/learning-lab.html" title="练习（诊断 / 编程 / 选择题）" data-ui-title="练习">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#code"></use></svg>
+          <span class="rail-label" data-ui="练习">练习</span>
+        </a>
+        <a id="knowledgeGraphLink" class="rail-item" href="/knowledge-graph.html" title="知识图谱" data-ui-title="知识图谱">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#graph"></use></svg>
+          <span class="rail-label" data-ui="图谱">图谱</span>
+        </a>
+        <a id="reportLink" class="rail-item" href="/report.html" title="学习报告" data-ui-title="学习报告">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#chart"></use></svg>
+          <span class="rail-label" data-i18n="reportBtn">报告</span>
+        </a>
+      </nav>
+
+      <!-- 展开态承载：当前课程目录 + 折叠的辅助工具 -->
+      <div class="rail-course-area">
+        <div class="side-head">
+          <div class="course-switch">
+            <select id="courseSelect" title="切换课程" aria-label="切换课程" data-ui-title="切换课程" data-ui-aria-label="切换课程"></select>
+            <div class="course-menu-wrap">
+              <button id="courseMenuBtn" class="rail-icon-btn" type="button" aria-haspopup="menu" aria-expanded="false" title="课程操作" aria-label="课程操作" data-ui-title="课程操作"><svg class="icon" aria-hidden="true"><use href="/icons.svg#more"></use></svg></button>
+              <div id="courseMenuPopover" class="rail-popover course-menu-popover hidden" role="menu">
+                <button id="addCourseBtn" class="rail-popover-item" type="button" role="menuitem"><svg class="icon" aria-hidden="true"><use href="/icons.svg#upload"></use></svg><span data-ui="导入教材">导入教材</span></button>
+                <button id="homeManageCourses" class="rail-popover-item" type="button" role="menuitem"><svg class="icon" aria-hidden="true"><use href="/icons.svg#book"></use></svg><span data-ui="管理全部课程">管理全部课程</span></button>
+                <div class="rail-popover-sep"></div>
+                <button id="renameCourseBtn" class="rail-popover-item" type="button" role="menuitem" disabled><svg class="icon" aria-hidden="true"><use href="/icons.svg#edit"></use></svg><span data-i18n="renameBtn">重命名课程</span></button>
+                <button id="deleteCourseBtn" class="rail-popover-item is-danger" type="button" role="menuitem" disabled><svg class="icon" aria-hidden="true"><use href="/icons.svg#trash"></use></svg><span data-i18n="deleteBtn">删除当前课程</span></button>
+              </div>
+            </div>
           </div>
-        </details>
+          <h2 id="courseTitle" data-ui="课程">课程</h2>
+          <div id="dueBar" class="due-bar hidden" title="到期复习的知识点（艾宾浩斯间隔 1/3/7/14/30 天）" data-ui-title="到期复习的知识点（艾宾浩斯间隔 1/3/7/14/30 天）">
+            <span id="dueText" data-ui="待复习 0">待复习 0</span>
+            <button id="dueReviewBtn" class="btn-primary tiny" data-ui="复习">复习</button>
+          </div>
+          <div id="quizResumeBar" class="due-bar quiz-resume hidden" title="进行中的测验按知识点保存，随时可以接着答" data-ui-title="进行中的测验按知识点保存，随时可以接着答">
+            <span id="quizResumeText" data-ui="未完成测验">未完成测验</span>
+            <button id="quizResumeBtn" class="btn-primary tiny" data-ui="继续">继续</button>
+          </div>
+        </div>
+
+        <div class="sidebar-content">
+          <div class="chapter-list" id="chapterList"></div>
+          <details id="railToolsFold" class="rail-tools-fold">
+            <summary><span data-ui="更多工具">更多工具</span><span class="rail-fold-hint" data-ui="进度 · 历史 · 错题">进度 · 历史 · 错题</span></summary>
+            <div class="rail-tools-body">
+              <details class="course-progress" id="courseProgress"><summary data-ui="学习进度">学习进度</summary>
+                <div class="overall" id="overallBox">
+                  <div class="journey">
+                    <div class="journey-steps" id="journeySteps">
+                      <span class="jstep" data-phase="preview"><b data-ui="预习">预习</b><i data-ui="抛砖引玉">抛砖引玉</i></span>
+                      <span class="jsep">›</span>
+                      <span class="jstep" data-phase="learning"><b data-ui="学习">学习</b><i data-ui="教授知识">教授知识</i></span>
+                      <span class="jsep">›</span>
+                      <span class="jstep" data-phase="reviewing"><b data-ui="复习">复习</b><i data-ui="巩固知识">巩固知识</i></span>
+                    </div>
+                    <b id="overallText" data-ui="开始你的学习吧">开始你的学习吧</b>
+                    <small id="overallSub" data-ui="挑一个知识点，我陪你一步步来">挑一个知识点，我陪你一步步来</small>
+                    <small id="overallCounts"></small>
+                  </div>
+                </div>
+              </details>
+              <details id="conversationHistory" class="conversation-history">
+                <summary><span data-ui="历史对话">历史对话</span><span id="conversationCount" class="conversation-count"></span></summary>
+                <div class="conversation-history-body">
+                  <p class="conversation-memory-note" data-ui="对话按课程分别保存；学习进度归属本课，长期记忆在所有课程间共享。">对话按课程分别保存；学习进度归属本课，长期记忆在所有课程间共享。</p>
+                  <nav id="conversationList" class="conversation-list" aria-label="历史对话" data-ui-aria-label="历史对话"></nav>
+                </div>
+              </details>
+              <button id="mistakeEntry" class="exam-entry mistake-entry" type="button" title="错题本" data-ui-title="错题本">
+                <span class="exam-entry-head"><span class="entry-label"><svg class="icon" aria-hidden="true"><use href="/icons.svg#book"></use></svg><span data-ui="错题本">错题本</span></span><span class="exam-entry-state" id="mistakeCount" data-ui="0 题">0 题</span></span>
+                <span class="exam-entry-sub" id="mistakeSub" data-ui="答错的题会自动收进来">答错的题会自动收进来</span>
+              </button>
+              <button id="examBtn" class="exam-entry" type="button" title="期末大实践" data-ui-title="期末大实践">
+                <span class="exam-entry-head"><span class="entry-label"><svg class="icon" aria-hidden="true"><use href="/icons.svg#cap"></use></svg><span data-ui="期末大实践">期末大实践</span></span><span class="exam-entry-state" id="examState" data-ui="未解锁">未解锁</span></span>
+                <span class="exam-entry-sub" id="examSub" data-ui="全部知识点通过随堂练习后解锁">全部知识点通过随堂练习后解锁</span>
+              </button>
+            </div>
+          </details>
+        </div>
+        <div class="side-foot" id="sideFoot">
+          <p data-ui="点击知识点可让学伴讲解">点击知识点可让学伴讲解</p>
+        </div>
       </div>
-      <div class="side-foot" id="sideFoot">
-        <p data-ui="点击知识点可让学伴讲解">点击知识点可让学伴讲解</p>
+
+      <!-- 底部用户区（轻盈浅色圆形头像 + 折叠账户与系统菜单） -->
+      <div class="rail-footer">
+        <div class="account-menu-wrap">
+          <button id="userChip" class="rail-user-btn" type="button" aria-haspopup="menu" aria-expanded="false" title="账户、模型与设置" data-ui-title="账户、模型与设置">
+            <span id="userAvatar" class="user-avatar"></span>
+            <span id="userNick" class="rail-label rail-user-name" data-ui="学习者">学习者</span>
+            <svg class="icon rail-label rail-user-more" aria-hidden="true"><use href="/icons.svg#more"></use></svg>
+          </button>
+          <div id="accountPopover" class="rail-popover account-popover hidden" role="menu">
+            <button id="openProfileBtn" class="account-profile-row" type="button" role="menuitem">
+              <span id="accountPopoverAvatar" class="user-avatar is-lg"></span>
+              <span class="account-profile-text">
+                <strong id="accountPopoverName" data-ui="学习者">学习者</strong>
+                <small data-ui="编辑资料与 AI 学习画像">编辑资料与 AI 学习画像</small>
+              </span>
+            </button>
+            <div class="rail-popover-sep"></div>
+            <button id="accountModelBtn" class="rail-popover-item" type="button" role="menuitem">
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#sparkles"></use></svg>
+              <span data-ui="AI 模型与 API">AI 模型与 API</span>
+            </button>
+            <a id="topUploadLink" class="rail-popover-item" href="/upload.html" role="menuitem">
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#upload"></use></svg>
+              <span data-ui="导入教材">导入教材</span>
+            </a>
+            <button id="accountManageCoursesBtn" class="rail-popover-item" type="button" role="menuitem">
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#book"></use></svg>
+              <span data-ui="管理全部课程">管理全部课程</span>
+            </button>
+            <div class="rail-popover-sep"></div>
+            <button id="settingsBtn" class="rail-popover-item" type="button" role="menuitem">
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#settings"></use></svg>
+              <span data-i18n="settingsBtn">设置</span>
+            </button>
+            <button id="tutorialBtn" class="rail-popover-item" type="button" role="menuitem" disabled>
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#target"></use></svg>
+              <span data-ui="使用引导">使用引导</span>
+            </button>
+            <button id="accountLogoutBtn" class="rail-popover-item hidden" type="button" role="menuitem">
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#logout"></use></svg>
+              <span data-ui="退出登录">退出登录</span>
+            </button>
+          </div>
+        </div>
       </div>
-      <!-- 期末大实践：课程栏最后一个板块（与上方学习卡片同一种形式） -->
-      <button id="examBtn" class="exam-entry" type="button" title="期末大实践：全部知识点通过随堂练习后解锁（混合卷 · 闭卷限时 · 可重考）" data-ui-title="期末大实践：全部知识点通过随堂练习后解锁（混合卷 · 闭卷限时 · 可重考）">
-        <span class="exam-entry-head"><span class="entry-label"><svg class="icon" aria-hidden="true"><use href="/icons.svg#cap"></use></svg><span data-ui="期末大实践">期末大实践</span></span><span class="exam-entry-state" id="examState" data-ui="未解锁">未解锁</span></span>
-        <span class="exam-entry-sub" id="examSub" data-ui="全部知识点通过随堂练习后解锁">全部知识点通过随堂练习后解锁</span>
-      </button>
     </aside>
 
     <button id="sidebarBackdrop" class="sidebar-backdrop" type="button" tabindex="-1" hidden aria-label="收起侧边栏" data-ui-aria-label="收起侧边栏"></button>
 
-    <!-- ===== 右栏：对话区 ===== -->
+    <!-- ===== 右栏：极简无干扰对话区 ===== -->
     <main class="chat-panel">
       <div class="chat-head">
-        <strong data-ui="当前课程">当前课程</strong>
         <div class="now-learning">
-          <svg class="icon" aria-hidden="true"><use href="/icons.svg#book"></use></svg>
           <span id="nowLabel" data-ui="选择一门课程开始">选择一门课程开始</span>
         </div>
+        <div class="chat-head-right"></div>
       </div>
 
       <div id="modelSetupNotice" class="model-setup-notice" role="status">
@@ -168,7 +223,7 @@
         <button class="chip" data-msg="我的进度" data-ui="我的进度">我的进度</button>
       </div>
 
-      <!-- 输入区（DeepSeek 式：圆角输入框，联网开关在左下角，发送在右下角） -->
+      <!-- 输入区（简约现代 Agent 风格：图标化工具 + 厂商图标快捷模型切换 + 纯图标发送键） -->
       <div class="composer" id="composer">
         <textarea id="input" rows="1" aria-label="发送给学伴的消息" aria-describedby="inputHint" placeholder="有什么想学的？" data-i18n-placeholder="inputPlaceholder" autocomplete="off" data-ui-aria-label="发送给学伴的消息" data-ui-placeholder="有什么想学的？"></textarea>
         <input id="attachmentInput" type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,.md,.markdown,.txt,.json,.docx,.pdf,.pptx">
@@ -193,14 +248,67 @@
             <svg class="icon" aria-hidden="true"><use href="/icons.svg#attach"></use></svg><span class="web-txt" data-ui="附件">附件</span>
           </button>
           <span class="composer-spacer"></span>
-          <button type="button" id="composerModelBtn" class="composer-model" title="配置 AI 模型" data-ui-title="配置 AI 模型"><span id="composerModelLabel" data-ui="选择模型">选择模型</span><span aria-hidden="true">⌄</span></button>
-          <button id="sendBtn" class="btn-primary send-btn" type="button"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-up"></use></svg><span id="sendLabel" data-i18n="sendBtn">发送</span></button>
+          <div class="composer-model-wrap">
+            <button type="button" id="composerModelBtn" class="composer-model" aria-haspopup="menu" aria-expanded="false" title="切换或配置 AI 模型" data-ui-title="切换或配置 AI 模型">
+              <span class="vendor-icon" id="composerVendorIcon" aria-hidden="true"></span>
+              <span id="composerModelLabel" data-ui="选择模型">选择模型</span>
+              <svg class="composer-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>
+            </button>
+            <div id="modelQuickPopover" class="model-popover hidden" role="menu" aria-label="快速切换模型">
+              <div class="model-popover-head">
+                <span id="modelPopoverProvider"></span>
+              </div>
+              <div id="modelPopoverList" class="model-popover-list"></div>
+              <div class="model-popover-foot">
+                <button type="button" id="modelPopoverManageBtn" class="model-popover-manage" data-ui="配置供应商与 API Key…">配置供应商与 API Key…</button>
+              </div>
+            </div>
+          </div>
+          <button id="sendBtn" class="btn-primary send-btn" type="button" aria-label="发送" title="发送" data-ui-aria-label="发送" data-ui-title="发送"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-up"></use></svg><span id="sendLabel" class="sr-only" data-i18n="sendBtn">发送</span></button>
         </div>
       </div>
-      <div class="input-hint" id="inputHint"><span data-ui="Enter 发送 · Shift + Enter 换行">Enter 发送 · Shift + Enter 换行</span><span id="sendStatus" role="status" aria-live="polite" data-ui="随时提问，按你的节奏学习">随时提问，按你的节奏学习</span></div>
-      <p class="ai-disclaimer" data-ui="内容为AI生成，AI有可能犯错">内容为AI生成，AI有可能犯错</p>
+      <div class="input-hint" id="inputHint"><span data-ui="Enter 发送 · Shift + Enter 换行">Enter 发送 · Shift + Enter 换行</span><span id="sendStatus" role="status" aria-live="polite" data-ui="AI 内容仅供参考">AI 内容仅供参考</span></div>
     </main>
+
+    <!-- ===== 划词局部追问：右侧独立临时抽屉（不影响左侧正式对话进程）===== -->
+    <aside id="sideAskDrawer" class="side-ask-drawer hidden" aria-label="局部追问">
+      <div class="side-ask-head">
+        <div>
+          <h3 data-ui="局部追问">局部追问</h3>
+          <span class="side-ask-badge" data-ui="独立临时对话 · 不中断主进程">独立临时对话 · 不中断主进程</span>
+        </div>
+        <div class="side-ask-head-actions">
+          <button id="sideAskClearBtn" class="side-ask-icon-btn" type="button" title="清空当前临时对话" data-ui="清空">清空</button>
+          <button id="sideAskCloseBtn" class="side-ask-icon-btn" type="button" aria-label="关闭局部追问">×</button>
+        </div>
+      </div>
+      <div class="side-ask-quote">
+        <span class="side-ask-quote-label" data-ui="已选中片段">已选中片段</span>
+        <blockquote id="sideAskQuoteText"></blockquote>
+      </div>
+      <div id="sideAskQuickChips" class="side-ask-chips">
+        <button type="button" class="side-ask-chip" data-prompt="请准确解释这个词或句段的含义" data-ui="解释概念">解释概念</button>
+        <button type="button" class="side-ask-chip" data-prompt="给一个简洁可验证的具体示例说明" data-ui="举个例子">举个例子</button>
+        <button type="button" class="side-ask-chip" data-prompt="展开分析它背后的核心机制与为什么这样设计" data-ui="底层原理">底层原理</button>
+        <button type="button" class="side-ask-chip" data-prompt="这部分在实际理解或使用时最容易混淆的边界点是什么" data-ui="易混淆点">易混淆点</button>
+      </div>
+      <div id="sideAskMessages" class="side-ask-messages" role="log" aria-live="polite"></div>
+      <div class="side-ask-composer">
+        <textarea id="sideAskInput" rows="2" placeholder="围绕所选词句追问，Enter 发送…" data-ui-placeholder="围绕所选词句追问，Enter 发送…"></textarea>
+        <button id="sideAskSendBtn" class="btn-primary side-ask-send" type="button" aria-label="发送局部追问">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-up"></use></svg>
+        </button>
+      </div>
+    </aside>
+
   <section id="featureHost" class="feature-host" hidden aria-label="学习功能" data-ui-aria-label="学习功能">
+    <div id="practiceSubbar" class="practice-subbar" role="navigation" aria-label="练习方式" data-ui-aria-label="练习方式">
+      <div class="practice-segmented">
+        <a id="learningLabLink" class="practice-seg-item" href="/learning-lab.html" data-ui="错因诊断">错因诊断</a>
+        <a id="codingLink" class="practice-seg-item" href="/coding.html" data-i18n="codeBtn">代码实践</a>
+        <a id="choiceLink" class="practice-seg-item" href="/choice.html" data-i18n="quizBtn">选择题</a>
+      </div>
+    </div>
     <div class="feature-toolbar">
       <button id="featureBackBtn" class="btn-ghost" type="button" data-ui="返回对话">返回对话</button>
       <h2 id="featureTitle"></h2>
@@ -210,17 +318,73 @@
   </div>
 </div>
 
-<!-- ===== 欢迎/资料引导（首次进入设置头像昵称；也可随时改）=====
-     ⚠ 本块元素被 app.js 顶层代码直接引用，必须放在 app.js 之前（app.js 同步执行） -->
+<!-- ===== 个人资料与实时学习画像（注入 Agent System Prompt）===== -->
 <div id="welcomeOverlay" class="overlay hidden">
-  <div class="welcome-card" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+  <div class="welcome-card profile-editor-card" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
     <button id="closeProfileBtn" class="btn-ghost profile-close" aria-label="关闭资料设置" data-ui-aria-label="关闭资料设置">✕</button>
-    <h2 id="welcomeTitle" data-ui="欢迎使用 EduPilot 2.1">欢迎使用 EduPilot 2.1</h2>
-    <p class="welcome-sub" id="welcomeSub" data-ui="用诊断练习发现卡点，用知识图谱连接理解。先设置一个称呼，或直接开始探索。">用诊断练习发现卡点，用知识图谱连接理解。先设置一个称呼，或直接开始探索。</p>
+    <h2 id="welcomeTitle" data-ui="个人资料与学习画像">个人资料与学习画像</h2>
+    <p class="welcome-sub" id="welcomeSub" data-ui="画像会实时注入智能体提示词，决定讲解深度、语气与排版方式。">画像会实时注入智能体提示词，决定讲解深度、语气与排版方式。</p>
+    <div class="profile-preview-row">
+      <div id="profileAvatarPreview" class="profile-avatar-preview"></div>
+      <div class="profile-upload-actions">
+        <button type="button" id="avatarUploadBtn" class="btn-ghost small" data-ui="上传自定义头像">上传自定义头像</button>
+        <input type="file" id="avatarFileInput" accept="image/png,image/jpeg,image/webp" hidden />
+        <small data-ui="支持 PNG / JPG / WebP，本地自动压缩">支持 PNG / JPG / WebP，本地自动压缩</small>
+      </div>
+    </div>
     <div class="welcome-avatars" id="avatarGrid"></div>
-    <input id="nicknameInput" class="welcome-input" type="text" maxlength="20" aria-label="你的昵称" placeholder="你的昵称（1~20 字）" data-ui-aria-label="你的昵称" data-ui-placeholder="你的昵称（1~20 字）">
-    <button id="saveProfileBtn" class="btn-primary welcome-btn" data-ui="保存并开始学习">保存并开始学习</button>
-    <button id="skipProfileBtn" class="btn-ghost welcome-skip" data-ui="跳过 · 之后再设置">跳过 · 之后再设置</button>
+    <label class="profile-field-label" for="nicknameInput" data-ui="称呼">称呼</label>
+    <input id="nicknameInput" class="welcome-input" type="text" maxlength="20" aria-label="你的昵称" placeholder="输入昵称（1~20 字）" data-ui-aria-label="你的昵称" data-ui-placeholder="输入昵称（1~20 字）">
+    <label class="profile-field-label" for="profileBackgroundInput" data-ui="专业背景 / 身份（可选）">专业背景 / 身份（可选）</label>
+    <input id="profileBackgroundInput" class="welcome-input" type="text" maxlength="120" aria-label="专业背景" placeholder="例如：后端工程师 / 计算机研一 / 产品经理" data-ui-aria-label="专业背景" data-ui-placeholder="例如：后端工程师 / 计算机研一 / 产品经理">
+    <label class="profile-field-label" for="bioInput" data-ui="学习目标 / 签名（可选）">学习目标 / 签名（可选）</label>
+    <input id="bioInput" class="welcome-input" type="text" maxlength="60" aria-label="学习目标" placeholder="例如：深入系统架构与工程实践" data-ui-aria-label="学习目标" data-ui-placeholder="例如：深入系统架构与工程实践">
+
+    <div class="portrait-pref-grid">
+      <div class="portrait-pref-item">
+        <label class="profile-field-label" for="profileLevelSelect" data-ui="知识水平">知识水平</label>
+        <select id="profileLevelSelect" class="welcome-input">
+          <option value="auto" data-ui="自动适应（依对话演化）">自动适应（依对话演化）</option>
+          <option value="beginner" data-ui="初学者">初学者</option>
+          <option value="intermediate" data-ui="进阶（技术实践）">进阶（技术实践）</option>
+          <option value="advanced" data-ui="资深（底层机制/权衡）">资深（底层机制/权衡）</option>
+        </select>
+      </div>
+      <div class="portrait-pref-item">
+        <label class="profile-field-label" for="profileToneSelect" data-ui="表达风格">表达风格</label>
+        <select id="profileToneSelect" class="welcome-input">
+          <option value="professional" data-ui="专业克制（默认）">专业克制（默认）</option>
+          <option value="friendly" data-ui="温和友好">温和友好</option>
+          <option value="strict" data-ui="严格直接">严格直接</option>
+        </select>
+      </div>
+      <div class="portrait-pref-item">
+        <label class="profile-field-label" for="profileStyleSelect" data-ui="回答详略">回答详略</label>
+        <select id="profileStyleSelect" class="welcome-input">
+          <option value="balanced" data-ui="均衡">均衡</option>
+          <option value="concise" data-ui="精炼直给">精炼直给</option>
+          <option value="detailed" data-ui="深入详尽">深入详尽</option>
+        </select>
+      </div>
+      <div class="portrait-pref-item">
+        <label class="profile-field-label" for="profileEmojiSelect" data-ui="表情与图标">表情与图标</label>
+        <select id="profileEmojiSelect" class="welcome-input">
+          <option value="none" data-ui="禁用表情（推荐）">禁用表情（推荐）</option>
+          <option value="minimal" data-ui="极少使用">极少使用</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="portraitInsightBox" class="portrait-insight-box">
+      <div class="portrait-insight-head">
+        <span data-ui="系统实时学习画像">系统实时学习画像</span>
+        <button id="resetPortraitBtn" class="portrait-reset-btn" type="button" data-ui="重置实时识别">重置实时识别</button>
+      </div>
+      <div id="portraitInsightText" class="portrait-insight-text">尚未采集到足够对话，默认以专业理性方式交流。</div>
+    </div>
+
+    <button id="saveProfileBtn" class="btn-primary welcome-btn" data-ui="保存资料与画像">保存资料与画像</button>
+    <button id="skipProfileBtn" class="btn-ghost welcome-skip" data-ui="暂不设置">暂不设置</button>
   </div>
 </div>
 
@@ -254,50 +418,79 @@
   </div>
 </div>
 
-<!-- ===== 大模型配置向导（首次进入自动弹出；顶部「模型」按钮可随时重开）=====
-     支持 DeepSeek / 百炼 Qwen / 智谱 / Kimi / 硅基流动 / 火山方舟 / OpenAI / OpenRouter / 自定义。
-     官网核对的模型预设 + 账户模型列表刷新，也可填写自定义名称并核查能力。
-     ⚠ 必须放在 app.js 之前：app.js 顶层绑定这些元素（同步执行） -->
+<!-- ===== 商业级 2 栏大模型 API 配置中心 ===== -->
 <div id="llmOverlay" class="overlay hidden">
-  <div class="llm-card" role="dialog" aria-modal="true" aria-labelledby="llmTitle">
-    <button id="llmCloseBtn" class="btn-ghost profile-close" aria-label="关闭配置" data-ui-aria-label="关闭配置">✕</button>
-    <h2 id="llmTitle" data-ui="配置大模型">配置大模型</h2>
-    <p class="llm-sub" id="llmSub"><span data-ui="开始使用前，请配置模型供应商和你自己的 API Key。密钥保存在本机，仅随请求发送到你配置的模型服务。">开始使用前，请配置模型供应商和你自己的 API Key。密钥保存在本机，仅随请求发送到你配置的模型服务。</span></p>
+  <div class="llm-card llm-studio" role="dialog" aria-modal="true" aria-labelledby="llmTitle">
+    <header class="llm-studio-head">
+      <div>
+        <h2 id="llmTitle" data-ui="AI 模型与 API 配置">AI 模型与 API 配置</h2>
+        <p class="llm-sub" id="llmSub" data-ui="密钥仅保存在本机，请求直连你选择的模型服务。">密钥仅保存在本机，请求直连你选择的模型服务。</p>
+      </div>
+      <button id="llmCloseBtn" class="btn-ghost profile-close" aria-label="关闭配置" data-ui-aria-label="关闭配置">✕</button>
+    </header>
 
-    <label class="llm-label" for="llmProvider" data-ui="① 选择模型供应商">① 选择模型供应商</label>
-    <select id="llmProvider" class="llm-input"></select>
-    <p class="llm-note" id="llmProviderNote"></p>
+    <div class="llm-studio-body">
+      <aside class="llm-provider-rail" aria-label="模型供应商" data-ui-aria-label="模型供应商">
+        <div class="llm-rail-title" data-ui="模型供应商">模型供应商</div>
+        <div id="llmProviderList" class="llm-provider-list" role="listbox" aria-label="选择模型供应商"></div>
+        <select id="llmProvider" class="sr-only" tabindex="-1" aria-hidden="true"></select>
+      </aside>
 
-    <label class="llm-label" for="llmBaseUrl" data-ui="服务地址（base_url）">服务地址（base_url）</label>
-    <input id="llmBaseUrl" class="llm-input" type="text" spellcheck="false" placeholder="https://api.deepseek.com/v1" />
+      <section class="llm-provider-detail">
+        <div class="llm-detail-head">
+          <div class="llm-detail-title-row">
+            <h3 id="llmActiveProviderName">DeepSeek</h3>
+            <span id="llmProviderBadge" class="llm-conn-badge" data-ui="未配置">未配置</span>
+          </div>
+          <p class="llm-note llm-provider-links" id="llmProviderNote"></p>
+        </div>
 
-    <label class="llm-label" for="llmApiKey" data-ui="② 所选供应商的 API Key">② 所选供应商的 API Key</label>
-    <div class="llm-keyrow">
-      <input id="llmApiKey" class="llm-input" type="password" spellcheck="false" autocomplete="off" placeholder="粘贴平台申请的 Key（sk-...）" data-ui-placeholder="粘贴平台申请的 Key（sk-...）">
-      <button id="llmKeyToggle" class="btn-ghost small" type="button" title="显示/隐藏密钥" data-ui-title="显示/隐藏密钥" data-ui="显示">显示</button>
+        <div class="llm-field-group">
+          <label class="llm-label" for="llmApiKey">
+            <span data-ui="API Key">API Key</span>
+            <span class="llm-key-badge hidden" id="llmKeySavedBadge" data-ui="本机已保存">本机已保存</span>
+          </label>
+          <div class="llm-keyrow">
+            <input id="llmApiKey" class="llm-input llm-mono" type="password" spellcheck="false" autocomplete="off" placeholder="粘贴平台申请的 Key（sk-...）" data-ui-placeholder="粘贴平台申请的 Key（sk-...）">
+            <button id="llmKeyToggle" class="btn-ghost small" type="button" title="显示/隐藏密钥" data-ui-title="显示/隐藏密钥" data-ui="显示">显示</button>
+          </div>
+          <p class="llm-note" id="llmKeyHint"></p>
+        </div>
+
+        <div class="llm-field-group">
+          <label class="llm-label" for="llmBaseUrl">
+            <span data-ui="接口地址（Base URL）">接口地址（Base URL）</span>
+            <button id="llmResetUrlBtn" class="llm-inline-link" type="button" data-ui="恢复默认">恢复默认</button>
+          </label>
+          <input id="llmBaseUrl" class="llm-input llm-mono" type="text" spellcheck="false" placeholder="https://api.deepseek.com/v1" />
+        </div>
+
+        <div class="llm-field-group">
+          <label class="llm-label" for="llmModel">
+            <span data-ui="对话模型">对话模型</span>
+            <button id="llmLoadModels" class="llm-inline-link" type="button" data-ui="拉取账户模型">拉取账户模型</button>
+          </label>
+          <select id="llmModel" class="llm-input"><option value="" data-ui="请选择模型">请选择模型</option></select>
+          <div id="llmCustomFields" class="hidden llm-custom-box">
+            <label class="llm-label" for="llmCustomModel" data-ui="自定义 Model ID">自定义 Model ID</label>
+            <input id="llmCustomModel" class="llm-input llm-mono" type="text" spellcheck="false" maxlength="200" placeholder="填写供应商提供的完整 Model ID" data-ui-placeholder="填写供应商提供的完整 Model ID" />
+          </div>
+          <div id="llmCapBadges" class="llm-cap-badges" aria-live="polite"></div>
+          <p class="llm-note" id="llmVisionHint"></p>
+        </div>
+
+        <div id="llmStatus" class="llm-status hidden" role="status" aria-live="polite"></div>
+      </section>
     </div>
-    <p class="llm-note" id="llmKeyHint"></p>
 
-    <label class="llm-label" for="llmModel"><span data-ui="③ 模型">③ 模型
-      </span><button id="llmLoadModels" class="btn-ghost small" type="button" data-ui="刷新模型列表">刷新模型列表</button>
-    </label>
-    <select id="llmModel" class="llm-input"><option value="" data-ui="请选择模型">请选择模型</option></select>
-    <div id="llmCustomFields" class="hidden">
-      <label class="llm-label" for="llmCustomModel" data-ui="自定义模型名称">自定义模型名称</label>
-      <input id="llmCustomModel" class="llm-input" type="text" spellcheck="false" maxlength="200" placeholder="填写供应商提供的完整 Model ID" data-ui-placeholder="填写供应商提供的完整 Model ID" />
-      <p class="llm-note" data-ui="请查阅供应商官网，核查该模型是否为多模态并支持图片输入；仅凭名称不能确认。发送图片前请测试图片能力。">请查阅供应商官网，核查该模型是否为多模态并支持图片输入；仅凭名称不能确认。发送图片前请测试图片能力。</p>
-    </div>
-    <p class="llm-note" id="llmVisionHint"></p>
-    <p class="llm-note" data-ui="当前聊天支持文字、图片和文档附件，暂不接收音频或视频。">当前聊天支持文字、图片和文档附件，暂不接收音频或视频。</p>
-
-
-    <div id="llmStatus" class="llm-status hidden"></div>
-
-    <div class="llm-actions">
-      <button id="llmTestBtn" class="btn-ghost" type="button" data-ui="测试连接">测试连接</button>
-      <button id="llmVisionTestBtn" class="btn-ghost" type="button" data-ui="测试图片能力">测试图片能力</button>
-      <button id="llmSaveBtn" class="btn-primary" type="button" data-ui="保存并启用">保存并启用</button>
-    </div>
+    <footer class="llm-studio-foot">
+      <span class="llm-foot-note" data-ui="支持文字、图片与文档附件">支持文字、图片与文档附件</span>
+      <div class="llm-actions">
+        <button id="llmTestBtn" class="btn-ghost" type="button" data-ui="测试连接">测试连接</button>
+        <button id="llmVisionTestBtn" class="btn-ghost" type="button" data-ui="测试图片能力">测试图片能力</button>
+        <button id="llmSaveBtn" class="btn-primary" type="button" data-ui="保存并启用">保存并启用</button>
+      </div>
+    </footer>
   </div>
 </div>
 
@@ -306,65 +499,134 @@
   <div class="llm-card settings-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <button id="settingsCloseBtn" class="btn-ghost profile-close" aria-label="关闭设置" data-ui-aria-label="关闭设置">✕</button>
     <header class="settings-header">
-      <h2 id="settingsTitle" data-i18n="settingsTitle">全局设置</h2>
-      <p class="llm-note" data-ui="语言和字号即时生效；联网使用当前模型配置。">语言和字号即时生效；联网使用当前模型配置。</p>
+      <h2 id="settingsTitle" data-i18n="settingsTitle">设置</h2>
+      <p class="llm-note" data-ui="所有偏好保存在本机，修改即时生效。">所有偏好保存在本机，修改即时生效。</p>
     </header>
 
-    <div class="settings-appearance">
-      <div class="settings-field">
-        <span class="llm-label" id="languageLabel" data-ui="界面语言">界面语言</span>
-        <div class="language-options" role="group" aria-labelledby="languageLabel">
-          <button type="button" data-language="zh" lang="zh-CN" aria-pressed="true">简体中文</button>
-          <button type="button" data-language="en" lang="en" aria-pressed="false">English</button>
+    <nav class="settings-tabs" role="tablist" aria-label="设置分类" data-ui-aria-label="设置分类">
+      <button type="button" role="tab" class="settings-tab" data-settings-tab="appearance" aria-selected="true" data-ui="外观与阅读">外观与阅读</button>
+      <button type="button" role="tab" class="settings-tab" data-settings-tab="study" aria-selected="false" data-ui="学习与模型">学习与模型</button>
+      <button type="button" role="tab" class="settings-tab" data-settings-tab="data" aria-selected="false" data-ui="个人与数据">个人与数据</button>
+    </nav>
+
+    <div class="settings-pane" data-settings-pane="appearance">
+      <div class="settings-appearance">
+        <div class="settings-field">
+          <span class="llm-label" id="languageLabel" data-ui="界面语言">界面语言</span>
+          <div class="language-options" role="group" aria-labelledby="languageLabel">
+            <button type="button" data-language="zh" lang="zh-CN" aria-pressed="true">简体中文</button>
+            <button type="button" data-language="en" lang="en" aria-pressed="false">English</button>
+          </div>
+        </div>
+        <div class="settings-field">
+          <label class="llm-label" for="fontSizeSelect" data-i18n="fontSize">字体大小</label>
+          <select id="fontSizeSelect" class="llm-input">
+            <option value="small" data-i18n="fontSmall">小</option>
+            <option value="medium" selected data-i18n="fontMedium">中等</option>
+            <option value="large" data-i18n="fontLarge">大</option>
+          </select>
+        </div>
+        <div class="settings-field">
+          <label class="llm-label" for="densitySelect" data-ui="界面密度">界面密度</label>
+          <select id="densitySelect" class="llm-input">
+            <option value="comfortable" selected data-ui="标准">标准</option>
+            <option value="compact" data-ui="紧凑">紧凑</option>
+          </select>
+        </div>
+        <div class="settings-field">
+          <label class="llm-label" for="layoutWidthSelect" data-ui="阅读宽度">阅读宽度</label>
+          <select id="layoutWidthSelect" class="llm-input">
+            <option value="standard" selected data-ui="专注（窄栏）">专注（窄栏）</option>
+            <option value="wide" data-ui="宽屏">宽屏</option>
+          </select>
+        </div>
+        <div class="settings-field">
+          <label class="llm-label" for="startPageSelect" data-ui="默认打开页">默认打开页</label>
+          <select id="startPageSelect" class="llm-input">
+            <option value="home" selected data-ui="学习主页">学习主页</option>
+            <option value="chat" data-ui="学习对话">学习对话</option>
+          </select>
         </div>
       </div>
-      <div class="settings-field">
-        <label class="llm-label" for="fontSizeSelect" data-i18n="fontSize">字体大小</label>
-        <select id="fontSizeSelect" class="llm-input">
-          <option value="small" data-i18n="fontSmall">小</option>
-          <option value="medium" selected data-i18n="fontMedium">中等</option>
-          <option value="large" data-i18n="fontLarge">大</option>
-        </select>
+    </div>
+
+    <div class="settings-pane hidden" data-settings-pane="study">
+      <div class="settings-section settings-section-first">
+        <div class="settings-section-head">
+          <div>
+            <h3 class="llm-label" data-i18n="llmSettingsTitle">AI 模型</h3>
+            <p class="llm-note" id="llmSettingsSummary"></p>
+          </div>
+          <button id="llmChip" class="btn-ghost" type="button" data-ui="配置模型">配置模型</button>
+        </div>
+        <p class="llm-note" data-i18n="llmSettingsSub">选择供应商并填写其 API Key。原生联网使用当前模型和同一密钥。</p>
       </div>
+
+      <div class="settings-section settings-appearance">
+        <div class="settings-field">
+          <div>
+            <label class="llm-label" for="sendKeySelect" data-ui="发送快捷键">发送快捷键</label>
+            <p class="llm-note" data-ui="控制对话输入框的发送触发方式">控制对话输入框的发送触发方式</p>
+          </div>
+          <select id="sendKeySelect" class="llm-input">
+            <option value="enter" selected data-ui="Enter 发送">Enter 发送</option>
+            <option value="ctrl_enter" data-ui="Ctrl / ⌘ + Enter 发送">Ctrl / ⌘ + Enter 发送</option>
+          </select>
+        </div>
+        <div class="settings-field">
+          <div>
+            <span class="llm-label" data-ui="对话快捷操作栏">对话快捷操作栏</span>
+            <p class="llm-note" data-ui="在输入框上方显示预习、讲解、练习快捷按钮">在输入框上方显示预习、讲解、练习快捷按钮</p>
+          </div>
+          <label class="switch-control"><input type="checkbox" id="showQuickChipsToggle" checked /><span class="switch-track"></span></label>
+        </div>
+      </div>
+
+      <details class="settings-section settings-optional">
+        <summary data-ui="联网搜索说明">联网搜索说明</summary>
+        <div class="settings-section-body">
+          <p class="llm-note" data-i18n="webSettingsSub">输入框旁的联网开关控制本轮是否调用当前模型的原生搜索，无需另配搜索密钥。</p>
+          <p class="llm-note" id="webNativeHint"></p>
+          <div id="webStatus" class="llm-status hidden"></div>
+        </div>
+      </details>
     </div>
 
-    <div class="settings-section settings-section-head">
-      <div><h3 class="llm-label" data-ui="我的称呼">我的称呼</h3><p id="settingsProfileName" class="llm-note"></p></div>
-      <button id="settingsProfileBtn" class="btn-ghost" type="button" data-ui="编辑昵称">编辑昵称</button>
-    </div>
+    <div class="settings-pane hidden" data-settings-pane="data">
+      <div class="settings-section settings-section-first settings-section-head">
+        <div><h3 class="llm-label" data-ui="我的称呼">我的称呼</h3><p id="settingsProfileName" class="llm-note"></p></div>
+        <button id="settingsProfileBtn" class="btn-ghost" type="button" data-ui="编辑昵称">编辑昵称</button>
+      </div>
 
-    <div class="settings-section">
-      <div class="settings-section-head">
+      <div class="settings-section settings-section-head">
         <div>
-          <h3 class="llm-label" data-i18n="llmSettingsTitle">LLM 模型</h3>
-          <p class="llm-note" id="llmSettingsSummary"></p>
+          <h3 class="llm-label" data-ui="导出学习记录">导出学习记录</h3>
+          <p class="llm-note" id="exportDataStatus" data-ui="下载当前课程进度与知识图谱备份（JSON）">下载当前课程进度与知识图谱备份（JSON）</p>
         </div>
-        <button id="llmChip" class="btn-ghost" type="button" data-ui="配置供应商与密钥">配置供应商与密钥</button>
+        <button id="exportDataBtn" class="btn-ghost" type="button" data-ui="导出 JSON">导出 JSON</button>
       </div>
-      <p class="llm-note" data-i18n="llmSettingsSub">选择供应商并填写该供应商申请的 API Key，原生联网复用同一密钥。</p>
+
+      <div class="settings-section settings-section-head">
+        <div>
+          <h3 class="llm-label" data-ui="恢复界面默认设置">恢复界面默认设置</h3>
+          <p class="llm-note" data-ui="重置语言、字号、密度与快捷键，不影响课程和学习进度">重置语言、字号、密度与快捷键，不影响课程和学习进度</p>
+        </div>
+        <button id="resetPrefsBtn" class="btn-ghost" type="button" data-ui="恢复默认">恢复默认</button>
+      </div>
+
+      <details class="settings-section settings-danger">
+        <summary data-ui="重置当前课程数据">重置当前课程数据</summary>
+        <div class="settings-section-body">
+          <p class="llm-note" data-ui="重置会删除当前课程的全部对话、进度和课程记忆，不影响其他课程。">重置会删除当前课程的全部对话、进度和课程记忆，不影响其他课程。</p>
+          <div class="field-row">
+            <label class="llm-label" data-i18n="resetBtn">重置本课</label>
+            <button id="resetBtn" class="tb-btn tb-danger" title="清空当前课程的对话与学习进度" data-ui-title="清空当前课程的对话与学习进度">
+              <span data-i18n="resetBtn">重置本课</span>
+            </button>
+          </div>
+        </div>
+      </details>
     </div>
-
-    <details class="settings-section settings-optional">
-      <summary data-ui="联网搜索（可选）">联网搜索（可选）</summary>
-      <div class="settings-section-body">
-      <p class="llm-note" data-i18n="webSettingsSub">输入框旁的联网开关控制本轮是否调用当前模型的原生搜索，无需另配搜索密钥。</p>
-      <p class="llm-note" id="webNativeHint"></p>
-      <div id="webStatus" class="llm-status hidden"></div>
-      </div>
-    </details>
-
-    <details class="settings-section settings-danger">
-      <summary data-ui="当前课程数据">当前课程数据</summary>
-      <div class="settings-section-body">
-      <p class="llm-note" data-ui="重置会删除当前课程的全部对话、进度和课程记忆，不影响其他课程。">重置会删除当前课程的全部对话、进度和课程记忆，不影响其他课程。</p>
-      <div class="field-row">
-        <label class="llm-label" data-i18n="resetBtn">重置本课</label>
-        <button id="resetBtn" class="tb-btn tb-danger" title="清空当前课程的对话与学习进度" data-ui-title="清空当前课程的对话与学习进度">
-          <span data-i18n="resetBtn">重置本课</span>
-        </button>
-      </div>
-      </div>
-    </details>
 
     <div class="llm-actions settings-footer">
       <button id="settingsSaveBtn" class="btn-primary" type="button" data-ui="完成">完成</button>
@@ -372,14 +634,14 @@
   </div>
 </div>
 
+<script src="/avatar-svg.js"></script>
 <script src="/markdown.js?v=45"></script>
 <script src="/progress.js?v=45"></script>
 <script src="/practice-card.js?v=45"></script>
 <script src="/vendor/driver-1.9.0/driver.js"></script>
 <script src="/onboarding.js?v=4"></script>
 <script src="/course-manager.js"></script>
-<script src="/run-activity.js"></script>
-<script src="/app.js?v=51"></script>
+<script src="/app.js?v=52"></script>
 <script src="/app-navigation.js?v=5"></script>
 
 </body>

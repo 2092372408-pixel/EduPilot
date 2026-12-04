@@ -132,14 +132,12 @@
   function showPending() { if (pending) open(); }
   window.EduOnboarding = {
     start(uid) {
-      // Preserve dismissals across upgrades; the updated guide remains replayable.
+      // Keep the guided tour available on demand from the topbar without interrupting first use.
       storageKey = 'eduowl_onboarding:v2:' + uid;
-      pending = localStorage.getItem(storageKey) !== 'seen';
+      pending = false;
       $('tutorialBtn').disabled = false;
-      if (document.body.dataset.activeView !== 'home') showPending();
     },
     isActive: () => !!tour?.isActive(),
-    // Let the preceding modal's Escape/click event finish before opening the tour.
     resume() { setTimeout(showPending, 0); },
   };
   $('tutorialBtn').addEventListener('click', open);

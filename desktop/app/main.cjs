@@ -9,6 +9,9 @@ const {
   configuredLocation, existingLearningData, proposedLocation,
   queueLocationMove, completePendingMove, writeConfig,
 } = require('./storage-location.cjs');
+const {
+  readConnectionConfig, writeConnectionConfig, normalizeCloudUrl, probeCloudServer,
+} = require('./cloud-config.cjs');
 const { Service } = require('./service.cjs');
 
 // Resolve the data location BEFORE Electron creates its browser session.
@@ -35,15 +38,34 @@ if (process.env.EDUPILOT_APP_DATA) {
     app.setPath('userData', selected);
   }
 }
+
 let mainWindow, tray, service, quitting = false;
+let workspace = null;
+let connection = { mode: 'unconfigured', cloudUrl: '', lockedByEnv: false };
+let activeOrigin = null;
+let localToken = null;
+let networkGuardsInstalled = false;
+let desktopState = { phase: 'setup', mode: 'unconfigured', cloudUrl: '', lockedByEnv: false, error: '' };
 const pages = new Map();
 const statusFile = path.join(__dirname, 'status.html');
 const statusURL = pathToFileURL(statusFile).href;
 const preferences = { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true };
 const windowsTitleBar = process.platform === 'win32'
-  ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#ffffff', symbolColor: '#27392d', height: 48 } }
+  ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#ffffff', symbolColor: '#18181b', height: 48 } }
   : {};
 const desktopFrameCSS = fs.readFileSync(path.join(__dirname, 'window-frame.css'), 'utf8');
+
+function emitState(next) {
+  desktopState = {
+    mode: connection.mode,
+    cloudUrl: connection.cloudUrl || '',
+    lockedByEnv: Boolean(connection.lockedByEnv),
+    error: '',
+    ...next,
+  };
+  reflectState(desktopState);
+}
+
 async function setupStorageOnFirstLaunch() {
   if (process.env.EDUPILOT_APP_DATA) return true;
   if (storageMigrationWarning) {
@@ -51,16 +73,16 @@ async function setupStorageOnFirstLaunch() {
       type: 'warning', title: 'EduPilot · 数据迁移未完成',
       message: '已保留原来的学习数据',
       detail: '新位置复制失败：' + storageMigrationWarning +
-        '\\n本次继续使用原学习数据目录。请检查磁盘空间和写入权限后再试。',
+        '\n本次继续使用原学习数据目录。请检查磁盘空间和写入权限后再试。',
       buttons: ['继续打开 EduPilot'], noLink: true,
     });
   }
   if (configuredLocation(defaultUserData) !== defaultUserData ||
       existingLearningData(defaultUserData)) return true;
   const choice = await dialog.showMessageBox({
-    type: 'info', title: 'EduPilot · 首次使用',
-    message: '欢迎使用 EduPilot',
-    detail: '课程、学习进度及设置默认保存在系统用户数据目录。你也可以将这些学习资料放在其他本地磁盘。安装目录与学习数据目录是独立的。',
+    type: 'info', title: 'EduPilot · 本地学习数据位置',
+    message: '选择本地数据存储位置',
+    detail: '课程、学习进度及设置默认保存在系统用户数据目录，你也可以选择其他本地磁盘位置。',
     buttons: ['使用默认位置', '选择学习数据位置'], defaultId: 0, cancelId: 0, noLink: true,
   });
   if (choice.response !== 1) return true;
@@ -73,16 +95,15 @@ async function setupStorageOnFirstLaunch() {
     const destination = proposedLocation(defaultUserData, defaultUserData, selected.filePaths[0]);
     fs.mkdirSync(destination, { recursive: true });
     writeConfig(defaultUserData, destination);
-    // Restart once so app.setPath(userData) happens before the browser session
-    // starts. A path change after ready could split Chromium state from course data.
     app.relaunch();
     app.quit();
     return false;
   } catch (error) {
-    dialog.showErrorBox('学习数据位置未更改', error.message + '\\n将继续使用默认位置。');
+    dialog.showErrorBox('学习数据位置未更改', error.message + '\n将继续使用默认位置。');
     return true;
   }
 }
+
 async function chooseNewStorageLocation() {
   const current = app.getPath('userData');
   const confirmation = await dialog.showMessageBox(mainWindow, {
@@ -110,27 +131,56 @@ async function chooseNewStorageLocation() {
     dialog.showErrorBox('无法更改学习数据目录', error.message);
   }
 }
-const ownsURL = url => { try { return new URL(url).origin === service?.origin; } catch { return false; } };
+
+const ownsURL = url => {
+  try {
+    return Boolean(activeOrigin && new URL(url).origin === activeOrigin);
+  } catch {
+    return false;
+  }
+};
+
+function installSessionGuards() {
+  if (networkGuardsInstalled) return;
+  networkGuardsInstalled = true;
+  const browserSession = session.defaultSession;
+  browserSession.webRequest.onBeforeSendHeaders((details, callback) => {
+    // Only attach local backend token when talking to the embedded localhost backend, NEVER to cloud URLs.
+    try {
+      if (connection.mode === 'local' && service && localToken && new URL(details.url).origin === service.origin) {
+        details.requestHeaders.Authorization = 'Bearer ' + localToken;
+      }
+    } catch (_) {}
+    callback({ requestHeaders: details.requestHeaders });
+  });
+  browserSession.setPermissionRequestHandler((contents, permission, callback) => {
+    if (!ownsURL(contents.getURL()) || permission !== 'media') { callback(false); return; }
+    dialog.showMessageBox({ type: 'question', title: 'EduPilot', message: '允许使用麦克风进行语音输入？', buttons: ['允许', '取消'], defaultId: 1, cancelId: 1 }).then(result => callback(result.response === 0));
+  });
+}
 
 function showWindow() {
   if (mainWindow?.isDestroyed()) mainWindow = null;
   if (!mainWindow) {
-    mainWindow = new BrowserWindow({ width: 1360, height: 900, minWidth: 850, minHeight: 620, title: 'EduPilot', backgroundColor: '#f7f7f8', icon: path.join(__dirname, 'logo.png'), ...windowsTitleBar, webPreferences: preferences });
+    mainWindow = new BrowserWindow({
+      width: 1360, height: 900, minWidth: 850, minHeight: 620,
+      title: 'EduPilot', backgroundColor: '#f7f7f8',
+      icon: path.join(__dirname, 'logo.png'),
+      ...windowsTitleBar, webPreferences: preferences,
+    });
     if (process.platform === 'win32') {
       mainWindow.setAutoHideMenuBar(true);
       mainWindow.setMenuBarVisibility(false);
     }
-    mainWindow.loadURL(service?.state.phase === 'ready' ? service.origin : statusURL);
+    mainWindow.loadURL(desktopState.phase === 'ready' && activeOrigin ? activeOrigin : statusURL);
   }
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show(); mainWindow.focus();
 }
 
 function secureWindow(window) {
-  pages.set(window, service?.origin);
+  pages.set(window, activeOrigin || statusURL);
   if (process.platform === 'win32') {
-    // Renderer remains sandboxed: CSS alone creates draggable titlebar regions.
-    // Native caption buttons and Windows snap/maximize behavior stay intact.
     window.webContents.on('did-finish-load', () => {
       window.webContents.insertCSS(desktopFrameCSS).catch(error => console.warn('Desktop titlebar style:', error.message));
     });
@@ -150,21 +200,32 @@ function secureWindow(window) {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
+  window.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3 || quitting) return;
+    if (validatedURL === statusURL) return;
+    emitState({
+      phase: 'failed',
+      error: connection.mode === 'cloud'
+        ? `无法加载云端页面（${errorDescription || '网络异常'}），请检查网络连接或切换服务器`
+        : `本地工作台加载失败：${errorDescription || '未知错误'}`,
+    });
+  });
   window.webContents.on('render-process-gone', () => {
-    if (!quitting) window.loadURL(service.state.phase === 'ready' ? pages.get(window) || service.origin : statusURL);
+    if (!quitting) window.loadURL(desktopState.phase === 'ready' && activeOrigin ? (pages.get(window) || activeOrigin) : statusURL);
   });
 }
 
 function reflectState(state) {
   for (const window of BrowserWindow.getAllWindows()) {
     if (window.isDestroyed()) continue;
-    if (state.phase === 'ready') {
+    if (state.phase === 'ready' && activeOrigin) {
       window.setProgressBar(-1);
-      window.loadURL(pages.get(window) || service.origin);
+      const target = pages.get(window);
+      window.loadURL(target && ownsURL(target) ? target : activeOrigin);
     } else {
       const current = window.webContents.getURL();
       if (ownsURL(current)) pages.set(window, current);
-      window.setProgressBar(state.phase === 'failed' ? -1 : 2);
+      window.setProgressBar(['failed', 'setup'].includes(state.phase) ? -1 : 2);
       if (current !== statusURL) window.loadFile(statusFile);
       else window.webContents.send('desktop:state', state);
     }
@@ -192,38 +253,117 @@ async function portFor(userData) {
   return port;
 }
 
-async function start() {
+async function stopLocalService() {
+  if (!service) return;
+  try { await service.stop(); } catch (_) {}
+  service = null;
+}
+
+async function connectToCloud(origin) {
+  const norm = normalizeCloudUrl(origin);
+  if (!norm.ok) {
+    emitState({ phase: 'failed', error: norm.error });
+    return { ok: false, error: norm.error };
+  }
+  await stopLocalService();
+  activeOrigin = norm.origin;
+  pages.clear();
+  emitState({ phase: 'starting', mode: 'cloud', cloudUrl: norm.origin, error: '' });
+  const probe = await probeCloudServer(norm.origin);
+  if (!probe.ok) {
+    emitState({ phase: 'failed', mode: 'cloud', cloudUrl: norm.origin, error: probe.error });
+    return { ok: false, error: probe.error };
+  }
+  emitState({ phase: 'ready', mode: 'cloud', cloudUrl: norm.origin, error: '' });
+  return { ok: true, origin: norm.origin };
+}
+
+async function startLocalService() {
   const userData = app.getPath('userData');
-  const bundle = app.isPackaged ? path.join(process.resourcesPath, 'backend') : path.resolve(__dirname, '../../.desktop-build/backend');
-  const workspace = prepareWorkspace(bundle, userData);
+  if (!workspace) {
+    const bundle = app.isPackaged ? path.join(process.resourcesPath, 'backend') : path.resolve(__dirname, '../../.desktop-build/backend');
+    workspace = prepareWorkspace(bundle, userData);
+  }
   const instance = path.join(userData, 'installation-id');
   if (!fs.existsSync(instance)) fs.writeFileSync(instance, randomUUID());
-  const token = randomUUID() + randomUUID();
-  const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', EDUOWL_ENV_FILE: workspace.settings,
-    EDUOWL_DB: path.join(workspace.data, 'app.db'), EDUPILOT_INSTANCE_FILE: instance,
-    EDUPILOT_INSTANCE_ID: fs.readFileSync(instance, 'utf8').trim() };
-  // Do not inherit developer credentials or a database override into the app.
-  for (const key of Object.keys(env)) if (/^LLM_|^(?:TAVILY_API_KEY|GITHUB_TOKEN|DASHSCOPE_API_KEY|SILICONFLOW_API_KEY)$/.test(key)) delete env[key];
+  localToken = randomUUID() + randomUUID();
+  const env = {
+    ...process.env,
+    ELECTRON_RUN_AS_NODE: '1',
+    EDUOWL_ENV_FILE: workspace.settings,
+    EDUOWL_DB: path.join(workspace.data, 'app.db'),
+    EDUPILOT_INSTANCE_FILE: instance,
+    EDUPILOT_INSTANCE_ID: fs.readFileSync(instance, 'utf8').trim(),
+  };
+  for (const key of Object.keys(env)) {
+    if (/^LLM_|^(?:TAVILY_API_KEY|GITHUB_TOKEN|DASHSCOPE_API_KEY|SILICONFLOW_API_KEY)$/.test(key)) delete env[key];
+  }
   const pythonRoot = app.isPackaged ? path.join(process.resourcesPath, 'python') : path.resolve(__dirname, '../../.desktop-build/python');
   const python = process.platform === 'win32' ? path.join(pythonRoot, 'python.exe') : path.join(pythonRoot, 'bin/python3');
   if (fs.existsSync(python)) env.PYTHON_BIN = python;
-  service = new Service({ executable: process.execPath, root: workspace.root, env, port: await portFor(userData), token, logFile: path.join(userData, 'logs/service.log') });
+
+  await stopLocalService();
+  service = new Service({
+    executable: process.execPath,
+    root: workspace.root,
+    env,
+    port: await portFor(userData),
+    token: localToken,
+    logFile: path.join(userData, 'logs/service.log'),
+  });
+  activeOrigin = service.origin;
+  pages.clear();
   preferences.additionalArguments = ['--edupilot-origin=' + service.origin, '--edupilot-uid=desktop-' + env.EDUPILOT_INSTANCE_ID];
-  const browserSession = session.defaultSession;
-  browserSession.webRequest.onBeforeSendHeaders((details, callback) => {
-    if (ownsURL(details.url)) details.requestHeaders.Authorization = 'Bearer ' + token;
-    callback({ requestHeaders: details.requestHeaders });
+  service.on('state', (s) => emitState({ phase: s.phase, mode: 'local', cloudUrl: '' }));
+  service.start().catch(error => {
+    service.log.write(error.stack + '\n');
+    emitState({ phase: 'failed', mode: 'local', error: error.message });
   });
-  browserSession.setPermissionRequestHandler((contents, permission, callback) => {
-    if (!ownsURL(contents.getURL()) || permission !== 'media') { callback(false); return; }
-    dialog.showMessageBox({ type: 'question', title: 'EduPilot', message: '允许使用麦克风进行语音输入？', buttons: ['允许', '取消'], defaultId: 1, cancelId: 1 }).then(result => callback(result.response === 0));
+}
+
+function openConnectionSetup() {
+  if (connection.lockedByEnv) return;
+  pages.clear();
+  emitState({ phase: 'setup', error: '' });
+  showWindow();
+}
+
+async function start() {
+  const userData = app.getPath('userData');
+  connection = readConnectionConfig(defaultUserData, {
+    hasExistingLocalData: existingLearningData(defaultUserData) || existingLearningData(userData),
   });
-  for (const [channel, action] of Object.entries({ state: () => service.state, retry: () => { service.restart(); }, logs: () => shell.openPath(path.join(userData, 'logs')) })) {
-    ipcMain.handle('desktop:' + channel, event => {
-      if (event.sender.getURL() !== statusURL) throw Error('Desktop controls are only available on the recovery page');
-      return action();
+  installSessionGuards();
+
+  for (const [channel, action] of Object.entries({
+    state: () => desktopState,
+    retry: () => {
+      if (connection.mode === 'cloud' && connection.cloudUrl) connectToCloud(connection.cloudUrl);
+      else if (service) service.restart();
+      else openConnectionSetup();
+    },
+    logs: () => shell.openPath(path.join(userData, 'logs')),
+    'connect-cloud': async (_event, rawUrl) => {
+      const norm = normalizeCloudUrl(rawUrl);
+      if (!norm.ok) return { ok: false, error: norm.error };
+      const probe = await probeCloudServer(norm.origin);
+      if (!probe.ok) return { ok: false, error: probe.error };
+      connection = writeConnectionConfig(defaultUserData, { mode: 'cloud', cloudUrl: norm.origin });
+      return connectToCloud(norm.origin);
+    },
+    'use-local': async () => {
+      if (!(await setupStorageOnFirstLaunch())) return { ok: false, relaunching: true };
+      connection = writeConnectionConfig(defaultUserData, { mode: 'local' });
+      await startLocalService();
+      return { ok: true };
+    },
+  })) {
+    ipcMain.handle('desktop:' + channel, (event, ...args) => {
+      if (event.sender.getURL() !== statusURL) throw Error('Desktop controls are only available on the setup/recovery screen');
+      return action(event, ...args);
     });
   }
+
   const image = nativeImage.createFromPath(path.join(__dirname, 'logo.png')).resize({ width: 20, height: 20 });
   if (process.platform === 'darwin') image.setTemplateImage(true);
   tray = new Tray(image);
@@ -231,17 +371,21 @@ async function start() {
   tray.on('click', showWindow);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: '打开 EduPilot', click: showWindow },
-    { label: '重新连接', click: () => service.restart() },
-    { label: '打开学习数据文件夹', click: () => shell.openPath(workspace.data) },
+    { label: '重新连接', click: () => { if (connection.mode === 'cloud') connectToCloud(connection.cloudUrl); else service?.restart(); } },
+    ...(!connection.lockedByEnv ? [{ label: '切换云端 / 本地模式…', click: openConnectionSetup }] : []),
+    { type: 'separator' },
+    { label: '打开学习数据文件夹', click: () => shell.openPath(path.join(userData, 'data')) },
     { label: '更改学习数据位置…', click: chooseNewStorageLocation },
-    { type: 'separator' }, { label: '退出 EduPilot', click: () => app.quit() },
+    { type: 'separator' },
+    { label: '退出 EduPilot', click: () => app.quit() },
   ]));
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'EduPilot', submenu: [
       { label: '显示工作台', click: showWindow },
-      { label: '重新连接', click: () => service.restart() },
+      { label: '重新连接', click: () => { if (connection.mode === 'cloud') connectToCloud(connection.cloudUrl); else service?.restart(); } },
+      ...(!connection.lockedByEnv ? [{ label: '切换云端 / 本地模式…', click: openConnectionSetup }] : []),
       { type: 'separator' },
-      { label: '打开学习数据文件夹', click: () => shell.openPath(workspace.data) },
+      { label: '打开学习数据文件夹', click: () => shell.openPath(path.join(userData, 'data')) },
       { label: '更改学习数据位置…', click: chooseNewStorageLocation },
       { type: 'separator' },
       { role: 'quit', label: '退出 EduPilot' },
@@ -249,24 +393,29 @@ async function start() {
     { label: '编辑', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: '视图', submenu: [{ role: 'reload' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' }] },
   ]));
+
   showWindow();
-  service.on('state', reflectState);
-  service.start().catch(error => { service.log.write(error.stack + '\n'); reflectState({ phase: 'failed' }); });
+  if (connection.mode === 'cloud' && connection.cloudUrl) {
+    await connectToCloud(connection.cloudUrl);
+  } else if (connection.mode === 'local') {
+    if (await setupStorageOnFirstLaunch()) await startLocalService();
+  } else {
+    emitState({ phase: 'setup', mode: 'unconfigured', cloudUrl: '' });
+  }
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { if (service) showWindow(); });
+  app.on('second-instance', () => { if (mainWindow) showWindow(); });
   app.on('browser-window-created', (_event, window) => secureWindow(window));
-  app.on('activate', () => { if (service) showWindow(); });
+  app.on('activate', () => { if (mainWindow) showWindow(); });
   app.on('window-all-closed', () => {});
   app.on('before-quit', event => {
     if (quitting) return;
     event.preventDefault(); quitting = true;
-    service?.stop().finally(() => { tray?.destroy(); app.quit(); });
-    if (!service) app.quit();
+    (service ? service.stop() : Promise.resolve()).finally(() => { tray?.destroy(); app.quit(); });
   });
-  app.whenReady().then(async () => { if (await setupStorageOnFirstLaunch()) await start(); }).catch(error => {
+  app.whenReady().then(start).catch(error => {
     dialog.showErrorBox('EduPilot 无法启动', error.message);
     app.quit();
   });

@@ -9,11 +9,207 @@
  *   5. stdout/stderr 各截断 10KB
  */
 
-const { spawn, execFile } = require('child_process');
+const { spawn, execFile, execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { resolvePython } = require('../python'); // 跨机器可移植的 Python 定位（PYTHON_BIN / venv / PATH）
+
+let cachedLangs = null;
+function probeBinary(bin, args = ['--version']) {
+  try {
+    execFileSync(bin, args, { encoding: 'utf8', timeout: 2500, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function listLanguages() {
+  if (cachedLangs) return cachedLangs;
+  const pyOk = probeBinary(resolvePython(), ['--version']);
+  const nodeOk = probeBinary(process.execPath, ['--version']);
+  const gccOk = probeBinary('gcc', ['--version']);
+  const gppOk = probeBinary('g++', ['--version']);
+  const javaOk = probeBinary('javac', ['-version']) && probeBinary('java', ['-version']);
+  const goOk = probeBinary('go', ['version']);
+  cachedLangs = [
+    { id: 'python', label: 'Python 3', available: pyOk, supportsGrading: true },
+    { id: 'javascript', label: 'JavaScript (Node.js)', available: nodeOk, supportsGrading: false },
+    { id: 'typescript', label: 'TypeScript', available: nodeOk, supportsGrading: false },
+    { id: 'c', label: 'C (GCC)', available: gccOk, supportsGrading: false },
+    { id: 'cpp', label: 'C++ (G++)', available: gppOk, supportsGrading: false },
+    { id: 'java', label: 'Java', available: javaOk, supportsGrading: false },
+    { id: 'go', label: 'Go', available: goOk, supportsGrading: false },
+  ];
+  return cachedLangs;
+}
+
+const JS_TS_DANGEROUS = [
+  { re: /\brequire\s*\(/, reason: '不允许调用 require()' },
+  { re: /\bimport\s*\(/, reason: '不允许动态 import()' },
+  { re: /\b(?:from\s+['"](?:node:)?(?:fs|child_process|net|http|https|dgram|dns|vm|worker_threads|cluster|os|path|tls|readline|repl)|import\s+['"](?:node:)?(?:fs|child_process|net|http|https|os|vm|worker_threads))/i, reason: '不允许导入系统/文件/网络内置模块' },
+  { re: /\b(?:child_process|process\.(?:env|exit|kill|abort|binding|dlopen|mainModule)|globalThis\.process|Deno|Bun)\b/, reason: '不允许访问进程控制或环境变量' },
+  { re: /\b(?:eval\s*\(|new\s+Function\s*\(|Function\s*\()/, reason: '不允许动态代码执行 eval/Function' },
+  { re: /\b(?:fetch\s*\(|XMLHttpRequest|WebSocket)\b/, reason: '学习沙箱禁用了外网请求' },
+];
+
+const C_CPP_DANGEROUS = [
+  { re: /#\s*include\s*<\s*(?:unistd\.h|windows\.h|winsock|sys\/|fcntl\.h|dlfcn\.h|pthread\.h)/i, reason: '不允许包含系统/进程/网络头文件' },
+  { re: /\b(?:system|popen|pclose|execv?[pe]?|fork|vfork|socket|connect|bind|listen|fopen|freopen|remove|rename|getenv)\s*\(/, reason: '不允许系统调用、文件读写或网络操作' },
+];
+
+const JAVA_DANGEROUS = [
+  { re: /\bimport\s+(?:java\.io\.File|java\.nio\.file|java\.net\.|java\.lang\.reflect|javax\.script)/, reason: '不允许导入文件/网络/反射包' },
+  { re: /\b(?:Runtime\.getRuntime|ProcessBuilder|System\.exit|System\.getenv|Class\.forName)\b/, reason: '不允许执行系统进程或访问敏感环境' },
+];
+
+const GO_DANGEROUS = [
+  { re: /["'](?:os\/exec|net|net\/http|syscall|unsafe|plugin)["']/, reason: '不允许导入系统执行、网络或 unsafe 包' },
+  { re: /\bos\.(?:Open|OpenFile|Create|WriteFile|ReadFile|Remove|RemoveAll|Rename|Getenv|Setenv|Exit)\b/, reason: '不允许文件写入、删除或环境变量访问' },
+];
+
+function runWithTimeout(cmd, args, opts, resolve) {
+  const { tmpDir, timeoutMs, env, stdinText } = opts;
+  const cleanup = () => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_) {} };
+  const child = spawn(cmd, args, {
+    cwd: tmpDir,
+    env,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    windowsHide: true,
+    detached: process.platform !== 'win32',
+  });
+  let stdout = '', stderr = '';
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; killProcessTree(child); }, timeoutMs);
+  try { child.stdin.end(stdinText); } catch (_) {}
+  child.stdout.on('data', (d) => { if (stdout.length < MAX_OUT) stdout += d.toString('utf8').slice(0, MAX_OUT - stdout.length); });
+  child.stderr.on('data', (d) => { if (stderr.length < MAX_OUT) stderr += d.toString('utf8').slice(0, MAX_OUT - stderr.length); });
+  child.on('error', (e) => {
+    clearTimeout(timer);
+    cleanup();
+    resolve({ stdout, stderr, exitCode: null, timeout: timedOut, unavailable: e.code === 'ENOENT', error: `运行失败: ${e.message}` });
+  });
+  child.on('close', (exitCode) => {
+    clearTimeout(timer);
+    cleanup();
+    resolve({ stdout, stderr, exitCode: timedOut ? null : exitCode, timeout: timedOut, error: timedOut ? `运行超时（${Math.round(timeoutMs / 100) / 10} 秒）` : null });
+  });
+}
+
+function buildIsolatedEnv(tmpDir) {
+  return {
+    PATH: process.env.PATH || '',
+    SystemRoot: process.env.SystemRoot || process.env.WINDIR || '',
+    WINDIR: process.env.WINDIR || process.env.SystemRoot || '',
+    TEMP: tmpDir,
+    TMP: tmpDir,
+    TMPDIR: tmpDir,
+    HOME: tmpDir,
+    USERPROFILE: tmpDir,
+  };
+}
+
+function runCode(language, code, opts = {}) {
+  const lang = String(language || 'python').toLowerCase().trim();
+  if (lang === 'python' || lang === 'py') return runPython(code, opts);
+
+  return new Promise((resolve) => {
+    const src = String(code || '');
+    if (src.length > MAX_CODE_CHARS) {
+      resolve({ stdout: '', stderr: '', exitCode: null, timeout: false, rejected: true, error: `代码超过 ${MAX_CODE_CHARS} 字符上限` });
+      return;
+    }
+    const rawTimeout = Number(opts.timeoutMs);
+    const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout > 0
+      ? Math.max(MIN_TIMEOUT, Math.min(MAX_TIMEOUT, Math.floor(rawTimeout)))
+      : DEFAULT_TIMEOUT;
+
+    const rules = (lang === 'javascript' || lang === 'js' || lang === 'typescript' || lang === 'ts') ? JS_TS_DANGEROUS
+      : (lang === 'c' || lang === 'cpp' || lang === 'c++') ? C_CPP_DANGEROUS
+      : lang === 'java' ? JAVA_DANGEROUS
+      : lang === 'go' ? GO_DANGEROUS
+      : null;
+
+    if (!rules) {
+      resolve({ stdout: '', stderr: '', exitCode: null, timeout: false, rejected: true, error: `暂不支持语言：${language}` });
+      return;
+    }
+    for (const r of rules) {
+      if (r.re.test(src)) {
+        resolve({ stdout: '', stderr: '', exitCode: null, timeout: false, rejected: true, error: `代码包含不允许的操作（${r.reason}），学习沙箱已拦截` });
+        return;
+      }
+    }
+
+    let tmpDir;
+    try { tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'edubox-')); } catch (e) {
+      resolve({ stdout: '', stderr: '', exitCode: null, timeout: false, error: `沙箱创建失败: ${e.message}` });
+      return;
+    }
+    const env = buildIsolatedEnv(tmpDir);
+    const cleanup = () => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_) {} };
+
+    if (lang === 'javascript' || lang === 'js' || lang === 'typescript' || lang === 'ts') {
+      const file = path.join(tmpDir, (lang === 'typescript' || lang === 'ts') ? 'main.ts' : 'main.js');
+      fs.writeFileSync(file, src, 'utf8');
+      return runWithTimeout(process.execPath, ['--disallow-code-generation-from-strings', '--no-warnings', file], { tmpDir, timeoutMs, env }, resolve);
+    }
+
+    if (lang === 'c' || lang === 'cpp' || lang === 'c++') {
+      const compiler = (lang === 'c') ? 'gcc' : 'g++';
+      if (!probeBinary(compiler, ['--version'])) {
+        cleanup();
+        resolve({ stdout: '', stderr: '', exitCode: null, timeout: false, unavailable: true, error: `当前运行环境未安装 ${compiler}，无法本地编译运行 ${lang.toUpperCase()}（仍可在对话中进行静态分析与代码评审）` });
+        return;
+      }
+      const srcFile = path.join(tmpDir, lang === 'c' ? 'main.c' : 'main.cpp');
+      const binFile = path.join(tmpDir, process.platform === 'win32' ? 'main.exe' : 'main');
+      fs.writeFileSync(srcFile, src, 'utf8');
+      execFile(compiler, [srcFile, '-O2', '-o', binFile], { cwd: tmpDir, env, timeout: 8000, windowsHide: true }, (err, _so, ce) => {
+        if (err) {
+          cleanup();
+          resolve({ stdout: '', stderr: String(ce || err.message).slice(0, MAX_OUT), exitCode: 1, timeout: false, error: null });
+          return;
+        }
+        runWithTimeout(binFile, [], { tmpDir, timeoutMs, env }, resolve);
+      });
+      return;
+    }
+
+    if (lang === 'java') {
+      if (!probeBinary('javac', ['-version']) || !probeBinary('java', ['-version'])) {
+        cleanup();
+        resolve({ stdout: '', stderr: '', exitCode: null, timeout: false, unavailable: true, error: '当前运行环境未安装 JDK (javac)，无法运行 Java 代码' });
+        return;
+      }
+      const clsMatch = src.match(/public\s+class\s+([A-Za-z_][A-Za-z0-9_]*)/);
+      const clsName = clsMatch ? clsMatch[1] : 'Main';
+      const srcFile = path.join(tmpDir, `${clsName}.java`);
+      fs.writeFileSync(srcFile, src, 'utf8');
+      execFile('javac', ['-encoding', 'UTF-8', srcFile], { cwd: tmpDir, env, timeout: 8000, windowsHide: true }, (err, _so, ce) => {
+        if (err) {
+          cleanup();
+          resolve({ stdout: '', stderr: String(ce || err.message).slice(0, MAX_OUT), exitCode: 1, timeout: false, error: null });
+          return;
+        }
+        runWithTimeout('java', ['-cp', tmpDir, clsName], { tmpDir, timeoutMs, env }, resolve);
+      });
+      return;
+    }
+
+    if (lang === 'go') {
+      if (!probeBinary('go', ['version'])) {
+        cleanup();
+        resolve({ stdout: '', stderr: '', exitCode: null, timeout: false, unavailable: true, error: '当前运行环境未安装 Go 工具链，无法本地运行 Go 代码' });
+        return;
+      }
+      const srcFile = path.join(tmpDir, 'main.go');
+      fs.writeFileSync(srcFile, src, 'utf8');
+      runWithTimeout('go', ['run', srcFile], { tmpDir, timeoutMs, env }, resolve);
+    }
+  });
+}
 
 // 危险模式黑名单（正则，命中即拒）——防系统级破坏，非防 LLM 逃逸
 const DANGEROUS = [
@@ -44,6 +240,8 @@ function precheck(code) {
 const PRECHECK_PY = path.join(__dirname, 'sandbox_precheck.py'); // AST 白名单预检脚本
 const MAX_OUT = 10 * 1024;   // 输出截断 10KB
 const DEFAULT_TIMEOUT = 5000; // 默认超时 5s
+const MIN_TIMEOUT = 100;
+const MAX_TIMEOUT = 10000;
 const MAX_CODE_CHARS = 120000;
 
 /**
@@ -58,7 +256,10 @@ function runPython(code, opts = {}) {
       resolve({ stdout: '', stderr: '', exitCode: null, timeout: false, rejected: true, error: `代码超过 ${MAX_CODE_CHARS} 字符上限` });
       return;
     }
-    const timeoutMs = opts.timeoutMs || DEFAULT_TIMEOUT;
+    const rawTimeout = Number(opts.timeoutMs);
+    const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout > 0
+      ? Math.max(MIN_TIMEOUT, Math.min(MAX_TIMEOUT, Math.floor(rawTimeout)))
+      : DEFAULT_TIMEOUT;
 
     // 危险预检（第一道：正则黑名单，快）
     const hits = precheck(code);
@@ -202,4 +403,4 @@ function killProcessTree(child) {
   }
 }
 
-module.exports = { runPython, resolvePython };
+module.exports = { runPython, runCode, listLanguages, resolvePython };

@@ -5,8 +5,91 @@
      对话历史与摘要隔离，学习进度与长期记忆由该用户的课程统一保存；
    - 当前课程记忆在 localStorage（eduowl_course），支持 ?course=xxx 直达。
 */
-const UID = localStorage.getItem('eduowl_uid') || ('demo-' + Date.now());
+let UID = localStorage.getItem('eduowl_uid') || ('demo-' + Date.now());
 localStorage.setItem('eduowl_uid', UID);
+let authInfo = { authMode: 'local', authenticated: false, canManageSecrets: true, user: null };
+let _alertTimer = null;
+let _networkListenersBound = false;
+
+function hideGlobalAlert() {
+  if (_alertTimer) { clearTimeout(_alertTimer); _alertTimer = null; }
+  $('globalAlertBar')?.classList.add('hidden');
+}
+
+function showGlobalAlert(kind, message, { autoHideMs = 0, actionHref = '', actionText = '' } = {}) {
+  const bar = $('globalAlertBar');
+  const msg = $('globalAlertMsg');
+  const act = $('globalAlertAction');
+  if (!bar || !msg) return;
+  if (_alertTimer) { clearTimeout(_alertTimer); _alertTimer = null; }
+  bar.className = 'global-alert-bar' + (kind ? ` is-${kind}` : '');
+  msg.textContent = message;
+  if (act) {
+    if (actionHref) {
+      act.href = actionHref;
+      act.textContent = actionText || ui('去处理');
+      act.classList.remove('hidden');
+    } else {
+      act.classList.add('hidden');
+    }
+  }
+  bar.classList.remove('hidden');
+  if (autoHideMs > 0) _alertTimer = setTimeout(() => hideGlobalAlert(), autoHideMs);
+}
+
+function initNetworkMonitoring() {
+  if (_networkListenersBound) return;
+  _networkListenersBound = true;
+  $('globalAlertClose')?.addEventListener('click', hideGlobalAlert);
+  window.addEventListener('offline', () => {
+    showGlobalAlert('error', ui('网络连接已断开：当前无法发送对话、同步学习记录或执行联网搜索，请检查网络后重试。'));
+  });
+  window.addEventListener('online', async () => {
+    showGlobalAlert('warn', ui('网络已恢复，正在重新校验服务连接…'));
+    try {
+      const res = await eduFetch('/api/health');
+      if (res.ok) showGlobalAlert('ok', ui('服务连接已恢复，可继续学习。'), { autoHideMs: 3500 });
+      else showGlobalAlert('warn', ui('网络已恢复，但服务端响应异常，请稍候再试。'));
+    } catch (_) {
+      showGlobalAlert('error', ui('网络已恢复，但仍无法连接 EduPilot 服务端，请确认服务是否正常运行。'));
+    }
+  });
+  if (navigator.onLine === false) {
+    showGlobalAlert('error', ui('当前设备处于离线状态，无法与服务端通信。'));
+  }
+}
+
+async function initAuthSession() {
+  try {
+    const res = await eduFetch('/api/auth/me');
+    const data = await res.json().catch(() => ({}));
+    if (data && typeof data === 'object') {
+      authInfo = {
+        authMode: data.authMode || 'local',
+        authenticated: Boolean(data.authenticated),
+        canManageSecrets: data.canManageSecrets !== false,
+        user: data.user || null,
+      };
+    }
+    if (authInfo.authMode === 'cloud' && !authInfo.authenticated) {
+      const next = encodeURIComponent(location.pathname + location.search);
+      location.replace(`/login.html?next=${next}`);
+      return false;
+    }
+    if (authInfo.user?.uid && authInfo.user.uid !== UID) {
+      UID = authInfo.user.uid;
+      localStorage.setItem('eduowl_uid', UID);
+      SESSION_ID = sessionIdFor(currentCourseId());
+    }
+    const isAdmin = authInfo.canManageSecrets;
+    const isCloudAuthed = authInfo.authMode === 'cloud' && authInfo.authenticated;
+    if ($('accountModelBtn')) $('accountModelBtn').classList.toggle('hidden', !isAdmin);
+    if ($('accountLogoutBtn')) $('accountLogoutBtn').classList.toggle('hidden', !isCloudAuthed);
+    return true;
+  } catch (_) {
+    return true;
+  }
+}
 
 function sessionIdFor(courseId) {
   const scope = `${UID}@${courseId}`;
@@ -69,19 +152,27 @@ function renderWebToggle() {
   const btn = $('webToggle');
   if (!btn) return;
   const available = webConfigState.ready && webConfigState.enabled && webConfigState.hasKey && webConfigState.supported;
-  btn.disabled = !available;
+  btn.classList.toggle('is-unsupported', !available);
   btn.classList.toggle('is-on', webOn);
   btn.setAttribute('aria-pressed', webOn ? 'true' : 'false');
   const txt = btn.querySelector('.web-txt');
   if (txt) txt.textContent = webOn ? ui("联网中") : ui("联网");
   btn.title = !available
-    ? ui(webConfigState.reason || '请先配置支持原生联网的模型')
+    ? ui(webConfigState.reason || '当前模型不支持原生联网，或尚未配置 API Key')
     : webOn
     ? ui("联网搜索已开启：回答会先检索教材外的最新资料（点击关闭）")
     : ui('点击开启当前模型的原生联网搜索');
 }
 function setWebOn(on, { persist = true } = {}) {
   const available = webConfigState.ready && webConfigState.enabled && webConfigState.hasKey && webConfigState.supported;
+  if (on && !available) {
+    webOn = false;
+    renderWebToggle();
+    if (persist) {
+      showGlobalAlert('warn', ui(webConfigState.reason || '当前模型不支持原生联网搜索，或尚未完成 API Key 配置。请切换支持的模型（如 Qwen / DeepSeek / OpenAI / 智谱 / Ark）后再试。'), { autoHideMs: 6500 });
+    }
+    return;
+  }
   webOn = !!on && available;
   renderWebToggle();
   if (!persist) return;
@@ -137,38 +228,90 @@ async function loadWebConfig() {
 window.loadWebConfig = loadWebConfig;
 
 /* ============ 本地身份：昵称 + 头像（开始页引导，Agent 以此称呼） ============ */
-const AVATARS = ['edupilot'];
-let myProfile = null;      // { nickname, avatar }，null = 未设置
-let selectedAvatar = null;
+const AVATARS = (window.EDU_AVATAR_PRESETS || []).map(p => p.id);
+let myProfile = null;      // { nickname, avatar, bio, preferences, portrait }
+let myPortraitSummary = null;
+let selectedAvatar = 'mist';
 let profileLoaded = false;
 let profileFirst = false;
 let profileReturnToSettings = false;
 const profilePromptKey = `eduowl_profile_prompted:${UID}`;
 
-/** 拉取本机档案（uid 维度，非账号体系） */
+/** 拉取本机档案与实时画像 */
 async function loadProfile() {
   try {
     const res = await eduFetch(`/api/profile?uid=${encodeURIComponent(UID)}`);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const d = await res.json();
     myProfile = (d && d.profile) || null;
+    myPortraitSummary = (d && d.portraitSummary) || null;
     profileLoaded = true;
-  } catch (_) { myProfile = null; profileLoaded = false; }
+  } catch (_) { myProfile = null; myPortraitSummary = null; profileLoaded = false; }
   renderUserChip();
+  renderPortraitInsight();
   return myProfile;
 }
 
-/** 顶栏 chip：有昵称则展示头像+昵称，否则隐藏 */
+function renderPortraitInsight() {
+  const el = $('portraitInsightText');
+  if (!el) return;
+  const s = myPortraitSummary;
+  if (!s) {
+    el.textContent = ui('尚未采集到对话特征，默认采用专业、克制、无装饰图标的交互方式。');
+    return;
+  }
+  const lvlMap = { beginner: ui('入门'), intermediate: ui('进阶'), advanced: ui('资深') };
+  const parts = [`${ui('当前评估水平：')}${lvlMap[s.effectiveLevel] || s.effectiveLevel}`];
+  if (s.turnsObserved) parts.push(`${ui('已观察轮次：')}${s.turnsObserved}`);
+  if (s.strongTopics?.length) parts.push(`${ui('已掌握：')}${s.strongTopics.slice(0, 4).join('、')}`);
+  if (s.focusAreas?.length) parts.push(`${ui('关注点：')}${s.focusAreas.slice(0, 3).join('、')}`);
+  if (s.communicationSignals?.length) parts.push(`${ui('沟通信号：')}${s.communicationSignals.slice(0, 3).join('；')}`);
+  el.textContent = parts.join(' · ');
+}
+
+/** 左侧栏底部用户入口与账户菜单同步 */
 function renderUserChip() {
   $('settingsProfileName').textContent = profileLoaded ? (myProfile?.nickname || ui('尚未设置昵称')) : ui('暂时无法读取昵称');
-  const chip = $('userChip');
-  if (myProfile && myProfile.nickname) {
-    $('userAvatar').innerHTML = '<img src="/logo-mark.png" alt="EduPilot" />';
-    $('userNick').textContent = myProfile.nickname;
-    chip.classList.remove('hidden');
-  } else {
-    chip.classList.add('hidden');
-  }
+  const avatarHtml = window.renderEduAvatarHtml
+    ? window.renderEduAvatarHtml(myProfile || { avatar: 'mist', nickname: '' })
+    : '<img src="/logo-mark.png" alt="EduPilot" />';
+  const displayName = (myProfile && myProfile.nickname) ? myProfile.nickname : ui('学习者');
+  if ($('userAvatar')) $('userAvatar').innerHTML = avatarHtml;
+  if ($('userNick')) $('userNick').textContent = displayName;
+  if ($('accountPopoverAvatar')) $('accountPopoverAvatar').innerHTML = avatarHtml;
+  if ($('accountPopoverName')) $('accountPopoverName').textContent = displayName;
+  if ($('mobileAvatar')) $('mobileAvatar').innerHTML = avatarHtml;
+  $('userChip')?.classList.remove('hidden');
+}
+
+function updateProfilePreview() {
+  const preview = $('profileAvatarPreview');
+  if (!preview || !window.renderEduAvatarHtml) return;
+  const nick = $('nicknameInput')?.value.trim() || myProfile?.nickname || '';
+  preview.innerHTML = window.renderEduAvatarHtml({ avatar: selectedAvatar || 'mist', nickname: nick });
+}
+
+function compressAvatarFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(ui('读取图片失败')));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error(ui('无法解析图片格式')));
+      img.onload = () => {
+        const size = 128;
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const min = Math.min(img.width, img.height);
+        const sx = (img.width - min) / 2, sy = (img.height - min) / 2;
+        ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 /** 欢迎语称呼前缀（如 "你好，小明！"；未设置则为空） */
@@ -176,42 +319,53 @@ function greetName() {
   return (myProfile && myProfile.nickname) ? `${eduLanguage() === 'en' ? ', ' : ui("，")}${myProfile.nickname}` : '';
 }
 
-/** 打开欢迎/资料卡：first=true 为首次引导（含欢迎标题） */
+/** 打开个人资料设置（支持 8 套极简头像 + 上传自定义图片 + 昵称 + 学习目标） */
 function openProfileCard(first) {
   profileFirst = !!first;
   if (first) localStorage.setItem(profilePromptKey, '1');
   const grid = $('avatarGrid');
   if (!grid.children.length) {
-    AVATARS.forEach((a) => {
+    (window.EDU_AVATAR_PRESETS || []).forEach((preset) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.setAttribute('aria-label', ui("选择 EduPilot 标志作为头像"));
+      b.setAttribute('aria-label', preset.label);
+      b.title = preset.label;
       b.className = 'avatar-opt';
-      b.innerHTML = '<img src="/logo-mark.png" alt="EduPilot" />';
-      b.dataset.avatar = a;
+      b.innerHTML = window.renderEduAvatarHtml({ avatar: preset.id, nickname: myProfile?.nickname || '' }, eduLanguage() === 'en' ? 'U' : '学');
+      b.dataset.avatar = preset.id;
       b.addEventListener('click', () => {
         grid.querySelectorAll('.selected').forEach((x) => x.classList.remove('selected'));
         b.classList.add('selected');
-        selectedAvatar = a;
+        selectedAvatar = preset.id;
+        updateProfilePreview();
       });
       grid.appendChild(b);
     });
   }
-  // 默认选中：现有头像或第一个
-  const cur = AVATARS[0];
-  selectedAvatar = cur;
+  const rawAv = (myProfile && myProfile.avatar) || 'mist';
+  selectedAvatar = rawAv === 'ink' ? 'mist' : rawAv;
   grid.querySelectorAll('.selected').forEach((x) => x.classList.remove('selected'));
-  const curEl = grid.querySelector(`[data-avatar="${cur}"]`);
+  const curEl = grid.querySelector(`[data-avatar="${CSS.escape(selectedAvatar)}"]`);
   if (curEl) curEl.classList.add('selected');
   $('nicknameInput').value = (myProfile && myProfile.nickname) || '';
-  $('welcomeTitle').textContent = first ? ui('欢迎使用 EduPilot 2.1') : ui("编辑我的资料");
-  $('welcomeSub').textContent = first ? ui('用诊断练习发现卡点，用知识图谱连接理解。先设置一个称呼，或直接开始探索。') : ui("头像与昵称改动后，EduPilot 会以新称呼与你交流");
-  $('saveProfileBtn').textContent = first ? ui("保存并") + window.t('startLearning') : ui("保存修改");
+  const pref = (myProfile && myProfile.preferences) || {};
+  if ($('profileBackgroundInput')) $('profileBackgroundInput').value = pref.background || '';
+  if ($('bioInput')) $('bioInput').value = (myProfile && myProfile.bio) || '';
+  if ($('profileLevelSelect')) $('profileLevelSelect').value = pref.level || 'auto';
+  if ($('profileToneSelect')) $('profileToneSelect').value = pref.tone || 'professional';
+  if ($('profileStyleSelect')) $('profileStyleSelect').value = pref.style || 'balanced';
+  if ($('profileEmojiSelect')) $('profileEmojiSelect').value = pref.emojiPolicy || 'none';
+  renderPortraitInsight();
+  updateProfilePreview();
+  $('welcomeTitle').textContent = ui('个人资料与学习画像');
+  $('welcomeSub').textContent = ui('画像会实时注入智能体提示词，决定讲解深度、语气与排版方式。');
+  $('saveProfileBtn').textContent = ui('保存资料与画像');
   $('skipProfileBtn').style.display = first ? '' : 'none';
   $('welcomeOverlay').classList.remove('hidden');
   document.querySelector('.app').inert = true;
   $('nicknameInput').focus();
 }
+window.openProfileCard = openProfileCard;
 
 function closeProfileCard() {
   $('welcomeOverlay').classList.add('hidden');
@@ -248,25 +402,33 @@ async function saveProfile() {
     return;
   }
   try {
+    const bio = $('bioInput') ? $('bioInput').value.trim().slice(0, 60) : '';
+    const preferences = {
+      background: $('profileBackgroundInput') ? $('profileBackgroundInput').value.trim().slice(0, 120) : '',
+      level: $('profileLevelSelect')?.value || 'auto',
+      tone: $('profileToneSelect')?.value || 'professional',
+      style: $('profileStyleSelect')?.value || 'balanced',
+      emojiPolicy: $('profileEmojiSelect')?.value || 'none',
+    };
     const res = await eduFetch('/api/profile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ uid: UID, nickname, avatar: selectedAvatar || AVATARS[0] }),
+      body: JSON.stringify({ uid: UID, nickname, avatar: selectedAvatar || 'mist', bio, preferences }),
     });
     const d = await res.json();
     if (!d.ok) throw new Error(d.error || ui("保存失败"));
     myProfile = d.profile;
+    myPortraitSummary = d.portraitSummary || myPortraitSummary;
     renderUserChip();
+    renderPortraitInsight();
     window.dispatchEvent(new CustomEvent('edu-profile-updated'));
     closeProfileCard();
-    // 主界面欢迎问候带昵称：尚未对话（仅系统欢迎条）时补一条带称呼的问候，让用户立即感知称呼生效
     const msgBox = $('messages');
     const unspoken = msgBox && msgBox.children.length <= 1;
     if (unspoken) {
-      addMessage('bot', `${ui("👋 你好")}${greetName()}${ui("！我是 **EduPilot**（AI 学习向导），从现在起我就这样称呼你啦～")}`);
+      addMessage('bot', `${ui("你好")}${greetName()}${ui("。已保存你的学习画像，后续对话与讲解深度将按你的偏好进行调整。")}`);
     } else if (myProfile && myProfile.nickname && msgBox && msgBox.children.length > 1) {
-      // 已聊过：轻提示称呼已生效，不打扰对话流
-      addMessage('bot', `${ui("📝 已记住：我叫你「")}${myProfile.nickname}${ui("」")}`);
+      addMessage('bot', `${ui("已更新学习画像与称呼（")}${myProfile.nickname}${ui("），后续回复将即时生效。")}`);
     }
   } catch (e) {
     alert(ui("保存失败：") + (e.message || ui("未知错误")));
@@ -279,30 +441,50 @@ async function api(path, opts = {}) {
   try {
     res = await eduFetch(path, opts);
   } catch (e) {
+    if (navigator.onLine === false) {
+      showGlobalAlert('error', ui('当前处于离线状态，无法完成请求，请检查网络连接。'));
+    }
     throw new Error(ui("网络错误：") + (e.message || ui("连接失败，请确认服务已启动")));
   }
   let data = {};
   try { data = await res.json(); } catch (_) { /* 非 JSON 响应 */ }
-  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  if (!res.ok) {
+    const err = new Error(data.error || ('HTTP ' + res.status));
+    err.status = res.status;
+    err.code = data.code || '';
+    if (res.status === 401 && data.authRequired) {
+      showGlobalAlert('warn', ui('登录状态已过期，请重新登录后继续学习。'), {
+        actionHref: `/login.html?next=${encodeURIComponent(location.pathname + location.search)}`,
+        actionText: ui('重新登录'),
+      });
+    } else if (res.status === 429) {
+      showGlobalAlert('warn', data.error || ui('请求过于频繁，请稍候再试。'), { autoHideMs: 5000 });
+    }
+    throw err;
+  }
   return data;
 }
 
 /* ---------- 轻量 markdown 渲染（代码块/表格/标题/列表/粗体/行内代码/链接） ---------- */
 const { escapeHtml, renderMarkdown } = EduMarkdown;
 
-/* ---------- 品牌形象（EduPilot 学习向导 / 学生人形） ---------- */
+/* ---------- 品牌形象（EduPilot 学习向导 / 学生头像） ---------- */
 const BRAND_AVATAR = '<img src="/logo-mark.png" alt="EduPilot" width="26" height="26" />';
-const USER_SVG = '<svg viewBox="0 0 34 34" xmlns="http://www.w3.org/2000/svg"><rect x="1.5" y="1.5" width="31" height="31" rx="10" fill="#e6e6e6"/><circle cx="17" cy="13.5" r="5.8" fill="#858585"/><path d="M7.5 29 a9.5 9.5 0 0 1 19 0 z" fill="#858585"/></svg>';
 
 /* ---------- 消息气泡 ---------- */
-function addMessage(role, content, { typing = false, attachments = [] } = {}) {
+function addMessage(role, content, { typing = false, attachments = [], messageId = null, turn = null } = {}) {
   $('messages').querySelector('.conversation-welcome')?.remove();
   $('messages').classList.remove('is-empty');
   const wrap = document.createElement('div');
   wrap.className = `msg ${role}` + (typing ? ' typing' : '');
+  if (!typing) wrap.dataset.rawContent = content || '';
+  if (messageId) wrap.dataset.messageId = String(messageId);
+  if (turn) wrap.dataset.turn = String(turn);
   const avatar = document.createElement('div');
   avatar.className = 'avatar';
-  avatar.innerHTML = role === 'bot' ? BRAND_AVATAR : USER_SVG;
+  avatar.innerHTML = role === 'bot'
+    ? BRAND_AVATAR
+    : (typeof window.renderEduAvatarHtml === 'function' ? window.renderEduAvatarHtml(myProfile) : (window.USER_SVG || ''));
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
   if (typing) {
@@ -314,6 +496,16 @@ function addMessage(role, content, { typing = false, attachments = [] } = {}) {
       files.className = 'message-attachments';
       files.innerHTML = attachments.map((file) => `<span class="message-attachment">📎 ${escapeHtml(file.name || file.original_name || ui('附件'))}</span>`).join('');
       bubble.prepend(files);
+    }
+    if (role === 'user') {
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'msg-edit-btn';
+      editBtn.title = ui('编辑此消息并从此处重发');
+      editBtn.setAttribute('aria-label', ui('编辑此消息并从此处重发'));
+      editBtn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="/icons.svg#edit"></use></svg>';
+      editBtn.addEventListener('click', () => startEditUserMessage(wrap, bubble));
+      wrap.appendChild(editBtn);
     }
     // 复制按钮（bot 消息 hover 显示）
     if (role === 'bot') {
@@ -335,6 +527,97 @@ function addMessage(role, content, { typing = false, attachments = [] } = {}) {
   $('messages').appendChild(wrap);
   $('messages').scrollTop = $('messages').scrollHeight;
   return bubble;
+}
+
+function startEditUserMessage(wrap, bubble) {
+  if (sending || switchingLock || courseMutationBusy) {
+    flashStatus(ui('当前回复正在生成，请完成后再编辑重发'));
+    return;
+  }
+  // 关闭其他打开的编辑器
+  document.querySelectorAll('.msg-inline-editor').forEach((el) => {
+    el.closest('.msg')?.classList.remove('is-editing');
+    el.remove();
+  });
+
+  const rawText = wrap.dataset.rawContent || bubble.textContent || '';
+  wrap.classList.add('is-editing');
+  const editor = document.createElement('div');
+  editor.className = 'msg-inline-editor';
+  const ta = document.createElement('textarea');
+  ta.className = 'msg-inline-textarea';
+  ta.value = rawText;
+
+  const actions = document.createElement('div');
+  actions.className = 'msg-inline-actions';
+  const note = document.createElement('span');
+  note.className = 'msg-inline-note';
+  note.textContent = ui('重发将从本条起重新生成后续对话');
+  const btns = document.createElement('div');
+  btns.className = 'msg-inline-btns';
+  const cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button';
+  cancelBtn.className = 'btn-ghost';
+  cancelBtn.textContent = ui('取消');
+  const resendBtn = document.createElement('button');
+  resendBtn.type = 'button';
+  resendBtn.className = 'btn-primary';
+  resendBtn.textContent = ui('重新发送');
+  btns.append(cancelBtn, resendBtn);
+  actions.append(note, btns);
+  editor.append(ta, actions);
+  wrap.appendChild(editor);
+
+  const closeEditor = () => {
+    wrap.classList.remove('is-editing');
+    editor.remove();
+  };
+  cancelBtn.addEventListener('click', closeEditor);
+
+  const commitEdit = async () => {
+    const nextText = ta.value.trim();
+    if (!nextText) {
+      flashStatus(ui('消息内容不能为空'));
+      ta.focus();
+      return;
+    }
+    const allUsers = [...$('messages').querySelectorAll('.msg.user')];
+    const userMessageIndex = allUsers.indexOf(wrap);
+    resendBtn.disabled = true;
+    cancelBtn.disabled = true;
+    try {
+      await api(`/api/session/${encodeURIComponent(SESSION_ID)}/rewind`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messageId: wrap.dataset.messageId ? Number(wrap.dataset.messageId) : undefined,
+          turn: wrap.dataset.turn ? Number(wrap.dataset.turn) : undefined,
+          userMessageIndex: userMessageIndex >= 0 ? userMessageIndex : undefined,
+          originalContent: rawText,
+        }),
+      });
+      // 移除该条及之后所有消息节点与交互卡，再以新内容重发
+      let cur = wrap;
+      while (cur) {
+        const next = cur.nextSibling;
+        cur.remove();
+        cur = next;
+      }
+      await sendMessage(nextText);
+    } catch (err) {
+      resendBtn.disabled = false;
+      cancelBtn.disabled = false;
+      flashStatus(ui('编辑重发失败：') + (err.message || ui('未知错误')));
+    }
+  };
+
+  resendBtn.addEventListener('click', commitEdit);
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); closeEditor(); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commitEdit(); }
+  });
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
 }
 
 function formatFileSize(bytes) {
@@ -870,6 +1153,7 @@ function updateBusyUI() {
   $('sendBtn').disabled = busy || !courseData || !modelReady;
   $('sendLabel').textContent = sending ? ui("回复中…") : ui(modelReady ? '发送' : '请先配置模型');
   $('sendBtn').title = $('sendLabel').textContent;
+  $('sendBtn').setAttribute('aria-label', $('sendLabel').textContent);
   $('courseSelect').disabled = busy;
   $('resetBtn').disabled = busy || !courseData;
   document.querySelectorAll('#conversationList button').forEach(button => { button.disabled = busy || !courseData; });
@@ -895,24 +1179,26 @@ function sidebarPreferenceKey() {
 function setSidebar(open, persist = true, moveFocus = false) {
   const toggle = $('sidebarToggle');
   const sidebar = $('courseSidebar');
-  const wasDrawerOpen = sidebarMedia.matches && document.body.classList.contains('sidebar-open');
-  if (!open && (sidebar.contains(document.activeElement) || wasDrawerOpen)) toggle.focus();
+  const isMobile = sidebarMedia.matches;
+  const wasDrawerOpen = isMobile && document.body.classList.contains('sidebar-open');
+  if (!open && isMobile && (sidebar.contains(document.activeElement) || wasDrawerOpen)) $('mobileMenuBtn')?.focus();
   document.body.classList.toggle('sidebar-open', open);
   document.body.classList.toggle('sidebar-collapsed', !open);
   document.body.dataset.sidebarState = open ? 'open' : 'closed';
-  document.body.dataset.sidebarMode = sidebarMedia.matches ? 'mobile' : 'desktop';
-  toggle.setAttribute('aria-expanded', String(open));
-  toggle.setAttribute('aria-label', ui(open ? '收起侧边栏' : '展开侧边栏'));
-  toggle.title = toggle.getAttribute('aria-label');
-  toggle.setAttribute('data-ui-aria-label', open ? '收起侧边栏' : '展开侧边栏');
-  toggle.setAttribute('data-ui-title', open ? '收起侧边栏' : '展开侧边栏');
-  sidebar.setAttribute('aria-hidden', String(!open));
-  sidebar.inert = !open;
-  const drawerOpen = open && sidebarMedia.matches;
+  document.body.dataset.sidebarMode = isMobile ? 'mobile' : 'desktop';
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', ui(open ? '收起侧边栏' : '展开侧边栏'));
+    toggle.title = toggle.getAttribute('aria-label');
+    toggle.setAttribute('data-ui-aria-label', open ? '收起侧边栏' : '展开侧边栏');
+    toggle.setAttribute('data-ui-title', open ? '收起侧边栏' : '展开侧边栏');
+  }
+  sidebar.setAttribute('aria-hidden', String(isMobile && !open));
+  sidebar.inert = isMobile && !open;
+  const drawerOpen = open && isMobile;
   $('sidebarBackdrop').hidden = !drawerOpen;
   document.querySelector('.chat-panel').inert = drawerOpen;
   $('featureHost').inert = drawerOpen;
-  document.querySelector('.top-right').inert = drawerOpen;
   if (persist) localStorage.setItem(sidebarPreferenceKey(), open ? 'open' : 'closed');
   if (moveFocus && drawerOpen) {
     const first = sidebar.querySelector('button:not(:disabled), select, a[href], input:not(:disabled), textarea:not(:disabled)');
@@ -922,7 +1208,10 @@ function setSidebar(open, persist = true, moveFocus = false) {
 function restoreSidebar() {
   if (window.EduOnboarding.isActive()) return;
   const saved = localStorage.getItem(sidebarPreferenceKey());
-  setSidebar(saved ? saved === 'open' : !sidebarMedia.matches, false);
+  if (saved) { setSidebar(saved === 'open', false); return; }
+  if (sidebarMedia.matches) { setSidebar(false, false); return; }
+  const activeView = document.body.dataset.activeView || 'chat';
+  setSidebar(['chat', 'coding', 'choice'].includes(activeView), false);
 }
 function closeSidebar() {
   if (sidebarMedia.matches) setSidebar(false);
@@ -940,50 +1229,185 @@ function parseSSEBlock(block) {
   return { type, data };
 }
 
+function workToolDetail(call) {
+  const out = call?.output || {};
+  const inp = call?.input || {};
+  const val = out.title || out.kpTitle || inp.query || inp.topic || '';
+  return typeof val === 'string' ? val.trim().slice(0, 32) : '';
+}
+
 function createWorkSteps(bubble, turn = null) {
   const content = document.createElement('div');
   content.className = 'reply-content';
   const details = document.createElement('details');
   details.className = 'work-steps';
   const summary = document.createElement('summary');
-  const list = document.createElement('ol');
-  details.append(summary, list);
+  summary.className = 'work-steps-trigger';
+  const stateIcon = document.createElement('span');
+  stateIcon.className = 'work-state-icon is-running';
+  stateIcon.setAttribute('aria-hidden', 'true');
+  const titleEl = document.createElement('span');
+  titleEl.className = 'work-steps-title';
+  const timerEl = document.createElement('span');
+  timerEl.className = 'work-timer';
+  const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  chevron.setAttribute('viewBox', '0 0 16 16');
+  chevron.setAttribute('aria-hidden', 'true');
+  chevron.setAttribute('class', 'work-chevron');
+  chevron.innerHTML = '<path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
+  summary.append(stateIcon, titleEl, timerEl, chevron);
+
+  const body = document.createElement('div');
+  body.className = 'work-steps-body';
+  const list = document.createElement('ul');
+  list.className = 'work-timeline';
+  const reasoningBox = document.createElement('div');
+  reasoningBox.className = 'work-reasoning hidden';
+  body.append(list, reasoningBox);
+  details.append(summary, body);
   bubble.before(content);
   content.append(details, bubble);
+
   const rows = new Map();
   let active = null;
-  function update({ id, label, status = 'running' }) {
+  let reasoningText = '';
+  let userToggled = false;
+  let thinkingStartedAt = null;
+  let thinkingDurationMs = 0;
+  const startedAt = Date.now();
+  let timerId = null;
+
+  summary.addEventListener('click', () => { userToggled = true; });
+
+  function formatSec(ms) {
+    const s = Math.max(0.1, ms / 1000);
+    return s < 10 ? `${s.toFixed(1)}s` : `${Math.round(s)}s`;
+  }
+
+  function startTimer() {
+    if (turn || timerId) return;
+    timerId = setInterval(() => {
+      const ref = thinkingStartedAt || startedAt;
+      timerEl.textContent = formatSec(Date.now() - ref);
+    }, 100);
+  }
+
+  function stopTimer() {
+    if (timerId) { clearInterval(timerId); timerId = null; }
+  }
+
+  function update({ id, label, status = 'running', detail = '' }) {
     if (!id || !label) return;
-    if (active && active !== rows.get(id)) active.dataset.status = 'done';
-    let row = rows.get(id);
+    // Merge low-level transport/preparation boilerplate into one clean phase row
+    const mergedId = ['request', 'received', 'context', 'resources'].includes(id) ? 'prepare' : id;
+    if (active && active !== rows.get(mergedId)) active.dataset.status = 'done';
+    let row = rows.get(mergedId);
     if (!row) {
       row = document.createElement('li');
-      rows.set(id, row);
+      row.className = 'work-step-row';
+      const dot = document.createElement('span');
+      dot.className = 'work-step-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      const text = document.createElement('span');
+      text.className = 'work-step-label';
+      const meta = document.createElement('span');
+      meta.className = 'work-step-detail';
+      row.append(dot, text, meta);
+      rows.set(mergedId, row);
       list.appendChild(row);
     }
     const labelKey = Object.keys(window.EduEnglish).find(key => key === label || window.EduEnglish[key] === label) || label;
-    row.dataset.ui = labelKey;
-    row.textContent = ui(labelKey);
+    const labelSpan = row.querySelector('.work-step-label');
+    const detailSpan = row.querySelector('.work-step-detail');
+    labelSpan.dataset.ui = labelKey;
+    labelSpan.textContent = ui(labelKey);
+    detailSpan.textContent = detail || '';
+    detailSpan.hidden = !detail;
     row.dataset.status = status;
     active = status === 'running' ? row : null;
-    summary.dataset.ui = labelKey;
-    summary.textContent = ui(labelKey);
+    if (!reasoningText || mergedId === 'answer' || mergedId === 'saved' || mergedId === 'evidence') {
+      titleEl.dataset.ui = labelKey;
+      titleEl.textContent = ui(labelKey);
+    }
   }
+
+  function appendReasoning(chunk) {
+    if (!chunk) return;
+    if (!thinkingStartedAt) {
+      thinkingStartedAt = Date.now();
+      update({ id: 'thinking', label: ui('深度思考中'), status: 'running' });
+      titleEl.dataset.ui = '正在思考';
+      titleEl.textContent = ui('正在思考');
+      if (!userToggled) details.open = true;
+    }
+    reasoningText += chunk;
+    reasoningBox.classList.remove('hidden');
+    reasoningBox.textContent = reasoningText;
+    if (reasoningBox.scrollHeight - reasoningBox.scrollTop - reasoningBox.clientHeight < 60) {
+      reasoningBox.scrollTop = reasoningBox.scrollHeight;
+    }
+  }
+
+  function onAnswerStart() {
+    if (thinkingStartedAt && !thinkingDurationMs) {
+      thinkingDurationMs = Date.now() - thinkingStartedAt;
+      const thinkRow = rows.get('thinking');
+      if (thinkRow) {
+        thinkRow.dataset.status = 'done';
+        const lbl = thinkRow.querySelector('.work-step-label');
+        if (lbl) lbl.textContent = ui('深度思考');
+        const d = thinkRow.querySelector('.work-step-detail');
+        if (d) { d.textContent = formatSec(thinkingDurationMs); d.hidden = false; }
+      }
+      if (!userToggled) details.open = false;
+    }
+    update({ id: 'answer', label: ui('正在生成回答'), status: 'running' });
+  }
+
   function finish(failed = false) {
+    stopTimer();
     if (active) active.dataset.status = failed ? 'error' : 'done';
     active = null;
-    summary.dataset.ui = failed ? '回复未完成 · 查看步骤' : '回复完成 · 查看步骤';
-    summary.textContent = ui(summary.dataset.ui);
+    if (thinkingStartedAt && !thinkingDurationMs) thinkingDurationMs = Date.now() - thinkingStartedAt;
+    stateIcon.className = 'work-state-icon ' + (failed ? 'is-error' : 'is-done');
+    details.classList.toggle('is-finished', !failed);
+    details.classList.toggle('is-failed', failed);
+    const stepCount = rows.size;
+    if (failed) {
+      titleEl.dataset.ui = '回复未完成';
+      titleEl.textContent = ui('回复未完成');
+      timerEl.textContent = '';
+    } else if (thinkingDurationMs > 0) {
+      const sec = formatSec(thinkingDurationMs);
+      titleEl.textContent = eduLanguage() === 'en' ? `Thought for ${sec}` : `已思考 ${sec}`;
+      timerEl.textContent = stepCount > 1 ? (eduLanguage() === 'en' ? `· ${stepCount} steps` : `· ${stepCount} 步`) : '';
+      if (!userToggled) details.open = false;
+    } else if (turn) {
+      titleEl.textContent = eduLanguage() === 'en' ? `Completed · ${stepCount} steps` : `已完成 · ${stepCount} 个步骤`;
+      timerEl.textContent = '';
+    } else {
+      const totalSec = formatSec(Date.now() - startedAt);
+      titleEl.textContent = eduLanguage() === 'en' ? `Completed` : `思考与执行过程`;
+      timerEl.textContent = `${totalSec}`;
+      if (!userToggled) details.open = false;
+    }
   }
+
   if (turn) {
     const interrupted = turn.status === 'cancelled' || turn.status === 'failed';
-    (turn.toolCalls || []).forEach((call, index) => update({ id: 'tool-' + index,
-      label: workToolLabel(call.name), status: call.output?.error ? 'error' : 'done' }));
-    update({ id: 'answer', label: ui(interrupted ? '回复已中断' : '已生成回答'),
-      status: interrupted ? 'error' : 'done' });
+    (turn.toolCalls || []).forEach((call, index) => update({
+      id: 'tool-' + index,
+      label: workToolLabel(call.name),
+      detail: workToolDetail(call),
+      status: call.output?.error ? 'error' : 'done',
+    }));
+    update({ id: 'answer', label: ui(interrupted ? '回复已中断' : '已生成回答'), status: interrupted ? 'error' : 'done' });
     finish(interrupted);
-  } else update({ id: 'request', label: ui('正在发送消息') });
-  return { update, finish };
+  } else {
+    startTimer();
+    update({ id: 'request', label: ui('正在发送消息') });
+  }
+  return { update, appendReasoning, onAnswerStart, finish };
 }
 
 function renderReplySources(bubble, sources) {
@@ -1110,7 +1534,8 @@ async function sendMessage(text, context) {
       pendingFiles = [];
       renderPendingFiles();
     }
-    addMessage('user', text, { attachments: uploaded });
+    const userBubble = addMessage('user', text, { attachments: uploaded });
+    const userWrap = userBubble.closest('.msg');
     typingBubble = addMessage('bot', '', { typing: true });
     msgWrap = typingBubble.closest('.msg');
     workSteps = createWorkSteps(typingBubble);
@@ -1120,7 +1545,14 @@ async function sendMessage(text, context) {
       body: JSON.stringify({ sessionId: requestSessionId, requestId, message: text, attachments: uploaded.map((item) => ({ id: item.id })), context, webMode: webOn ? 'on' : 'off', thinking: thinkingChoice() }),
       signal: controller.signal,
     });
-    if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+    if (!res.ok || !res.body) {
+      let errData = {};
+      try { errData = await res.json(); } catch (_) {}
+      const httpErr = new Error(errData.error || ('HTTP ' + res.status));
+      httpErr.status = res.status;
+      httpErr.code = errData.code || '';
+      throw httpErr;
+    }
 
     // 流式读取 SSE
     reader = res.body.getReader();
@@ -1139,14 +1571,16 @@ async function sendMessage(text, context) {
         const ev = parseSSEBlock(block);
         if (ev.type === 'step') {
           workSteps.update(ev.data);
+        } else if (ev.type === 'reasoning') {
+          workSteps.appendReasoning(ev.data.text || '');
         } else if (ev.type === 'tool') {
           const out = ev.data.output || {};
-          workSteps.update({ id: 'tool-' + (++toolIndex), label: workToolLabel(ev.data.name), status: out.error ? 'error' : 'done' });
+          workSteps.update({ id: 'tool-' + (++toolIndex), label: workToolLabel(ev.data.name), detail: workToolDetail(ev.data), status: out.error ? 'error' : 'done' });
           reportDiagnostic(requestSessionId, ui("工具调用：") + ev.data.name, ev.data);
         } else if (ev.type === 'delta') {
           if (!streamStarted) {
             streamStarted = true;
-            workSteps.update({ id: 'answer', label: ui('正在生成回答') });
+            workSteps.onAnswerStart();
             reportDiagnostic(requestSessionId, ui("正在生成回答"));
           }
           fullReply += ev.data.text || '';
@@ -1175,9 +1609,18 @@ async function sendMessage(text, context) {
     typingBubble.innerHTML = renderMarkdown(fullReply || ui("（没有收到回复，请重试）"));
     workSteps.finish();
     renderReplySources(typingBubble, finalData.sources);
+    if (webOn && finalData.searchStatus && finalData.searchStatus !== 'ok') {
+      const searchWarn = ui('联网检索本次未返回最新外部结果（可能受网络或检索配额影响），本轮主要基于模型与课程教材回答。');
+      const note = document.createElement('div');
+      note.className = 'reply-alert-note';
+      note.textContent = searchWarn;
+      typingBubble.appendChild(note);
+      showGlobalAlert('warn', searchWarn, { autoHideMs: 6500 });
+    }
 
     // 更新进度与当前知识点（内部 Agent 状态不再展示给用户，仅更新侧栏与调试）
     if (finalData) {
+      if (userWrap && finalData.userTurn) userWrap.dataset.turn = String(finalData.userTurn);
       if (finalData.progress) renderOverallStats(finalData.progress);
       if (finalData.currentKp) highlightKp(finalData.currentKp.kpId);
     }
@@ -1197,7 +1640,21 @@ async function sendMessage(text, context) {
     if (failedWrap) failedWrap.classList.remove('typing');
     const msg = e.name === 'AbortError'
       ? ui("⏱️ 响应超时（180 秒），服务端可能卡住了，请稍后重试")
-      : ui("⚠️ 请求失败：") + e.message;
+      : e.status === 401
+      ? ui("🔐 登录会话已过期，请刷新并重新登录后发送")
+      : e.status === 429
+      ? ui("⏳ 发送过于频繁，请稍等片刻后再试")
+      : (navigator.onLine === false ? ui("📡 网络已断开，请检查网络连接后重试") : ui("⚠️ 请求失败：") + e.message);
+    if (e.status === 401) {
+      showGlobalAlert('warn', ui('登录状态已过期，请重新登录后继续发送消息。'), {
+        actionHref: `/login.html?next=${encodeURIComponent(location.pathname + location.search)}`,
+        actionText: ui('重新登录'),
+      });
+    } else if (e.status === 429) {
+      showGlobalAlert('warn', e.message || ui('发送频率触发限流保护，请稍等几秒再试。'), { autoHideMs: 5500 });
+    } else if (navigator.onLine === false) {
+      showGlobalAlert('error', ui('网络连接已断开，消息未能发出，恢复网络后可直接重试。'));
+    }
     const errorBubble = failedBubble;
     errorBubble.innerHTML = renderMarkdown(fullReply);
     const error = document.createElement('p');
@@ -1212,7 +1669,6 @@ async function sendMessage(text, context) {
     if (reader) reader.releaseLock();
     sending = false;
     updateBusyUI();
-    window.EduRunActivity?.refresh();
     if ([document.body, $('sendBtn')].includes(document.activeElement)) $('input').focus();
   }
 }
@@ -1317,7 +1773,6 @@ async function loadCourseIntoUI(courseId) {
   $('deleteCourseBtn').title = isDynamicCourse ? ui("删除这门课（不可恢复）") : ui("内置课程不可删除");
   renderSidebar();
   renderQuickChips();
-  window.EduRunActivity?.refresh();
   refreshMistakeBadge(SESSION_ID); // 错题本入口计数（切课/进入课程时同步）
   await loadConversations();
   $('nowLabel').textContent = data.dynamic && !courseData.learningReady
@@ -1333,49 +1788,37 @@ async function loadCourseIntoUI(courseId) {
   $('input').focus();
 }
 
-/** Discover learning tools without starting a chat, exercise or model request. */
+/** Quiet, non-AI-wrapper workspace empty state: direct course context and clean inline actions. */
 function renderConversationWelcome() {
   const welcome = $('messages').querySelector('.conversation-welcome') || document.createElement('section');
   welcome.className = 'conversation-welcome';
-  const version = document.createElement('p');
-  version.className = 'welcome-version';
-  version.textContent = 'EduPilot 2.1';
   const title = document.createElement('h2');
-  title.textContent = ui('今天想学什么？');
+  title.textContent = window.tc(courseData.title);
   const description = document.createElement('p');
-  description.textContent = window.tc(courseData.title) + ui('：从左侧选择章节，或直接提问。');
-  const features = document.createElement('nav');
-  features.className = 'welcome-features';
-  features.setAttribute('aria-label', ui('探索学习工具'));
+  description.textContent = ui('在左侧选择章节知识点，或直接输入你想讨论的问题。');
+  const actions = document.createElement('div');
+  actions.className = 'welcome-inline-actions';
+  const firstKp = courseData?.chapters?.[0]?.knowledgePoints?.[0];
+  const firstTopic = firstKp ? window.tc(firstKp.title) : '';
   const items = [
-    { id: 'home', title: '学习主页', text: '把课程进度与技能积累放在一起，继续学习，也分享自己的进步。', href: '/home.html' },
-    { id: 'practice', title: 'Python 诊断练习', text: '从分支、循环和函数入手，先订正，再用一道新题独立验证。', href: '/learning-lab.html?course=python-intro' },
-    { id: 'knowledge', title: '个人知识图谱', text: '把课程知识点、关联和自己的笔记连起来，找到下一步要学什么。', href: '/knowledge-graph.html?course=' + encodeURIComponent(courseData.id) + '&sessionId=' + encodeURIComponent(SESSION_ID) },
-    { id: 'activity', title: '学习活动记录', text: '查看处理进度与中断原因，按提示继续尚未完成的任务。', action: openLearningActivity },
-    { id: 'courses', title: '课程管理', text: '查找、改名或单独删除导入的课程，学习内容各自保存。', action: () => window.EduCourseManager?.open() },
+    {
+      label: firstTopic ? (ui('从「') + firstTopic + ui('」开始')) : ui('开始第一节'),
+      prompt: firstTopic ? (eduLanguage() === 'en' ? `Learn ${firstTopic}` : `学习 ${firstTopic}`) : (eduLanguage() === 'en' ? 'Start lesson' : '学习讲解'),
+    },
+    { label: ui('做随堂测验'), prompt: eduLanguage() === 'en' ? 'Practice quiz' : '做题' },
+    { label: ui('查看学习进度'), prompt: eduLanguage() === 'en' ? 'My progress' : '我的进度' },
   ];
   for (const item of items) {
-    const entry = document.createElement(item.href ? 'a' : 'button');
-    entry.className = 'welcome-feature';
-    entry.dataset.welcomeFeature = item.id;
-    if (item.href) entry.href = eduUrl(item.href);
-    else { entry.type = 'button'; entry.addEventListener('click', item.action); }
-    const heading = document.createElement('strong'); heading.textContent = ui(item.title);
-    const detail = document.createElement('span'); detail.textContent = ui(item.text);
-    entry.append(heading, detail); features.append(entry);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'welcome-inline-btn';
+    btn.textContent = item.label;
+    btn.addEventListener('click', () => sendMessage(item.prompt));
+    actions.append(btn);
   }
-  welcome.replaceChildren(version, title, description, features);
+  welcome.replaceChildren(title, description, actions);
   if (!welcome.isConnected) $('messages').appendChild(welcome);
   $('messages').classList.add('is-empty');
-}
-
-function openLearningActivity() {
-  const activity = $('chatRunActivity')?.querySelector('details');
-  if (!activity) return;
-  setSidebar(true, false);
-  activity.open = true;
-  activity.scrollIntoView({ block: 'nearest', behavior: 'auto' });
-  activity.querySelector('summary')?.focus();
 }
 
 /** 学习覆盖与测验证据分别展示，口径与报告一致。 */
@@ -1419,7 +1862,7 @@ async function loadSessionHistory() {
     let assistantIndex = 0;
     msgs.forEach((m, index) => {
       const turn = m.role === 'assistant' ? turns[assistantIndex++] : null;
-      const bubble = addMessage(m.role === 'user' ? 'user' : 'bot', m.content, { attachments: m.attachments || [] });
+      const bubble = addMessage(m.role === 'user' ? 'user' : 'bot', m.content, { messageId: m.id, turn: m.turn, attachments: m.attachments || [] });
       if (turn) createWorkSteps(bubble, turn);
       if (m.role === 'assistant') renderReplySources(bubble, m.sources || turn?.sources);
     });
@@ -1451,7 +1894,7 @@ async function loadOlderHistory(button) {
     for (const message of page.messages || []) {
       if (state.seen.has(message.id)) continue;
       state.seen.add(message.id);
-      const bubble = addMessage(message.role === 'user' ? 'user' : 'bot', message.content, { attachments: message.attachments || [] });
+      const bubble = addMessage(message.role === 'user' ? 'user' : 'bot', message.content, { messageId: message.id, turn: message.turn, attachments: message.attachments || [] });
       if (message.role === 'assistant') renderReplySources(bubble, message.sources);
       box.insertBefore(bubble.closest('.msg'), anchor);
     }
@@ -1645,7 +2088,27 @@ function renderThinkingToggle() {
   button.title = ui(choice === undefined ? '当前模型没有可切换的深度思考模式' : choice ? '深度思考已开启，点击关闭' : '深度思考已关闭，点击开启');
 }
 
-/** 渲染顶部"模型"徽标：真实模式显示模型名，未配置则高亮提示 */
+/** 厂商矢量图标（简洁识别各主流模型厂商） */
+function vendorLogoSvg(id = '') {
+  const k = String(id || '').toLowerCase();
+  const icons = {
+    deepseek: '<svg viewBox="0 0 20 20" fill="none"><path d="M3.2 12.2c1.2 2.6 4 4.1 7.1 3.7 3.4-.4 5.9-2.9 6.4-6.3-.9.5-2 .6-3 .2.9-1.1 1.1-2.5.6-3.9-1.2 1.1-2.7 1.4-4.2 1.1C7.4 6.5 4.8 7.8 3.6 10c-.4.7-.6 1.5-.4 2.2Z" stroke="#3b68ff" stroke-width="1.5" stroke-linejoin="round"/><circle cx="11.3" cy="10.2" r="1.1" fill="#3b68ff"/></svg>',
+    dashscope: '<svg viewBox="0 0 20 20" fill="none"><path d="M10 2.6 16.5 6.3v7.4L10 17.4 3.5 13.7V6.3L10 2.6Z" stroke="#6347f5" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 6.5 13 10l-3 3.5L7 10l3-3.5Z" fill="#6347f5"/></svg>',
+    qwen: '<svg viewBox="0 0 20 20" fill="none"><path d="M10 2.6 16.5 6.3v7.4L10 17.4 3.5 13.7V6.3L10 2.6Z" stroke="#6347f5" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 6.5 13 10l-3 3.5L7 10l3-3.5Z" fill="#6347f5"/></svg>',
+    zhipu: '<svg viewBox="0 0 20 20" fill="none"><path d="M4.5 5.2h11L4.5 14.8h11" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    moonshot: '<svg viewBox="0 0 20 20" fill="none"><path d="M13.8 14.3A6.2 6.2 0 0 1 6.7 4.2a6.4 6.4 0 1 0 8.9 9c-.6.5-1.2.9-1.8 1.1Z" stroke="#18181b" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+    kimi: '<svg viewBox="0 0 20 20" fill="none"><path d="M13.8 14.3A6.2 6.2 0 0 1 6.7 4.2a6.4 6.4 0 1 0 8.9 9c-.6.5-1.2.9-1.8 1.1Z" stroke="#18181b" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+    openai: '<svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="6.8" stroke="#18181b" stroke-width="1.45"/><path d="M10 3.5v13M4.3 6.8l11.4 6.4M15.7 6.8 4.3 13.2" stroke="#18181b" stroke-width="1.25"/></svg>',
+    openrouter: '<svg viewBox="0 0 20 20" fill="none"><circle cx="5" cy="10" r="2" stroke="#18181b" stroke-width="1.5"/><circle cx="15" cy="5.5" r="2" stroke="#18181b" stroke-width="1.5"/><circle cx="15" cy="14.5" r="2" stroke="#18181b" stroke-width="1.5"/><path d="M7 9.2 13 6.3M7 10.8l6 2.9" stroke="#18181b" stroke-width="1.4"/></svg>',
+    siliconflow: '<svg viewBox="0 0 20 20" fill="none"><path d="M3.5 7.2c2.2-2.2 4.3-2.2 6.5 0s4.3 2.2 6.5 0M3.5 12.8c2.2-2.2 4.3-2.2 6.5 0s4.3 2.2 6.5 0" stroke="#4f46e5" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    ark: '<svg viewBox="0 0 20 20" fill="none"><path d="M3.5 15.5 10 4.5l6.5 11H3.5Z" stroke="#0284c7" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.8 15.5 10 11.4l2.2 4.1" stroke="#0284c7" stroke-width="1.35" stroke-linejoin="round"/></svg>',
+    volcengine: '<svg viewBox="0 0 20 20" fill="none"><path d="M3.5 15.5 10 4.5l6.5 11H3.5Z" stroke="#0284c7" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.8 15.5 10 11.4l2.2 4.1" stroke="#0284c7" stroke-width="1.35" stroke-linejoin="round"/></svg>',
+    custom: '<svg viewBox="0 0 20 20" fill="none"><rect x="3.2" y="4.2" width="13.6" height="11.6" rx="2" stroke="#52525b" stroke-width="1.45"/><path d="m6.8 8.3 2.2 1.7-2.2 1.7m3.8.3h2.8" stroke="#52525b" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  };
+  return icons[k] || icons.custom;
+}
+
+/** 渲染顶部"模型"徽标与输入框厂商图标 */
 function renderLlmChip(runtime) {
   modelReady = !!(runtime && runtime.mode === 'api');
   if (runtime?.thinking) {
@@ -1655,6 +2118,9 @@ function renderLlmChip(runtime) {
   renderThinkingToggle();
   const modelLabel = $('composerModelLabel');
   if (modelLabel) modelLabel.textContent = modelReady ? runtime.model || ui('已接入') : ui('选择模型');
+  const vendorIcon = $('composerVendorIcon');
+  if (vendorIcon) vendorIcon.innerHTML = vendorLogoSvg(modelReady ? (_llmConfig.provider || runtime.provider) : 'custom');
+  $('composerModelBtn')?.classList.toggle('is-unset', !modelReady);
   $('modelSetupNotice')?.classList.toggle('hidden', modelReady);
   updateBusyUI();
   const chip = $('llmChip');
@@ -1672,7 +2138,70 @@ function renderLlmChip(runtime) {
   }
 }
 
+function closeModelPopover() {
+  $('modelQuickPopover')?.classList.add('hidden');
+  $('composerModelBtn')?.setAttribute('aria-expanded', 'false');
+}
+
+async function openModelPopover() {
+  if (!authInfo.canManageSecrets) {
+    showGlobalAlert('warn', ui('云端学习模式下，模型与 API 由管理员统一配置，当前为只读状态。'), { autoHideMs: 4500 });
+    return;
+  }
+  const pop = $('modelQuickPopover');
+  if (!pop) { openLlmCard(); return; }
+  if (!modelReady) { openLlmCard(); return; }
+  if (!pop.classList.contains('hidden')) { closeModelPopover(); return; }
+  if (!_llmProviders.length) {
+    try { _llmProviders = (await api('/api/llm/providers')).providers || []; } catch (_) {}
+  }
+  const provider = _llmProviders.find(p => p.id === _llmConfig.provider);
+  $('modelPopoverProvider').innerHTML = `<span class="vendor-icon">${vendorLogoSvg(_llmConfig.provider)}</span><span>${escapeHtml(provider ? ui(provider.name) : (_llmConfig.provider || ''))}</span>`;
+  const list = $('modelPopoverList');
+  list.replaceChildren();
+  const models = (provider?.models || []).length ? provider.models : (_llmConfig.model ? [{ model: _llmConfig.model }] : []);
+  for (const entry of models) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'model-popover-item';
+    btn.setAttribute('role', 'menuitemradio');
+    const active = entry.model === _llmConfig.model;
+    btn.setAttribute('aria-checked', String(active));
+    const name = document.createElement('span');
+    name.className = 'model-popover-name';
+    name.textContent = entry.model;
+    btn.append(name);
+    if (entry.capability?.vision) {
+      const tag = document.createElement('span');
+      tag.className = 'model-popover-tag';
+      tag.textContent = ui('视觉');
+      btn.append(tag);
+    }
+    btn.addEventListener('click', async () => {
+      closeModelPopover();
+      if (active) return;
+      try {
+        const res = await api('/api/llm/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider: _llmConfig.provider, baseUrl: _llmConfig.baseUrl, model: entry.model }),
+        });
+        if (res?.config) _llmConfig = res.config;
+        if (res?.runtime) renderLlmChip(res.runtime);
+        else await loadLlmConfig();
+      } catch (_) { openLlmCard(); }
+    });
+    list.append(btn);
+  }
+  pop.classList.remove('hidden');
+  $('composerModelBtn')?.setAttribute('aria-expanded', 'true');
+}
+
 async function loadLlmConfig() {
+  if (!authInfo.canManageSecrets) {
+    if ($('llmSettingsSummary')) $('llmSettingsSummary').textContent = ui('由管理员统一配置');
+    return;
+  }
   try {
     if (!_llmProviders.length) _llmProviders = (await api('/api/llm/providers')).providers || [];
     const data = await api('/api/llm/config');
@@ -1724,7 +2253,69 @@ function modelModalityLabel(cap = {}) {
     + ' · ' + (cap.inputModalities || []).map(input => ui(names[input])).join(' / ');
 }
 
+function providerMonogram(id = '', name = '') {
+  const map = { deepseek: 'DS', dashscope: 'QW', qwen: 'QW', zhipu: 'ZP', moonshot: 'KM', kimi: 'KM', openai: 'OA', openrouter: 'OR', siliconflow: 'SF', ark: 'AR', volcengine: 'AR', custom: 'CU' };
+  const key = String(id).toLowerCase();
+  if (map[key]) return map[key];
+  const letters = String(name || id).replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase();
+  return letters || String(name || 'AI').slice(0, 1);
+}
+
+function renderProviderRail() {
+  const list = $('llmProviderList');
+  if (!list) return;
+  const currentId = $('llmProvider').value;
+  list.replaceChildren();
+  for (const p of _llmProviders) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'llm-provider-item';
+    btn.setAttribute('role', 'option');
+    btn.setAttribute('aria-selected', String(p.id === currentId));
+    btn.dataset.providerId = p.id;
+    const mono = document.createElement('span');
+    mono.className = 'llm-provider-mono vendor-icon';
+    mono.innerHTML = vendorLogoSvg(p.id);
+    const label = document.createElement('span');
+    label.className = 'llm-provider-name';
+    label.textContent = ui(p.name);
+    btn.append(mono, label);
+    if (modelReady && _llmConfig.provider === p.id) {
+      const dot = document.createElement('span');
+      dot.className = 'llm-provider-active-dot';
+      dot.title = ui('当前已启用');
+      btn.append(dot);
+    }
+    btn.addEventListener('click', () => {
+      if ($('llmProvider').value === p.id) return;
+      $('llmProvider').value = p.id;
+      $('llmProvider').dispatchEvent(new Event('change'));
+    });
+    list.append(btn);
+  }
+}
+
+function renderCapBadges(capability) {
+  const host = $('llmCapBadges');
+  if (!host) return;
+  host.replaceChildren();
+  if (!selectedLlmModel()) return;
+  const cap = capability || {};
+  const add = (label, state) => {
+    const badge = document.createElement('span');
+    badge.className = 'llm-cap-badge' + (state === true ? ' is-yes' : state === false ? ' is-no' : '');
+    badge.textContent = ui(label);
+    host.append(badge);
+  };
+  add('文字对话', true);
+  if (cap.vision === true) add('支持图片识别', true);
+  else if (cap.vision === false) add('仅文字', false);
+  else add('图片能力待测', null);
+  if (cap.thinking || cap.reasoning) add('深度思考', true);
+}
+
 function renderVisionHint(capability) {
+  renderCapBadges(capability);
   const el = $('llmVisionHint');
   if (!el) return;
   const cap = capability || { vision: null };
@@ -1763,6 +2354,10 @@ function renderModelOptions(entries, selected = '', savedCapability) {
 
 /** 打开配置向导：拉平台列表 + 回填当前配置 */
 async function openLlmCard() {
+  if (!authInfo.canManageSecrets) {
+    showGlobalAlert('warn', ui('云端部署下仅管理员可修改大模型与 API 密钥配置。'), { autoHideMs: 4500 });
+    return;
+  }
   const overlay = $('llmOverlay');
   overlay.classList.remove('hidden');
   document.querySelector('.app').inert = true;
@@ -1798,6 +2393,7 @@ function renderLlmKeyHint() {
   const sameProvider = $('llmProvider').value === _llmConfig.provider
     && $('llmBaseUrl').value.trim().replace(/\/+$/, '') === (_llmConfig.baseUrl || '').replace(/\/+$/, '');
   const canReuse = sameProvider && _llmConfig.hasKey;
+  $('llmKeySavedBadge')?.classList.toggle('hidden', !canReuse);
   $('llmApiKey').placeholder = canReuse
     ? `${ui('已保存 ')}${_llmConfig.keyMasked}${ui('（留空表示不修改）')}`
     : ui('粘贴平台申请的 Key（sk-...）');
@@ -1811,6 +2407,15 @@ function renderProviderPreset(resetUrl) {
   const id = $('llmProvider').value;
   const p = _llmProviders.find((x) => x.id === id);
   if (!p) return;
+  renderProviderRail();
+  if ($('llmActiveProviderName')) $('llmActiveProviderName').textContent = ui(p.name);
+  const badge = $('llmProviderBadge');
+  if (badge) {
+    const connected = modelReady && _llmConfig.provider === p.id;
+    badge.classList.toggle('is-connected', connected);
+    badge.textContent = connected ? ui('当前已启用') : ui('未配置');
+  }
+  if ($('llmResetUrlBtn')) $('llmResetUrlBtn').hidden = !p.baseUrl;
   $('llmProviderNote').innerHTML = (p.note ? escapeHtml(p.note) : '')
     + (p.docs ? `${ui("　<a href=\"")}${escapeHtml(p.docs)}${ui("\" target=\"_blank\" rel=\"noopener\">去申请 Key ↗</a>")}` : '')
     + (p.apiDocs ? `　<a href="${escapeHtml(p.apiDocs)}" target="_blank" rel="noopener">${ui('官方接口文档')} ↗</a>` : '');
@@ -1956,6 +2561,13 @@ $('llmKeyToggle').addEventListener('click', () => {
   $('llmKeyToggle').textContent = show ? ui("隐藏") : ui("显示");
 });
 $('llmLoadModels').addEventListener('click', () => loadLlmModels(false));
+$('llmResetUrlBtn')?.addEventListener('click', () => {
+  const p = _llmProviders.find(x => x.id === $('llmProvider').value);
+  if (p?.baseUrl) {
+    $('llmBaseUrl').value = p.baseUrl;
+    $('llmBaseUrl').dispatchEvent(new Event('input'));
+  }
+});
 $('llmTestBtn').addEventListener('click', testLlmConnection);
 $('llmSaveBtn').addEventListener('click', saveLlmConfig);
 $('modelSetupBtn')?.addEventListener('click', openLlmCard);
@@ -1963,15 +2575,17 @@ $('modelSetupBtn')?.addEventListener('click', openLlmCard);
 /* ---------- 初始化 ---------- */
 async function init() {
   updateBusyUI();
-  // 本地身份：拉取档案；首次进入（未设置昵称）→ 弹出开始页引导
+  initNetworkMonitoring();
+  const authed = await initAuthSession();
+  if (!authed) return;
+  // 拉取档案与联网能力；云端模式下 UID 已同步为登录账号 uid
   await loadProfile();
   await loadWebConfig();
   // 未配置时可浏览课程，通过配置提示接入模型后再开始对话。
   let runtime = null;
   try { runtime = (await api('/api/health')).runtime; } catch (_) { /* 健康检查失败不阻断 */ }
   if (runtime) renderLlmChip(runtime);
-  if (document.body.dataset.activeView !== 'home' && profileLoaded && !myProfile?.nickname && localStorage.getItem(profilePromptKey) !== '1'
-    && localStorage.getItem(`eduowl_onboarding:v2:${UID}`) !== 'seen') openProfileCard(true);
+  // Let learners start immediately; profile nickname remains editable in Home and Settings.
 
   // 当前课程（URL ?course= 优先，其次上次记忆，默认内置）
   SESSION_ID = sessionIdFor(currentCourseId());
@@ -2007,7 +2621,11 @@ $('attachmentInput').addEventListener('change', (e) => {
   e.target.value = '';
 });
 $('input').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+  const mode = localStorage.getItem('eduowl_send_key') || 'enter';
+  if (mode === 'ctrl_enter') {
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); sendMessage(); }
+  } else if (!e.shiftKey) {
     e.preventDefault();
     sendMessage();
   }
@@ -2077,12 +2695,6 @@ window.EduCourseManager?.init({
   rename: renameCourseById,
   remove: removeCourseById,
 });
-if (window.EduRunActivity) {
-  const runHost = document.createElement('div');
-  runHost.id = 'chatRunActivity';
-  document.querySelector('.side-head')?.append(runHost);
-  window.EduRunActivity.mount(runHost, { getSessionId: () => SESSION_ID });
-}
 window.addEventListener('edu-run-updated', async event => {
   if (event.detail?.sessionId !== SESSION_ID) return;
   await refreshSidebarProgress();
@@ -2133,10 +2745,92 @@ $('resetBtn').addEventListener('click', async () => {
   }
 });
 
-// The identity chip opens the personal home; profile editing remains in Settings.
-$('userChip').addEventListener('click', () => window.EduNavigation.navigate('/home.html'));
+function closeRailPopovers() {
+  $('accountPopover')?.classList.add('hidden');
+  $('userChip')?.setAttribute('aria-expanded', 'false');
+  $('courseMenuPopover')?.classList.add('hidden');
+  $('courseMenuBtn')?.setAttribute('aria-expanded', 'false');
+}
+
+$('userChip').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const pop = $('accountPopover');
+  if (!pop) return openProfileCard(false);
+  const willOpen = pop.classList.contains('hidden');
+  closeRailPopovers();
+  if (willOpen) {
+    pop.classList.remove('hidden');
+    $('userChip').setAttribute('aria-expanded', 'true');
+  }
+});
+$('openProfileBtn')?.addEventListener('click', () => { closeRailPopovers(); loadProfile().then(() => openProfileCard(false)); });
+$('resetPortraitBtn')?.addEventListener('click', async () => {
+  try {
+    const res = await eduFetch('/api/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uid: UID, resetPortrait: true }),
+    });
+    const d = await res.json();
+    if (!d.ok) throw new Error(d.error || ui('重置失败'));
+    myProfile = d.profile;
+    myPortraitSummary = d.portraitSummary || null;
+    renderPortraitInsight();
+    showGlobalAlert('ok', ui('已清空系统实时识别的特征，保留你的手动偏好设置。'), { autoHideMs: 3500 });
+  } catch (e) {
+    showGlobalAlert('error', ui('重置实时画像失败：') + e.message, { autoHideMs: 4500 });
+  }
+});
+$('accountModelBtn')?.addEventListener('click', () => { closeRailPopovers(); openLlmCard(); });
+$('accountManageCoursesBtn')?.addEventListener('click', () => { closeRailPopovers(); window.EduCourseManager?.open(); });
+$('settingsBtn')?.addEventListener('click', closeRailPopovers);
+$('tutorialBtn')?.addEventListener('click', closeRailPopovers);
+$('accountLogoutBtn')?.addEventListener('click', async () => {
+  closeRailPopovers();
+  try { await eduFetch('/api/auth/logout', { method: 'POST' }); } catch (_) {}
+  localStorage.removeItem('eduowl_uid');
+  location.href = '/login.html';
+});
+$('topUploadLink')?.addEventListener('click', closeRailPopovers);
+$('courseMenuBtn')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const pop = $('courseMenuPopover');
+  if (!pop) return;
+  const willOpen = pop.classList.contains('hidden');
+  closeRailPopovers();
+  if (willOpen) {
+    pop.classList.remove('hidden');
+    $('courseMenuBtn').setAttribute('aria-expanded', 'true');
+  }
+});
+$('courseMenuPopover')?.addEventListener('click', () => closeRailPopovers());
+$('mobileMenuBtn')?.addEventListener('click', () => setSidebar(true, false, true));
+$('mobileAvatarBtn')?.addEventListener('click', () => openProfileCard(false));
+$('nicknameInput').addEventListener('input', updateProfilePreview);
+$('avatarUploadBtn')?.addEventListener('click', () => $('avatarFileInput')?.click());
+$('avatarFileInput')?.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    selectedAvatar = await compressAvatarFile(file);
+    $('avatarGrid')?.querySelectorAll('.selected').forEach(x => x.classList.remove('selected'));
+    updateProfilePreview();
+  } catch (err) {
+    alert(err.message || ui('头像处理失败'));
+  }
+});
 $('homeManageCourses').addEventListener('click', () => window.EduCourseManager?.open());
-$('composerModelBtn').addEventListener('click', openLlmCard);
+$('composerModelBtn').addEventListener('click', (e) => { e.stopPropagation(); openModelPopover(); });
+$('modelPopoverManageBtn')?.addEventListener('click', () => { closeModelPopover(); openLlmCard(); });
+document.addEventListener('click', (e) => {
+  if (!$('modelQuickPopover')?.classList.contains('hidden') && !e.target.closest('.composer-model-wrap')) closeModelPopover();
+  if (!$('accountPopover')?.classList.contains('hidden') && !e.target.closest('.account-menu-wrap')) closeRailPopovers();
+  if (!$('courseMenuPopover')?.classList.contains('hidden') && !e.target.closest('.course-menu-wrap')) closeRailPopovers();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closeRailPopovers(); closeModelPopover(); }
+});
 $('thinkingToggle').addEventListener('click', () => {
   localStorage.setItem(thinkingKey(), thinkingChoice() ? 'off' : 'on');
   renderThinkingToggle();
@@ -2157,15 +2851,17 @@ window.addEventListener('edu-language-change', async () => {
     $(buttonId).textContent = ui($(inputId).type === 'password' ? '显示' : '隐藏');
   }
   if (!$('welcomeOverlay').classList.contains('hidden')) {
-    $('welcomeTitle').textContent = profileFirst ? ui('欢迎使用 EduPilot 2.1') : ui('编辑我的资料');
-    $('welcomeSub').textContent = profileFirst ? ui('用诊断练习发现卡点，用知识图谱连接理解。先设置一个称呼，或直接开始探索。') : ui('头像与昵称改动后，EduPilot 会以新称呼与你交流');
-    $('saveProfileBtn').textContent = profileFirst ? ui('保存并') + window.t('startLearning') : ui('保存修改');
+    $('welcomeTitle').textContent = ui('个人资料与学习画像');
+    $('welcomeSub').textContent = ui('画像会实时注入智能体提示词，决定讲解深度、语气与排版方式。');
+    $('saveProfileBtn').textContent = ui('保存资料与画像');
+    renderPortraitInsight();
   }
   if (!$('llmOverlay').classList.contains('hidden')) {
     for (const option of $('llmProvider').options) {
       const preset = _llmProviders.find(provider => provider.id === option.value);
       if (preset) option.textContent = ui(preset.name);
     }
+    renderProviderRail();
     renderModelOptions(_llmModelOptions, selectedLlmModel());
     renderLlmKeyHint();
   }
@@ -2200,7 +2896,211 @@ init();
 window.renderSidebarFromData = function() {
   if (!window.courseData) return;
   $('courseTitle').textContent = window.tc(window.courseData.title);
-  // Re-trigger loadCourseIntoUI but only the UI part? It's easier to just call loadCourseIntoUI() again from cache.
-  // Actually, wait, re-rendering sidebar HTML without fetching is best.
-  // I will just use location.reload() for a perfect switch if courseData exists, to avoid dealing with complex re-renders.
 };
+
+/* ============ 划词局部追问 · 右侧独立临时对话框（不打断左侧主进程） ============ */
+const sideAskState = {
+  open: false,
+  busy: false,
+  selectedText: '',
+  contextText: '',
+  history: [],
+  controller: null,
+};
+
+function hideSelectionPill() {
+  $('selectionAskPill')?.classList.add('hidden');
+}
+
+function updateSelectionPill() {
+  const pill = $('selectionAskPill');
+  const box = $('messages');
+  if (!pill || !box || box.offsetParent === null) { hideSelectionPill(); return; }
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) { hideSelectionPill(); return; }
+  const text = String(sel.toString() || '').trim().replace(/\s+/g, ' ');
+  if (text.length < 2 || text.length > 600) { hideSelectionPill(); return; }
+
+  const range = sel.getRangeAt(0);
+  const anchorEl = range.commonAncestorContainer.nodeType === 1
+    ? range.commonAncestorContainer
+    : range.commonAncestorContainer.parentElement;
+  if (!anchorEl || anchorEl.closest('.msg-inline-editor, textarea, input')) { hideSelectionPill(); return; }
+  const bubble = anchorEl.closest('#messages .msg .bubble');
+  if (!bubble) { hideSelectionPill(); return; }
+
+  const rect = range.getBoundingClientRect();
+  if (!rect || (rect.width === 0 && rect.height === 0)) { hideSelectionPill(); return; }
+  const cx = Math.min(window.innerWidth - 78, Math.max(78, rect.left + rect.width / 2));
+  const top = Math.max(44, rect.top - 8);
+  pill.style.left = `${Math.round(cx)}px`;
+  pill.style.top = `${Math.round(top)}px`;
+  pill.dataset.selected = text;
+  pill.dataset.context = String(bubble.textContent || '').trim().slice(0, 1400);
+  pill.classList.remove('hidden');
+}
+
+function renderSideAskEmpty() {
+  const host = $('sideAskMessages');
+  if (!host) return;
+  const empty = document.createElement('div');
+  empty.className = 'side-ask-empty';
+  empty.textContent = ui('点选上方快捷维度或直接输入追问。本面板完全独立于左侧正式对话与学习进度。');
+  host.replaceChildren(empty);
+}
+
+function openSideAskDrawer(selectedText, contextText = '') {
+  const drawer = $('sideAskDrawer');
+  if (!drawer) return;
+  const cleanSel = String(selectedText || '').trim().slice(0, 1200);
+  if (cleanSel && cleanSel !== sideAskState.selectedText) {
+    sideAskState.controller?.abort();
+    sideAskState.busy = false;
+    sideAskState.selectedText = cleanSel;
+    sideAskState.contextText = String(contextText || '').trim().slice(0, 1600);
+    sideAskState.history = [];
+    if ($('sideAskQuoteText')) $('sideAskQuoteText').textContent = cleanSel;
+    renderSideAskEmpty();
+  }
+  sideAskState.open = true;
+  drawer.classList.remove('hidden');
+  hideSelectionPill();
+  updateSideAskControls();
+  $('sideAskInput')?.focus();
+}
+
+function closeSideAskDrawer() {
+  sideAskState.controller?.abort();
+  sideAskState.busy = false;
+  sideAskState.open = false;
+  $('sideAskDrawer')?.classList.add('hidden');
+}
+
+function updateSideAskControls() {
+  const busy = sideAskState.busy;
+  if ($('sideAskSendBtn')) $('sideAskSendBtn').disabled = busy;
+  document.querySelectorAll('.side-ask-chip').forEach((b) => { b.disabled = busy; });
+}
+
+function appendSideAskMsg(role, content = '') {
+  const host = $('sideAskMessages');
+  if (!host) return null;
+  host.querySelector('.side-ask-empty')?.remove();
+  const item = document.createElement('div');
+  item.className = `side-ask-msg ${role === 'user' ? 'is-user' : 'is-bot'}`;
+  if (role === 'user') item.textContent = content;
+  else item.innerHTML = content ? renderMarkdown(content) : escapeHtml(ui('正在思考…'));
+  host.appendChild(item);
+  host.scrollTop = host.scrollHeight;
+  return item;
+}
+
+async function sendSideAsk(questionText) {
+  const q = String(questionText ?? $('sideAskInput')?.value ?? '').trim();
+  if (!q || sideAskState.busy || !sideAskState.selectedText) return;
+  if (!modelReady) { openLlmCard(); return; }
+  if (!questionText && $('sideAskInput')) $('sideAskInput').value = '';
+
+  appendSideAskMsg('user', q);
+  const botEl = appendSideAskMsg('bot', '');
+  sideAskState.busy = true;
+  sideAskState.controller = new AbortController();
+  updateSideAskControls();
+
+  let fullReply = '';
+  let reader;
+  try {
+    const res = await eduFetch('/api/chat/side-ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: SESSION_ID,
+        selectedText: sideAskState.selectedText,
+        contextText: sideAskState.contextText,
+        question: q,
+        history: sideAskState.history,
+      }),
+      signal: sideAskState.controller.signal,
+    });
+    if (!res.ok || !res.body) {
+      let errData = {};
+      try { errData = await res.json(); } catch (_) {}
+      throw new Error(errData.error || ('HTTP ' + res.status));
+    }
+    reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let finalData = null;
+    let streamError = null;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer = (buffer + decoder.decode(value, { stream: true })).replace(/\r\n/g, '\n');
+      const blocks = buffer.split('\n\n');
+      buffer = blocks.pop();
+      for (const block of blocks) {
+        const ev = parseSSEBlock(block);
+        if (ev.type === 'delta') {
+          fullReply += ev.data.text || '';
+          if (botEl) {
+            botEl.innerHTML = renderMarkdown(fullReply);
+            const host = $('sideAskMessages');
+            if (host) host.scrollTop = host.scrollHeight;
+          }
+        } else if (ev.type === 'done') {
+          finalData = ev.data;
+        } else if (ev.type === 'error') {
+          streamError = ev.data.message || ui('局部追问失败');
+        }
+      }
+    }
+    if (streamError) throw new Error(streamError);
+    fullReply = finalData?.reply || fullReply;
+    if (botEl) botEl.innerHTML = renderMarkdown(fullReply || ui('（未收到回复，请重试）'));
+    sideAskState.history.push({ role: 'user', content: q }, { role: 'assistant', content: fullReply });
+    if (sideAskState.history.length > 10) sideAskState.history = sideAskState.history.slice(-10);
+  } catch (err) {
+    if (err.name === 'AbortError') return;
+    if (botEl) botEl.textContent = ui('请求失败：') + (err.message || ui('未知错误'));
+  } finally {
+    if (reader) try { reader.releaseLock(); } catch (_) {}
+    sideAskState.busy = false;
+    updateSideAskControls();
+  }
+}
+
+$('messages')?.addEventListener('mouseup', () => setTimeout(updateSelectionPill, 15));
+$('messages')?.addEventListener('keyup', () => setTimeout(updateSelectionPill, 15));
+$('messages')?.addEventListener('scroll', hideSelectionPill);
+document.addEventListener('mousedown', (e) => {
+  if (e.target.closest('#selectionAskPill')) return;
+  if (!e.target.closest('#messages')) hideSelectionPill();
+});
+$('selectionAskPill')?.addEventListener('mousedown', (e) => {
+  e.preventDefault(); // 保留选区直到点击生效
+});
+$('selectionAskPill')?.addEventListener('click', () => {
+  const pill = $('selectionAskPill');
+  const sel = pill?.dataset.selected || String(window.getSelection()?.toString() || '').trim();
+  const ctx = pill?.dataset.context || '';
+  if (sel) openSideAskDrawer(sel, ctx);
+});
+$('sideAskCloseBtn')?.addEventListener('click', closeSideAskDrawer);
+$('sideAskClearBtn')?.addEventListener('click', () => {
+  sideAskState.controller?.abort();
+  sideAskState.busy = false;
+  sideAskState.history = [];
+  renderSideAskEmpty();
+  updateSideAskControls();
+});
+$('sideAskSendBtn')?.addEventListener('click', () => sendSideAsk());
+$('sideAskInput')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closeSideAskDrawer(); return; }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+    e.preventDefault();
+    sendSideAsk();
+  }
+});
+document.querySelectorAll('.side-ask-chip').forEach((chip) => {
+  chip.addEventListener('click', () => sendSideAsk(chip.dataset.prompt || chip.textContent));
+});

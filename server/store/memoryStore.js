@@ -1222,12 +1222,51 @@ function clearSession(sessionId, { strict = false } = {}) {
   }
 }
 
+/**
+ * 回溯删除某一轮及之后的对话原文记录（用于前端「编辑历史消息重发」）。
+ * 仅删除当前 session 的 recall_messages 尾部，不动学习进度检查记录与跨课程画像。
+ */
+function rewindRecall(sessionId, { messageId, turn, userMessageIndex } = {}) {
+  const d = init();
+  if (!d) return { deleted: 0, remaining: [] };
+  const { uid } = scopeOf(sessionId);
+  const sid = String(sessionId || '');
+  return d.transaction(() => {
+    let cutId = null;
+    if (Number.isSafeInteger(Number(messageId)) && Number(messageId) > 0) {
+      const row = d.prepare('SELECT id FROM recall_messages WHERE uid=? AND session_id=? AND id=?').get(uid, sid, Number(messageId));
+      if (row) cutId = row.id;
+    }
+    if (!cutId && Number.isSafeInteger(Number(turn)) && Number(turn) > 0) {
+      const row = d.prepare('SELECT MIN(id) AS id FROM recall_messages WHERE uid=? AND session_id=? AND turn>=?').get(uid, sid, Number(turn));
+      if (row && row.id) cutId = row.id;
+    }
+    if (!cutId && Number.isSafeInteger(Number(userMessageIndex)) && Number(userMessageIndex) >= 0) {
+      const row = d.prepare("SELECT id FROM recall_messages WHERE uid=? AND session_id=? AND role='user' ORDER BY id ASC LIMIT 1 OFFSET ?").get(uid, sid, Number(userMessageIndex));
+      if (row && row.id) cutId = row.id;
+    }
+    let deleted = 0;
+    if (cutId) {
+      deleted = d.prepare('DELETE FROM recall_messages WHERE uid=? AND session_id=? AND id>=?').run(uid, sid, cutId).changes;
+    }
+    const remaining = d.prepare('SELECT * FROM recall_messages WHERE uid=? AND session_id=? ORDER BY id ASC').all(uid, sid)
+      .map((row) => ({
+        id: row.id,
+        role: row.role,
+        content: row.content,
+        turn: row.turn,
+        sources: Array.isArray(parseVec(row.sources_json)) ? parseVec(row.sources_json) : [],
+      }));
+    return { deleted, remaining };
+  })();
+}
+
 module.exports = {
   init, scopeOf,
   // ① core
   getCore, setCore, appendCore, renderCore, listCore,
   // ② recall
-  appendRecall, searchRecall, recallStats, conversationHistory, conversationTitle,
+  appendRecall, searchRecall, recallStats, conversationHistory, conversationTitle, rewindRecall,
   // ③ archival
   ingestArchival, searchArchival, listArchival, invalidateArchival, verifyArchival, memoryHistory,
   appendLearningEvent, enqueueDreaming, claimDreamingJob, getDreamingBatch,

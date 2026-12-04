@@ -5,14 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EduPilot · 学习主页</title>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/style.css?v=51" />
-  <link rel="stylesheet" href="/home.css?v=1" />
+  <link rel="stylesheet" href="/style.css?v=52" />
+  <link rel="stylesheet" href="/home.css?v=2" />
   <script src="/ui-en.js?v=4"></script>
   <script src="/i18n.js"></script>
+  <script src="/avatar-svg.js"></script>
   <script src="/settings.js"></script>
   <script src="/app-navigation.js?v=5" defer></script>
-  <script src="/home-share.js?v=1" defer></script>
-  <script src="/home.js?v=1" defer></script>
+  <script src="/home-share.js?v=2" defer></script>
+  <script src="/home.js?v=2" defer></script>
 </head>
 <body class="home-page">
   <div class="app">
@@ -23,10 +24,19 @@
     <main class="home-scroll" id="homeScroll">
       <div class="home-shell">
         <header class="home-heading">
-          <div class="home-identity"><span class="home-avatar" id="homeAvatar" aria-hidden="true">学</span><div><p class="home-eyebrow" data-home="eyebrow">MY LEARNING</p><h1 id="homeGreeting">我的学习主页</h1><button type="button" class="home-text-button" id="homeEditName" data-home="editName">编辑昵称</button></div></div>
-          <button class="home-button home-share-button" id="homeShare" type="button" disabled><svg class="icon" aria-hidden="true"><use href="/icons.svg#share"></use></svg><span data-home="share">分享学习主页</span></button>
+          <div class="home-identity">
+            <span class="home-avatar" id="homeAvatar" aria-hidden="true">学</span>
+            <div>
+              <h1 id="homeGreeting">我的学习主页</h1>
+              <p class="home-bio" id="homeBio"></p>
+              <button type="button" class="home-text-button" id="homeEditName" data-home="editName">个人资料与画像</button>
+            </div>
+          </div>
+          <button class="home-button home-share-button" id="homeShare" type="button" disabled>
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#share"></use></svg>
+            <span data-home="share">分享名片</span>
+          </button>
         </header>
-        <p class="home-intro" data-home="intro">把教材变成课程，把学习积累成看得见的进步。</p>
         <p class="home-navigation-notice" id="homeNavigationNotice" role="status" hidden></p>
         <div class="home-error" id="homeError" role="alert" hidden><p id="homeErrorText"></p><button class="home-text-button" id="homeRetry" type="button" data-home="retry">重新加载</button></div>
         <p class="sr-only" id="homeAnnouncement" role="status" aria-live="polite"></p>
@@ -44,7 +54,14 @@
           </nav>
           <section class="home-section" aria-labelledby="homeCoursesTitle">
             <div class="home-section-heading"><div><h2 id="homeCoursesTitle" data-home="myCourses">我的课程</h2><p id="homeCourseSummary"></p></div><a class="home-text-link" href="/report.html" data-home="details">查看学习报告 ↗</a></div>
-            <div class="home-course-tools"><div class="home-filters" role="group" aria-label="筛选课程" data-home-aria="filterCourses"><button type="button" data-course-filter="all" aria-pressed="true" data-home="allCourses">全部</button><button type="button" data-course-filter="learning" aria-pressed="false" data-home="inProgress">学习中</button><button type="button" data-course-filter="completed" aria-pressed="false" data-home="completed">已完成</button></div><label class="home-search"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg><input id="homeSearch" type="search" maxlength="180" autocomplete="off" aria-label="搜索课程" data-home-aria="searchCourses" /></label></div>
+            <div class="home-course-tools">
+              <div class="home-filters" role="group" aria-label="筛选课程" data-home-aria="filterCourses">
+                <button type="button" data-course-filter="all" aria-pressed="true" data-home="allCourses">全部</button>
+                <button type="button" data-course-filter="learning" aria-pressed="false" data-home="inProgress">学习中</button>
+                <button type="button" data-course-filter="completed" aria-pressed="false" data-home="completed">已完成</button>
+              </div>
+              <label class="home-search"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg><input id="homeSearch" type="search" maxlength="180" autocomplete="off" aria-label="搜索课程" data-home-aria="searchCourses" /></label>
+            </div>
             <div id="homeCourses" class="home-course-list"></div>
           </section>
           <section class="home-section" aria-labelledby="homeSkillsTitle">
@@ -61,12 +78,50 @@
     <form id="homeNameForm"><div class="home-dialog-heading"><h2 id="homeNameTitle" data-home="editName">编辑昵称</h2><button type="button" class="home-icon-button" data-close-dialog="homeNameDialog" aria-label="关闭" data-home-aria="close">×</button></div><label for="homeNameInput" data-home="nickname">怎么称呼你？</label><input id="homeNameInput" maxlength="20" required autocomplete="nickname" /><p class="home-form-error" id="homeNameError" role="alert" hidden></p><button class="home-button home-primary" id="homeNameSave" type="submit" data-home="saveName">保存昵称</button></form>
   </dialog>
   <dialog class="home-dialog home-share-dialog" id="homeShareDialog" aria-labelledby="homeShareTitle">
-    <div class="home-dialog-heading"><div><p class="home-eyebrow">SHARE YOUR PROGRESS</p><h2 id="homeShareTitle" data-home="shareTitle">把进步分享出去</h2></div><button type="button" class="home-icon-button" data-close-dialog="homeShareDialog" aria-label="关闭" data-home-aria="close">×</button></div>
+    <div class="home-dialog-heading">
+      <div><p class="home-eyebrow">LEARNING CARD STUDIO</p><h2 id="homeShareTitle" data-home="shareTitle">定制并分享你的学习名片</h2></div>
+      <button type="button" class="home-icon-button" data-close-dialog="homeShareDialog" aria-label="关闭" data-home-aria="close">×</button>
+    </div>
     <div class="home-share-layout">
-      <div class="home-share-options"><p data-home="shareNote">选几门课，生成属于你的学习名片。</p><fieldset><legend data-home="selectCourses">展示课程（最多 4 门）</legend><div class="home-share-course-list" id="homeShareCourses"></div></fieldset><label class="home-name-option"><input type="checkbox" id="homeShowName" checked /><span data-home="showNickname">显示我的昵称</span></label><p class="home-share-hint" data-home="shareHint">图片附带项目地址和二维码，朋友可以由此开始体验。</p><p class="home-form-error" id="homeShareError" role="alert" hidden></p><button class="home-text-button" id="homeShareRetry" type="button" hidden data-home="retry">重新加载</button></div>
+      <div class="home-share-options">
+        <div>
+          <span class="share-field-label" data-home="bgTheme">视觉风格与背景</span>
+          <div id="homeShareThemes" class="share-theme-grid" role="group" aria-label="选择背景风格"></div>
+          <div class="share-bg-upload-row">
+            <button type="button" id="homeBgUploadBtn" class="share-mini-btn" data-home="uploadBg">上传自定义背景图</button>
+            <input id="homeBgFile" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+            <button type="button" id="homeBgClearBtn" class="share-mini-btn hidden" data-home="clearBg">移除背景图</button>
+          </div>
+          <div id="homeScrimRow" class="share-scrim-row hidden">
+            <span data-home="scrimLabel">文字叠加风格：</span>
+            <button type="button" id="homeScrimDark" class="share-mini-btn" aria-pressed="true" data-home="scrimDark">深色遮罩</button>
+            <button type="button" id="homeScrimLight" class="share-mini-btn" aria-pressed="false" data-home="scrimLight">浅色通透</button>
+          </div>
+        </div>
+        <div>
+          <span class="share-field-label" data-home="aspectLabel">卡片版式</span>
+          <div id="homeShareAspect" class="share-segmented" role="group" aria-label="选择卡片版式">
+            <button type="button" data-aspect="portrait" aria-pressed="true" data-home="aspectPortrait">竖版海报</button>
+            <button type="button" data-aspect="landscape" aria-pressed="false" data-home="aspectLandscape">横版名片</button>
+          </div>
+        </div>
+        <div>
+          <label class="share-field-label" for="homeShareMotto" data-home="mottoLabel">卡片寄语（可选）</label>
+          <input id="homeShareMotto" class="share-motto-input" type="text" maxlength="48" placeholder="把学过的知识，沉淀为可复用的能力。" />
+        </div>
+        <fieldset><legend data-home="selectCourses">展示课程（最多 4 门）</legend><div class="home-share-course-list" id="homeShareCourses"></div></fieldset>
+        <label class="home-name-option"><input type="checkbox" id="homeShowName" checked /><span data-home="showNickname">显示我的昵称</span></label>
+        <p class="home-share-hint" data-home="shareHint">导出的高清 PNG 附带项目入口二维码，可直接保存分享。</p>
+        <p class="home-form-error" id="homeShareError" role="alert" hidden></p>
+        <button class="home-text-button" id="homeShareRetry" type="button" hidden data-home="retry">重新加载</button>
+      </div>
       <div class="home-share-preview"><p id="homeShareLoading" role="status" data-home="generating">正在生成学习名片…</p><img id="homeShareImage" alt="学习名片预览" data-home-alt="previewAlt" hidden /></div>
     </div>
-    <div class="home-share-actions"><span class="home-save-status" id="homeShareStatus" role="status" aria-live="polite"></span><button class="home-button" id="homeNativeShare" type="button" hidden disabled><svg class="icon" aria-hidden="true"><use href="/icons.svg#share"></use></svg><span data-home="systemShare">系统分享</span></button><button class="home-button home-primary" id="homeDownload" type="button" disabled><svg class="icon" aria-hidden="true"><use href="/icons.svg#download"></use></svg><span data-home="saveImage">保存图片</span></button></div>
+    <div class="home-share-actions">
+      <span class="home-save-status" id="homeShareStatus" role="status" aria-live="polite"></span>
+      <button class="home-button" id="homeNativeShare" type="button" hidden disabled><svg class="icon" aria-hidden="true"><use href="/icons.svg#share"></use></svg><span data-home="systemShare">系统分享</span></button>
+      <button class="home-button home-primary" id="homeDownload" type="button" disabled><svg class="icon" aria-hidden="true"><use href="/icons.svg#download"></use></svg><span data-home="saveImage">保存高清图片</span></button>
+    </div>
   </dialog>
 </body>
 </html>

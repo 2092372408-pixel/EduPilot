@@ -130,6 +130,12 @@ async function buildLearningHome({ uid, lang = 'zh', builtinCourse, sessions, si
   const snapshot = collect({ uid, lang, builtinCourse, sessions });
   const result = await aggregate(snapshot.payload, { lang, signal });
   snapshot.assertCurrent();
+  const profile = profiles.getProfile(uid);
+  result.profile = {
+    nickname: text(profile?.nickname, 20),
+    avatar: profile?.avatar || 'ink',
+    bio: text(profile?.bio, 60),
+  };
   return result;
 }
 

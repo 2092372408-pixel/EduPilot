@@ -1,5 +1,6 @@
 /* Diagnostic practice uses the same quiet palette and type as the learning workspace. */
-.lab-page { --lab-muted: #747b73; --lab-green: #41634b; --lab-warm: #956732; --lab-code-bg: #f8f9f6; }
+.lab-page { --lab-muted: #71717a; --lab-green: #15803d; --lab-warm: #b45309; --lab-code-bg: #fafafa; background: #ffffff; }
+.lab-eyebrow:empty { display: none; }
 .lab-page [hidden] { display: none !important; }
 .lab-chat-help { margin-top:14px; padding:20px 24px; }
 .lab-chat-help h2 { font-size:15px; font-weight:600; }
@@ -15,17 +16,18 @@
 .lab-shell { width: min(1160px, 100%); margin: 0 auto; padding: 30px 32px 22px; }
 .lab-heading { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 24px; }
 .lab-heading > div:first-child { min-width: 0; }
-.lab-eyebrow { font-size: 10px; letter-spacing: 1.8px; color: var(--lab-muted); font-weight: 600; margin-bottom: 8px; }
+.lab-eyebrow { display: none; }
 .lab-heading h1 { font-size: clamp(24px, 2.7vw, 30px); font-weight: 600; letter-spacing: -.7px; line-height: 1.35; }
 .lab-subtitle { color: var(--text-2); font-size: 14px; line-height: 1.65; margin-top: 7px; }
 .lab-availability { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--text-2); white-space: nowrap; }
-.lab-status-dot { width: 6px; height: 6px; border-radius: 50%; background: #6c8a70; }
-.lab-panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; }
-.lab-topics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 22px; }
-.lab-topic { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px 16px; text-align: left; color: var(--text-2); background: transparent; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: background .16s, border-color .16s; }
-.lab-topic:hover { background: #edf0ea; border-color: #b9c4b7; }
-.lab-topic[aria-pressed="true"] { color: var(--primary-dark); border-color: #91a28d; background: #eaf0e6; box-shadow: inset 0 0 0 1px #91a28d; }
-.lab-topic-icon { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: 0 0 32px; background: var(--panel); border: 1px solid #dce2d9; border-radius: 8px; }
+.lab-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--lab-green); }
+.lab-panel { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; }
+.lab-topics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-bottom: 18px; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: var(--panel); }
+.lab-topic { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 13px 16px; text-align: left; color: var(--text-2); background: var(--panel); border: 0; border-right: 1px solid var(--border); border-radius: 0; cursor: pointer; transition: background .12s; }
+.lab-topic:last-child { border-right: 0; }
+.lab-topic:hover { background: #fafafa; }
+.lab-topic[aria-pressed="true"] { color: #111111; background: #f4f4f5; box-shadow: inset 0 -2px 0 #111111; }
+.lab-topic-icon { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: 0 0 30px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; }
 .lab-topic-icon .icon { width: 17px; height: 17px; }
 .lab-topic-copy { min-width: 0; flex: 1; }
 .lab-topic-name { display: block; font-size: 13px; font-weight: 600; line-height: 1.45; }
@@ -39,7 +41,7 @@
 .lab-section-label { display: inline-block; color: var(--lab-muted); font-size: 11px; margin-bottom: 12px; }
 .lab-welcome h2 { font-size: 23px; font-weight: 550; letter-spacing: -.4px; line-height: 1.4; }
 .lab-welcome-copy > p { max-width: 350px; font-size: 13px; color: var(--text-2); line-height: 1.8; margin: 12px 0 24px; }
-.lab-btn { min-height: 39px; padding: 9px 15px; border-radius: 8px; display: inline-flex; justify-content: center; align-items: center; gap: 8px; font: inherit; font-size: 12px; font-weight: 550; line-height: 1.4; border: 1px solid transparent; text-decoration: none; cursor: pointer; transition: background .15s, border-color .15s; }
+.lab-btn { min-height: 36px; padding: 8px 14px; border-radius: 4px; display: inline-flex; justify-content: center; align-items: center; gap: 7px; font: inherit; font-size: 12.5px; font-weight: 550; line-height: 1.4; border: 1px solid transparent; text-decoration: none; cursor: pointer; transition: background .12s, border-color .12s; }
 .lab-btn .icon { width: 16px; height: 16px; }
 .lab-btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
 .lab-btn-primary:hover:not(:disabled) { background: var(--primary-dark); border-color: var(--primary-dark); }

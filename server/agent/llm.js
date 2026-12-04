@@ -28,7 +28,8 @@ const { AGENTS, toolsForAgent } = require('./agents');
 const courseRegistry = require('../kb/course-registry');
 const practiceNote = require('./practice-note'); // 做题区记录 → 主对话注入摘要
 const memoryEngine = require('./memory'); // 三层记忆（core/recall/archival）
-const profileStore = require('../store/profiles'); // 用户档案（昵称称呼注入）
+const profileStore = require('../store/profiles'); // 用户档案（昵称与画像注入）
+const learnerProfile = require('./learner-profile');
 const { trimMessages } = require('./context');
 const llmConfig = require('./llmconfig');
 const { modelRequest } = require('./provider-request');
@@ -512,12 +513,20 @@ async function buildReactMessages(turn) {
   const agentCfg = AGENTS[agentId] || AGENTS.coordinator;
   const isDynamic = courseRegistry.isDynamicCourseId(ctx && ctx.activeCourseId);
   const agentTools = toolsForAgent(agentId, isDynamic, { webMode: turn.webMode, attachmentQuestion: !!turn.attachmentContext, excludeTextbook: !!turn.ctx?._plainChat });
+  const english = require('../locale').english();
+  const learnerObj = profileStore.getOrDefaultProfile(ctx && ctx.id);
+  const learnerLevel = learnerProfile.resolveEffectiveLevel(learnerObj);
+  const learnerProfilePrompt = learnerProfile.buildLearnerProfileSection(ctx && ctx.id, {
+    session: ctx,
+    taskStrategy: turn.taskStrategy || ctx?._taskStrategy,
+    english,
+  });
   const messages = [
     {
       role: 'system',
       // 附注做题区近期记录（选择题/编程实践答对答错）→ 主对话 Agent 记得学生在做题区做了什么
       content: practiceNote.appendToSystemPrompt(
-        buildAgentSystemPrompt(agentCfg, agentTools, { withProtocol: true, webMode: turn.webMode, webScope: turn.webScope, offTopicSubject: turn.offTopicSubject, cardWillRender: !!turn.cardWillRender, courseInfo: isDynamic ? courseRegistry.getDynamicCourse(ctx.activeCourseId) : null, learnerName: profileStore.nicknameOf(ctx && ctx.id) }),
+        buildAgentSystemPrompt(agentCfg, agentTools, { withProtocol: true, webMode: turn.webMode, webScope: turn.webScope, offTopicSubject: turn.offTopicSubject, cardWillRender: !!turn.cardWillRender, courseInfo: isDynamic ? courseRegistry.getDynamicCourse(ctx.activeCourseId) : null, learnerName: profileStore.nicknameOf(ctx && ctx.id), learnerLevel, learnerProfilePrompt }),
         ctx
       ),
     },

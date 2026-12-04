@@ -11,18 +11,18 @@
 <link rel="stylesheet" href="/style.css?v=49" />
 <style>
   /* 上传页专属样式 */
-  .up-wrap { max-width: 760px; margin: 0 auto; padding: 28px 20px 60px; }
+  .up-wrap { max-width: 720px; margin: 0 auto; padding: 28px 24px 56px; }
   .up-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-  .up-head h1 { font-size: 20px; }
-  .up-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
-  .up-card h2 { font-size: 14px; margin-bottom: 12px; color: var(--text); }
+  .up-head h1 { font-size: 20px; font-weight: 600; letter-spacing: -.4px; }
+  .up-card { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 18px 20px; margin-bottom: 14px; }
+  .up-card h2 { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: var(--text); }
   .dropzone {
-    border: 2px dashed var(--border); border-radius: 12px; padding: 36px 20px;
-    text-align: center; color: var(--text-2); cursor: pointer; transition: all .15s;
-    background: #fafafa;
+    border: 1px dashed #c8cfc4; border-radius: 4px; padding: 34px 20px;
+    text-align: center; color: var(--text-2); cursor: pointer; transition: border-color .12s, background .12s, color .12s;
+    background: var(--bg);
   }
   .dropzone:hover, .dropzone.over { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
-  .dropzone .dz-main { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .dropzone .dz-main { font-size: 14.5px; font-weight: 580; margin-bottom: 6px; color: var(--text); }
   .dropzone .dz-sub { font-size: 12.5px; }
   .file-list { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
   .file-row {
@@ -80,7 +80,7 @@
       <label for="courseTitleInput" data-ui="课程名称：">课程名称：</label>
       <input type="text" id="courseTitleInput" placeholder="留空则取第一个文件的标题" maxlength="60" data-ui-placeholder="留空则取第一个文件的标题">
     </div>
-    <p style="font-size:12px;color:var(--text-2);margin-top:10px;" data-ui="💡 一次可选多个文件，会依次解析并合并到同一门课（每个文件成为一个章节来源）。支持 docx / pdf / pptx / md / txt / json。">💡 一次可选多个文件，会依次解析并合并到同一门课（每个文件成为一个章节来源）。支持 docx / pdf / pptx / md / txt / json。</p>
+    <p style="font-size:12px;color:var(--text-2);margin-top:10px;" data-ui="一次可选多个文件，会依次解析并合并到同一门课（每个文件成为一个章节来源）。支持 docx / pdf / pptx / md / txt / json。">一次可选多个文件，会依次解析并合并到同一门课（每个文件成为一个章节来源）。支持 docx / pdf / pptx / md / txt / json。</p>
     <p style="font-size:12px;color:var(--text-2);margin-top:10px;" data-ui="导入时整理章节和内容；学习时再按需生成讲解和练习。">导入时整理章节和内容；学习时再按需生成讲解和练习。</p>
   </div>
 

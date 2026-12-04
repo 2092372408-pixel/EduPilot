@@ -20,7 +20,7 @@ const { createLearningState, PHASES, PHASE_LABEL, computeMastery, overallProgres
 const { estimateMastery, weaknessScore } = require('./mastery'); // 掌握度估计（个性化用，不参与门禁）
 const { tools, WEB_SIGNAL, isMetaQuestion, fallbackKpId, activeQuizOf } = require('./tools');
 const scopeEngine = require('./scope'); // 课程边界闸门（联网只服务课程/编程领域）
-const { AGENTS, routeIntent, toolsForAgent } = require('./agents');
+const { AGENTS, routeIntent, toolsForAgent, planParallelAgents } = require('./agents');
 const nativeSearch = require('./native-search');
 const groundingEngine = require('./grounding'); // 教材发布前核验与异步审计
 const usageEngine = require('./usage'); // token/成本核算（AsyncLocalStorage 按会话归集）
@@ -28,6 +28,7 @@ const execution = require('./execution');
 const llm = require('./llm');
 const codingProblems = require('../coding/problems');
 const memoryEngine = require('./memory'); // 记忆引擎（会话总结/卡点/语义记忆）
+const learnerProfile = require('./learner-profile');
 const sessionStore = require('../store/sessionStore');
 const attachmentStore = require('../store/attachmentStore');
 const { wrapUntrusted } = require('./sanitize');
@@ -1711,6 +1712,9 @@ async function runInner(sessionId, userMessage, { onTool, webMode, context, atta
   // 通用问答与专用课程角色分别路由；联网仍受本轮开关与课程边界约束。
   const agentId = turn.hasAttachments ? 'general' : routeIntent(intent, learning, userMessage);
   const agent = AGENTS[agentId];
+  const observedProfile = learnerProfile.observeUserTurn(session.id, userMessage, { intent, agentId, context, hasAttachments: turn.hasAttachments });
+  session._taskStrategy = observedProfile.strategy;
+  turn.taskStrategy = observedProfile.strategy.id;
   turn.agent = { id: agentId, name: agent.name, emoji: agent.emoji };
   // 交接链：与上一轮不同 → 记录一次 Agent 交接
   const handoff = [];
@@ -1777,6 +1781,7 @@ async function runInner(sessionId, userMessage, { onTool, webMode, context, atta
 
   const evidenceRequired = groundingEngine.requiresTextbookEvidence({ userMessage, intent, dynamic: isDynamicCourse,
     hasAttachments: turn.hasAttachments, practice: diagnosticRequest || !!buildPracticeContext(context), offTopic: turn.offTopicSubject, external: !!webResult?.sources?.length });
+  session._plainChat ||= !evidenceRequired && !isDynamicCourse && (agentId === 'general' || !!knowledge);
 
   // ---- 3. LLM 生成（引擎分流：LangGraph 图 / legacy ReAct；mock 走演示引擎） ----
   // 用 scope.runWithWebScope 包裹：让 MCP 工具层（bridge）知道本轮是否允许联网，
@@ -1792,9 +1797,10 @@ async function runInner(sessionId, userMessage, { onTool, webMode, context, atta
       return llm.generate({ intent, kp, chapter, toolResult: knowledge || toolResult, ctx: session, userMessage, userContent: preparedAttachments.userContent, attachmentContext: preparedAttachments.attachmentContext, toolCalls: turn.toolCalls, agent, quizPrepared, gate: turn.gate, cardWillRender: !!card });
     }
     if (USE_GRAPH) {
-      return require('../graph/agent').run({ session, userMessage, userContent: preparedAttachments.userContent, attachmentContext: preparedAttachments.attachmentContext, intent, agent, quizPrepared, checkResult, webResult, readonlyResult, knowledge, gate: turn.gate, codingContext: context, cardWillRender: !!card, webMode: turn.webMode, webScope: turn.webScope, offTopicSubject: turn.offTopicSubject });
+      const parallelPlan = planParallelAgents(userMessage, { intent, agentId, hasAttachments: turn.hasAttachments, offTopicSubject: turn.offTopicSubject, gate: turn.gate, checkResult, quizPrepared, isMock });
+      return require('../graph/agent').run({ session, userMessage, userContent: preparedAttachments.userContent, attachmentContext: preparedAttachments.attachmentContext, intent, agent, taskStrategy: observedProfile.strategy, parallelPlan, quizPrepared, checkResult, webResult, readonlyResult, knowledge, gate: turn.gate, codingContext: context, cardWillRender: !!card, webMode: turn.webMode, webScope: turn.webScope, offTopicSubject: turn.offTopicSubject });
     }
-    return llm.generate({ intent, kp, chapter, toolResult: knowledge || toolResult, ctx: session, userMessage, userContent: preparedAttachments.userContent, attachmentContext: preparedAttachments.attachmentContext, codingContext: context, toolCalls: turn.toolCalls, agent, quizPrepared, checkResult, webResult, readonlyResult, gate: turn.gate, cardWillRender: !!card, webMode: turn.webMode, webScope: turn.webScope, offTopicSubject: turn.offTopicSubject });
+    return llm.generate({ intent, kp, chapter, toolResult: knowledge || toolResult, ctx: session, userMessage, userContent: preparedAttachments.userContent, attachmentContext: preparedAttachments.attachmentContext, codingContext: context, toolCalls: turn.toolCalls, agent, taskStrategy: observedProfile.strategy, quizPrepared, checkResult, webResult, readonlyResult, gate: turn.gate, cardWillRender: !!card, webMode: turn.webMode, webScope: turn.webScope, offTopicSubject: turn.offTopicSubject });
   });
   execution.throwIfAborted();
   if (gen.toolCalls !== turn.toolCalls) turn.toolCalls = turn.toolCalls.concat(gen.toolCalls || []);
@@ -1899,6 +1905,7 @@ async function runInner(sessionId, userMessage, { onTool, webMode, context, atta
     reply,
     ...sourceMeta,
     intent,
+    userTurn: session.turnCount || null,
     agent: turn.agent,
     handoff,
     toolCalls: turn.toolCalls,
@@ -1922,7 +1929,7 @@ async function runStream(sessionId, userMessage, opts = {}) {
   return runTurn(sessionId, userMessage, opts, runStreamInner);
 }
 
-async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep, context, webMode, attachments } = {}, state = {}) {
+async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep, onReasoning, context, webMode, attachments } = {}, state = {}) {
   if (onStep) onStep({ id: 'context', label: '读取课程与学习记录' });
   const session = getSession(sessionId);
   const preparedAttachments = prepareAttachments(sessionId, userMessage, attachments);
@@ -1979,6 +1986,9 @@ async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep,
   // 通用问答与专用课程角色分别路由；联网仍受本轮开关与课程边界约束。
   const agentId = turn.hasAttachments ? 'general' : routeIntent(intent, learning, userMessage);
   const agent = AGENTS[agentId];
+  const observedProfile = learnerProfile.observeUserTurn(session.id, userMessage, { intent, agentId, context, hasAttachments: turn.hasAttachments });
+  session._taskStrategy = observedProfile.strategy;
+  turn.taskStrategy = observedProfile.strategy.id;
   turn.agent = { id: agentId, name: agent.name, emoji: agent.emoji };
   const handoff = [];
   if (session.lastAgentId && session.lastAgentId !== agentId) {
@@ -2039,13 +2049,11 @@ async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep,
 
   const evidenceRequired = groundingEngine.requiresTextbookEvidence({ userMessage, intent, dynamic: isDynamicCourse,
     hasAttachments: turn.hasAttachments, practice: diagnosticRequest || !!buildPracticeContext(context), offTopic: turn.offTopicSubject, external: !!webResult?.sources?.length });
+  session._plainChat ||= !evidenceRequired && !isDynamicCourse && (agentId === 'general' || !!knowledge);
   // Model tokens cannot be withdrawn after SSE delivery. Hold only material-bound answers.
   const publishDelta = onDelta;
-  const holdDeltas = evidenceRequired || (!turn.plainChat && ['chat', 'learn', 'preview', 'review'].includes(intent) && !turn.hasAttachments && !buildPracticeContext(context));
-  if (holdDeltas) {
-    onDelta = null;
-    if (onStep) onStep({ id: 'evidence', label: '正在查证教材依据，核验后显示回答' });
-  }
+  const holdDeltas = evidenceRequired || (!session._plainChat && ['chat', 'learn', 'preview', 'review'].includes(intent) && !turn.hasAttachments && !buildPracticeContext(context));
+  if (holdDeltas) onDelta = null;
 
   // ---- 3. 流式 LLM 生成（引擎分流：LangGraph 图 / legacy ReAct） ----
   if (onStep) onStep({ id: 'answer', label: '正在生成回答' });
@@ -2060,16 +2068,17 @@ async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep,
       return { reply: introduction, toolCalls: [] };
     }
     if (!isMock && USE_GRAPH) {
+      const parallelPlan = planParallelAgents(userMessage, { intent, agentId, hasAttachments: turn.hasAttachments, offTopicSubject: turn.offTopicSubject, gate: turn.gate, checkResult, quizPrepared, isMock });
       return require('../graph/agent').run(
         // card 模式也要透传：练习卡片点「让 EduPilot 讲讲这题」时，模型必须知道"这题是答错还是答对、
         // 标准答案是什么"，否则只能凭空猜，出现"你答对了！…这题你选错了"这种自相矛盾的点评。
-        { session, userMessage, userContent: preparedAttachments.userContent, attachmentContext: preparedAttachments.attachmentContext, intent, agent, quizPrepared, checkResult, webResult, readonlyResult, knowledge, gate: turn.gate, codingContext: context, cardWillRender: !!card, webMode: turn.webMode, webScope: turn.webScope, offTopicSubject: turn.offTopicSubject },
-        { onTool, onDelta }
+        { session, userMessage, userContent: preparedAttachments.userContent, attachmentContext: preparedAttachments.attachmentContext, intent, agent, taskStrategy: observedProfile.strategy, parallelPlan, quizPrepared, checkResult, webResult, readonlyResult, knowledge, gate: turn.gate, codingContext: context, cardWillRender: !!card, webMode: turn.webMode, webScope: turn.webScope, offTopicSubject: turn.offTopicSubject },
+        { onTool, onDelta, onReasoning, onStep }
       );
     }
     return llm.generateStream(
-      { intent, kp, chapter, toolResult: knowledge || toolResult, ctx: session, userMessage, userContent: preparedAttachments.userContent, attachmentContext: preparedAttachments.attachmentContext, codingContext: context, toolCalls: turn.toolCalls, agent, quizPrepared, checkResult, webResult, readonlyResult, gate: turn.gate, cardWillRender: !!card, webMode: turn.webMode, webScope: turn.webScope, offTopicSubject: turn.offTopicSubject },
-      { onTool, onDelta }
+      { intent, kp, chapter, toolResult: knowledge || toolResult, ctx: session, userMessage, userContent: preparedAttachments.userContent, attachmentContext: preparedAttachments.attachmentContext, codingContext: context, toolCalls: turn.toolCalls, agent, taskStrategy: observedProfile.strategy, quizPrepared, checkResult, webResult, readonlyResult, gate: turn.gate, cardWillRender: !!card, webMode: turn.webMode, webScope: turn.webScope, offTopicSubject: turn.offTopicSubject },
+      { onTool, onDelta, onReasoning }
     );
   });
   execution.throwIfAborted();
@@ -2078,6 +2087,7 @@ async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep,
     || (call.name === 'get_knowledge_point' && call.output?.sourceExcerpts?.length)));
   const externalEvidence = webResult?.sources?.length ? webResult
     : turn.toolCalls.find(call => call.name === 'native_web_search' && call.output?.sources?.length)?.output;
+  if (evidenceUsed && onStep) onStep({ id: 'evidence', label: '正在查证教材依据，核验后显示回答' });
   const verified = evidenceUsed ? await groundingEngine.enforceTextbookEvidence(gen.reply, turn.toolCalls, userMessage, { external: externalEvidence }) : null;
   execution.throwIfAborted();
   const reply = verified ? verified.reply : gen.reply;
@@ -2173,6 +2183,7 @@ async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep,
     reply,
     ...sourceMeta,
     intent,
+    userTurn: session.turnCount || null,
     agent: turn.agent,
     handoff,
     toolCalls: turn.toolCalls,
@@ -2183,6 +2194,71 @@ async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep,
     reactSteps: gen.reactSteps || [],
     usage: usageEngine.get(sessionId), // 本会话累计 token/成本（off 无关，纯统计）
     card: finalCard, // 对话内练习卡片；必要时由 ensureQuizCardForReply 兜底补卡
+  };
+}
+
+/**
+ * 编辑历史消息并从该分支点重发：截断该条及后续上下文（recall_messages + session.messages + turnLog + summary），
+ * 保留已验证的学习进度状态与长期学习画像。
+ */
+function rewindConversation(sessionId, { messageId, turn, userMessageIndex, originalContent } = {}) {
+  const session = getSession(sessionId);
+  const recallRes = memoryEngine.store.rewindRecall(sessionId, { messageId, turn, userMessageIndex });
+
+  if (recallRes && Array.isArray(recallRes.remaining) && (recallRes.deleted > 0 || recallRes.remaining.length > 0)) {
+    const prevByTurn = new Map();
+    for (const m of session.messages || []) {
+      if (m && m.role === 'user' && m.turn) prevByTurn.set(`${m.role}:${m.turn}`, m);
+    }
+    session.messages = recallRes.remaining.slice(-MAX_HISTORY).map((row) => {
+      const prev = row.turn ? prevByTurn.get(`${row.role}:${row.turn}`) : null;
+      return {
+        role: row.role,
+        content: row.content,
+        turn: row.turn,
+        ...(prev?.attachments ? { attachments: prev.attachments } : {}),
+        ...(row.sources?.length ? { sources: row.sources } : (prev?.sources?.length ? { sources: prev.sources } : {})),
+      };
+    });
+  } else {
+    const msgs = Array.isArray(session.messages) ? session.messages : [];
+    let cutIdx = -1;
+    if (Number.isSafeInteger(Number(turn)) && Number(turn) > 0) {
+      cutIdx = msgs.findIndex((m) => m && m.role === 'user' && Number(m.turn) >= Number(turn));
+    }
+    if (cutIdx < 0 && Number.isSafeInteger(Number(userMessageIndex)) && Number(userMessageIndex) >= 0) {
+      let seen = 0;
+      for (let i = 0; i < msgs.length; i++) {
+        if (msgs[i]?.role === 'user') {
+          if (seen === Number(userMessageIndex)) { cutIdx = i; break; }
+          seen += 1;
+        }
+      }
+    }
+    if (cutIdx < 0 && originalContent) {
+      const needle = String(originalContent).trim();
+      for (let i = msgs.length - 1; i >= 0; i--) {
+        if (msgs[i]?.role === 'user' && String(msgs[i].content || '').trim() === needle) {
+          cutIdx = i;
+          break;
+        }
+      }
+    }
+    if (cutIdx >= 0) session.messages = msgs.slice(0, cutIdx);
+  }
+
+  const remainingAssistantTurns = (session.messages || []).filter((m) => m?.role === 'assistant').length;
+  if (Array.isArray(session.turnLog) && session.turnLog.length > remainingAssistantTurns) {
+    session.turnLog = session.turnLog.slice(0, remainingAssistantTurns);
+  }
+  session.summary = null;
+  session.memorySummaryInput = null;
+  sessionStore.saveConversation(session);
+  return {
+    ok: true,
+    sessionId,
+    deletedRecall: recallRes?.deleted || 0,
+    remainingMessages: (session.messages || []).length,
   };
 }
 
@@ -2232,7 +2308,7 @@ function getSessionInfo(sessionId) {
 
 module.exports = {
   runLabAction,
-  learningScopeId, listConversations, createConversation, withSessionLock,
+  learningScopeId, listConversations, createConversation, withSessionLock, rewindConversation,
   run, runStream, getSession, getSessionInfo, listSessions, sessions,
   recognizeIntent, switchCourse, getActiveCourse, removeSession, deleteDynamicCourse, setWebMode,
   // 白盒导出（自动化测试用；不影响既有行为）

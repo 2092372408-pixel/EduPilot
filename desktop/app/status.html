@@ -8,13 +8,47 @@
   <link rel="stylesheet" href="status.css">
 </head>
 <body>
-  <main aria-live="polite">
-    <img src="logo.png" width="64" height="64" alt="EduPilot">
-    <h1 id="title">准备好，继续学习。</h1>
-    <p id="message">正在打开你的学习工作台。</p>
-    <div id="progress" role="progressbar" aria-label="正在启动"></div>
-    <div id="actions" hidden><button id="retry">重新连接</button><button id="logs" class="secondary">查看日志</button></div>
-    <p class="note">教材、对话与学习进度，保存在这台电脑上。</p>
+  <main class="shell" aria-live="polite">
+    <div class="brand">
+      <img src="logo.png" width="44" height="44" alt="EduPilot">
+      <span>EduPilot</span>
+    </div>
+
+    <!-- 状态与重连视图（starting / recovering / failed） -->
+    <section id="statusView">
+      <h1 id="title">正在连接学习空间</h1>
+      <p id="message">请稍候，正在校验服务与账号状态。</p>
+      <div id="progress" role="progressbar" aria-label="正在连接"></div>
+      <div id="errorBox" class="error-box" hidden></div>
+      <div id="actions" class="action-row" hidden>
+        <button id="retry" type="button">重新连接</button>
+        <button id="switchModeFromFail" class="secondary" type="button">切换服务器 / 模式</button>
+        <button id="logs" class="ghost" type="button">查看日志</button>
+      </div>
+      <p id="statusNote" class="note">云端账号模式下，你的学习进度、画像与对话自动安全同步。</p>
+    </section>
+
+    <!-- 首次接入 / 模式切换视图（setup） -->
+    <section id="setupView" hidden>
+      <h1>连接你的学习空间</h1>
+      <p class="sub">输入云端测试服务器地址即可注册账号与登录使用；也可选择本地单机免登模式。</p>
+
+      <div class="setup-card">
+        <div class="card-head">
+          <strong>云端账号模式</strong>
+          <span class="badge">内测推荐</span>
+        </div>
+        <label class="field-label" for="cloudUrlInput">云端服务器地址</label>
+        <input id="cloudUrlInput" class="field-input" type="url" autocomplete="url" placeholder="https://edu.example.com 或 http://服务器IP:8787">
+        <p class="field-hint">支持注册账号、内测邀请码校验、多端会话隔离及账号安全鉴权。</p>
+        <div id="connectError" class="error-box" hidden></div>
+        <button id="connectCloudBtn" class="primary full" type="button">连接云端并注册 / 登录</button>
+      </div>
+
+      <div class="divider"><span>或</span></div>
+
+      <button id="useLocalBtn" class="secondary full" type="button">使用本地单机模式（免登录，数据仅存本机）</button>
+    </section>
   </main>
   <script src="status.js"></script>
 </body>
