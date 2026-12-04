@@ -35,7 +35,7 @@ const { wrapUntrusted } = require('./sanitize');
 const logger = require('../store/logger');
 const locale = require('../locale');
 const webConfig = require('./webconfig');
-const { buildPracticeContext } = require('./practice-context');
+const { buildPracticeContext, guardDiagnosticSpoiler } = require('./practice-context');
 const learningLab = require('./learning-lab');
 const harness = require('../harness/runtime');
 const { randomUUID } = require('crypto');
@@ -84,6 +84,7 @@ function prepareAttachments(sessionId, userMessage, attachmentIds) {
   const refs = rows.map((row) => attachmentStore.metadata(row));
   const imageParts = images.map((row) => attachmentStore.toContentPart(row));
   if (imageParts.some((part) => !part)) throw new Error('图片文件已丢失，请重新上传');
+  attachmentStore.releaseEphemeralImages(sessionId, images.map((row) => row.id));
   const documents = rows.filter((row) => row.kind === 'document');
   if (explicit) session.documentAttachments = { courseId: session.activeCourseId, ids: documents.map(row => row.id) };
   const documentBudget = Math.floor(24000 / Math.max(1, documents.length));
@@ -722,9 +723,13 @@ function recognizeIntent(text, learning, opts = {}) {
   // “解释/是什么”不代表用户要推进当前课程；跨学科问答交给通用角色。
   const learningIntent = () => {
     if (isMetaQuestion(text)) return 'chat';
+    // 进阶底层机制/解释器原理深究（如字节码、GIL、并发模型）交由 general 处理，避免被基础课程 learn 角色当成“超纲”拒答。
+    if (/(?:字节码|\bbytecode\b|__defaults__|__globals__|\bcpython\b|源码层面|解释器实现|\bgil\b|多线程并发|并发修改|线程安全|内存模型|指针替换|运行时反射)/i.test(text)) {
+      return 'chat';
+    }
     const matched = courseRegistry.isDynamicCourseId(opts.courseId)
       ? matchDynamicKp(text, opts.courseId) : matchKnowledgePoint(text);
-    const followup = /^(?:我(?:想|要)?|请|帮我)?\s*(?:开始学(?:习)?|学习|讲解|教教我|教一下|讲讲|讲一下|说说|解释|深入|展开|不懂|不会)(?:一下|这个|这里|这部分|它|了)?[。！!？?\s]*$|^(?:(?:i\s+)?(?:want to\s+)?(?:learn|understand)|(?:please\s+)?(?:explain|teach)(?:\s+(?:me|this|that|it))?|i (?:don't|do not) understand)[.!?\s]*$/i.test(text.trim());
+    const followup = /^(?:我(?:想|要)?|请|帮我)?\s*(?:开始学(?:习)?|学习|讲解|教教我|教一下|讲讲|讲一下|说说|解释|深入|展开|不(?:太|大|怎么)?懂|不会)(?:一下|这个|这里|这部分|它|了)?[。！!？?\s]*$|^(?:(?:i\s+)?(?:want to\s+)?(?:learn|understand)|(?:please\s+)?(?:explain|teach)(?:\s+(?:me|this|that|it))?|i (?:don't|do not) understand)[.!?\s]*$/i.test(text.trim());
     // 联网词表使用二元分词，“光合作用”也会命中“作用”，不能拿它判定学习意图。
     const tokens = new Set(scopeEngine.tokenize(text));
     const domain = scopeEngine.DOMAIN.some(word => /^[a-z]/i.test(word)
@@ -789,17 +794,18 @@ function recognizeIntent(text, learning, opts = {}) {
   if (/大纲|课程|有什么课|介绍(一下)?(这门)?课|课程介绍|章节|学什么|课程结构|都讲(什么|啥)|讲哪些|讲了什么|包含哪些|有哪些内容|这门课讲|教材讲|目录/.test(t)) return 'course_overview';
   // 4. 进度（提前于 learn：避免"学习进度"被"学习"抢先）
   if (/进度|掌握|学到哪|状态|报告|统计|学习进度|(复习|学习|考试)计划|计划/.test(t)) return 'progress';
-  // 5. 复习测试（带题字 → 出复习题）
+  // 5. 复习测试（带题字 → 出复习题）；错题重练明确交由复习教练
   if (/复习.*(题|测试|测验|练习|考)/.test(t) || /(题|测试|测验|练习|考).*复习/.test(t)) return 'review_quiz';
+  if (/(?:错题本?|错题).{0,10}(?:重练|复习|回顾|再做|巩固)|(?:重练|复习|回顾).{0,10}错题/.test(text)) return 'review';
   // 5.5 想多练（明确要求刷题）→ practice：按薄弱点 / 指定知识点针对性出题
   //     必须排在"做题/练习"规则之前，否则"练习更多"会被当成随堂测验
   if (/再练|多练|想练|练一练|练习更多|多来几题|再来几题|再来几道|再来一[题道]|换一批|换一[题道]|多点题|多出几道|加强练习|刷题|多做题|巩固练习|还有题吗/.test(text)) {
     return 'practice';
   }
   // 6. 预习
-  if (/预习|预学|预览|先看看|提前看/.test(t)) return 'preview';
+  if (/预习|预学|预览|先看看|提前看|导学/.test(t)) return 'preview';
   // 7. 学习/讲解
-  if (/学习|讲解|教教|教一下|讲讲|讲一下|介绍|说说|什么是|是什么|怎么用|开始学|深入|展开|不懂|不会|解释/.test(t)) return learningIntent();
+  if (/学习|讲解|教教|教一下|讲讲|讲一下|介绍|说说|什么是|是什么|怎么用|开始学|深入|展开|不(?:太|大|怎么)?懂|不会|解释|区别|对比/.test(t)) return learningIntent();
   // 8. 做题
   //    口语化说法尽量收全（"测测我/考考我/来一道题/做点题"…）：这类若落到 chat，
   //    系统不会预置测验，模型就会自行把题目写进正文——既不是互动卡片，
@@ -998,7 +1004,7 @@ async function buildReplayCard(session, ctx) {
  * 「讲讲这题」（mode=card）不再堆新卡片，否则越问越乱。
  */
 function isCodingPracticeRequest(text) {
-  return /(?:编程题|代码题|编程挑战)|(?:写代码|编程).{0,8}(?:练习|实践)|(?:练习|实践).{0,8}(?:写代码|编程)|\b(?:coding|programming)\s+(?:exercise|challenge|practice|problem)s?\b/i.test(text || '')
+  return /(?:编程题|代码题|编程挑战|代码诊断练习)|(?:写代码|编程).{0,8}(?:练习|实践)|(?:练习|实践).{0,8}(?:写代码|编程)|\b(?:coding|programming)\s+(?:exercise|challenge|practice|problem)s?\b|\bpractice\s+(?:coding|programming)\b/i.test(text || '')
     && !/讲解|解释|提示|报错|为什么|怎么做|\b(?:explain|hint|debug|why)\b/i.test(text || '')
     && !/(?:不要|不用|别|无需).{0,5}(?:编程|代码)|\b(?:no|without)\s+(?:coding|programming)\b/i.test(text || '');
 }
@@ -1810,7 +1816,13 @@ async function runInner(sessionId, userMessage, { onTool, webMode, context, atta
     : turn.toolCalls.find(call => call.name === 'native_web_search' && call.output?.sources?.length)?.output;
   const verified = evidenceUsed ? await groundingEngine.enforceTextbookEvidence(gen.reply, turn.toolCalls, userMessage, { external: externalEvidence }) : null;
   execution.throwIfAborted();
-  const reply = verified ? verified.reply : gen.reply;
+  let reply = verified ? verified.reply : gen.reply;
+  const spoilerCheck = guardDiagnosticSpoiler(reply, session, context);
+  if (spoilerCheck.blocked) {
+    reply = spoilerCheck.reply;
+    logger.warn('diagnostic_spoiler_blocked', `[${session.id}] 诊断模式下拦截了完整题解代码泄露`);
+    if (harness.current()) harness.event('action_rejected', { tool: 'diagnostic_spoiler_guard', code: 'spoiler_blocked' });
+  }
   if (verified) turn.grounding = verified.grounding;
   else annotateGroundingAsync(session, turn, reply);
   if (verified?.grounding.verdict === 'unverified' && !checkResult && !turn.toolCalls.some(call =>
@@ -2050,9 +2062,11 @@ async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep,
   const evidenceRequired = groundingEngine.requiresTextbookEvidence({ userMessage, intent, dynamic: isDynamicCourse,
     hasAttachments: turn.hasAttachments, practice: diagnosticRequest || !!buildPracticeContext(context), offTopic: turn.offTopicSubject, external: !!webResult?.sources?.length });
   session._plainChat ||= !evidenceRequired && !isDynamicCourse && (agentId === 'general' || !!knowledge);
-  // Model tokens cannot be withdrawn after SSE delivery. Hold only material-bound answers.
+  // Model tokens cannot be withdrawn after SSE delivery. Hold material-bound or active diagnostic answers.
   const publishDelta = onDelta;
-  const holdDeltas = evidenceRequired || (!session._plainChat && ['chat', 'learn', 'preview', 'review'].includes(intent) && !turn.hasAttachments && !buildPracticeContext(context));
+  const holdDeltas = evidenceRequired
+    || (context?.mode === 'learning_lab' && !context.submitted)
+    || (!session._plainChat && ['chat', 'learn', 'preview', 'review'].includes(intent) && !turn.hasAttachments && !buildPracticeContext(context));
   if (holdDeltas) onDelta = null;
 
   // ---- 3. 流式 LLM 生成（引擎分流：LangGraph 图 / legacy ReAct） ----
@@ -2090,7 +2104,13 @@ async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep,
   if (evidenceUsed && onStep) onStep({ id: 'evidence', label: '正在查证教材依据，核验后显示回答' });
   const verified = evidenceUsed ? await groundingEngine.enforceTextbookEvidence(gen.reply, turn.toolCalls, userMessage, { external: externalEvidence }) : null;
   execution.throwIfAborted();
-  const reply = verified ? verified.reply : gen.reply;
+  let reply = verified ? verified.reply : gen.reply;
+  const spoilerCheck = guardDiagnosticSpoiler(reply, session, context);
+  if (spoilerCheck.blocked) {
+    reply = spoilerCheck.reply;
+    logger.warn('diagnostic_spoiler_blocked', `[${session.id}] 诊断模式下拦截了完整题解代码泄露`);
+    if (harness.current()) harness.event('action_rejected', { tool: 'diagnostic_spoiler_guard', code: 'spoiler_blocked' });
+  }
   if (verified) turn.grounding = verified.grounding;
   else annotateGroundingAsync(session, turn, reply);
   if (verified?.grounding.verdict === 'unverified' && !checkResult && !turn.toolCalls.some(call =>

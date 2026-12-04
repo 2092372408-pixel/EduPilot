@@ -17,13 +17,14 @@ let alertSeq = 0;
 /* ----------------------------- 1. 滑动窗口限流 ----------------------------- */
 const RATE_BUCKETS = {
   auth: { windowMs: 5 * 60 * 1000, max: 25, label: '登录/注册' },
+  mail: { windowMs: 10 * 60 * 1000, max: 6, label: '邮箱验证码' },
   chat: { windowMs: 60 * 1000, max: 35, label: '对话请求' },
   python: { windowMs: 60 * 1000, max: 30, label: '代码运行' },
   upload: { windowMs: 5 * 60 * 1000, max: 15, label: '文件上传' },
 };
 
 const hitStore = new Map();
-const rateStats = { totalBlocked: 0, byBucket: { auth: 0, chat: 0, python: 0, upload: 0 } };
+const rateStats = { totalBlocked: 0, byBucket: { auth: 0, mail: 0, chat: 0, python: 0, upload: 0 } };
 
 function checkRateLimit(bucket, key) {
   const cfg = RATE_BUCKETS[bucket];
@@ -68,6 +69,7 @@ const CATEGORY_HINTS = {
   network: '请检查云服务器出口网络、DNS 解析及上游接口连通性。',
   sandbox: '检测到不允许的 Python 操作或代码超时，系统沙箱已安全拦截。',
   auth: '检测到无效凭据或跨站请求，已按安全边界拦截。',
+  mail: '请检查 SMTP / Resend 配置及发信域名状态，避免高频发送触发限流。',
   rate_limit: '触发频率保护，可确认是否为异常脚本或集中并发测试。',
   system: '请查看运行日志排查服务端异常堆栈。',
 };
@@ -152,12 +154,27 @@ function runDiagnostics({ llm, webConfig, mcp, sessionStore, authInfo = {} } = {
     sqliteOk = true;
   } catch (_) {}
   const mem = process.memoryUsage();
+  const mailStatus = authInfo.mail || require('./mailer').getMailStatus();
+  const mailDiagStatus = mailStatus.configured
+    ? 'ok'
+    : (authInfo.authMode === 'cloud' && authInfo.emailVerifyRequired ? 'warn' : 'ok');
+  const mailDiagDetail = mailStatus.configured
+    ? `${mailStatus.provider} 已就绪${mailStatus.host ? ` (${mailStatus.host}:${mailStatus.port})` : ''}`
+    : (authInfo.authMode === 'cloud' && authInfo.emailVerifyRequired
+      ? '尚未配置 SMTP 或 Resend，云端用户无法收到注册验证码'
+      : '本地模式无需配置');
   const checks = [
     {
       id: 'sqlite',
       name: 'SQLite 持久化存储',
       status: sqliteOk ? 'ok' : 'error',
       detail: sqliteOk ? '数据库连接正常' : 'SQLite 不可用',
+    },
+    {
+      id: 'mail',
+      name: '邮箱验证码服务',
+      status: mailDiagStatus,
+      detail: mailDiagDetail,
     },
     {
       id: 'llm',

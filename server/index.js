@@ -43,6 +43,7 @@ const sessionStore = require('./store/sessionStore');
 const userStore = require('./store/userStore');
 const attachmentStore = require('./store/attachmentStore');
 const alerts = require('./alerts');
+const mailer = require('./mailer');
 const mcp = require('./mcp/bridge'); // MCP 工具来源（启动时拉起 mcp.servers.json 中的 Server）
 const auth = require('./auth');
 const { createDesktopLifecycle } = require('./desktop-lifecycle');
@@ -363,6 +364,15 @@ function safeDecodeParam(value) {
   catch (_) { throw Object.assign(new Error('无效的 URL 编码参数'), { status: 400, code: 'invalid_request' }); }
 }
 
+function cloudStoragePolicy(authInfo) {
+  const cloud = auth.isCloudAuthEnabled(HOST);
+  return {
+    ephemeralAttachments: attachmentStore.isEphemeralMode(),
+    allowAvatarUpload: !cloud || process.env.CLOUD_ALLOW_AVATAR_UPLOAD === '1',
+    allowKbUpload: !cloud || authInfo?.role === 'admin' || process.env.CLOUD_ALLOW_LEARNER_KB_UPLOAD === '1',
+  };
+}
+
 const server = http.createServer((req, res) => locale.runRequest(req, async () => {
   activeRequests++;
   try {
@@ -370,7 +380,7 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
     const p = url.pathname;
     if (p.startsWith('/api/') && !requireSameOrigin(req, res, p)) return;
 
-    // ---- 认证接口（登录 / 注册 / 退出 / 当前会话检查，免先验登录态） ----
+    // ---- 认证接口（登录 / 发送邮箱验证码 / 注册 / 退出 / 当前会话检查，免先验登录态） ----
     if (p === '/api/auth/me' && req.method === 'GET') {
       const authInfo = auth.authenticate(req, { installId: installationId, host: HOST });
       const cloud = auth.isCloudAuthEnabled(HOST);
@@ -379,9 +389,68 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
         authMode: cloud ? 'cloud' : 'local',
         authenticated: authInfo.ok && (!!authInfo.user || !cloud),
         inviteRequired: !!auth.configuredInviteCode(),
+        emailVerifyRequired: auth.isEmailVerificationRequired(HOST),
+        mailConfigured: mailer.getMailStatus().configured,
+        cloudStoragePolicy: cloudStoragePolicy(authInfo),
         canManageSecrets: (!cloud && isLoopback(req)) || (authInfo.ok && authInfo.role === 'admin' && canManageSecrets(req)),
         user: authInfo.user,
       });
+      return;
+    }
+    if (p === '/api/auth/send-code' && req.method === 'POST') {
+      const rl = alerts.checkRateLimit('mail', clientIp(req));
+      if (!rl.ok) { sendRateLimited(res, rl); return; }
+      const body = await readBody(req);
+      const emailCheck = userStore.validateEmail(body.email);
+      if (!emailCheck.ok) { sendJSON(res, 400, emailCheck); return; }
+      if (userStore.isEmailTaken(emailCheck.email)) {
+        sendJSON(res, 409, { ok: false, error: '该邮箱已注册，请直接登录' });
+        return;
+      }
+      const cloud = auth.isCloudAuthEnabled(HOST);
+      if (!mailer.canSend(cloud)) {
+        alerts.recordAlert({
+          severity: 'warn',
+          category: 'mail',
+          code: 'MAIL_NOT_CONFIGURED',
+          message: `尚未配置邮箱发信服务，无法向 ${emailCheck.email} 发送注册验证码`,
+        });
+        sendJSON(res, 503, { ok: false, error: '服务端尚未配置邮箱发信（SMTP 或 Resend），请联系管理员配置后再试' });
+        return;
+      }
+      const created = userStore.createEmailCode({
+        email: emailCheck.email,
+        purpose: 'register',
+        ip: clientIp(req),
+      });
+      if (!created.ok) {
+        sendJSON(res, created.retryAfterSec ? 429 : 400, created);
+        return;
+      }
+      try {
+        const sendRes = await mailer.sendVerificationEmail({
+          to: created.email,
+          code: created.code,
+          ttlMinutes: created.ttlMinutes,
+        });
+        logger.info('auth_send_code', `注册验证码已发送：${created.email} (${sendRes.provider})`);
+        sendJSON(res, 200, {
+          ok: true,
+          ttlMinutes: created.ttlMinutes,
+          cooldownSec: created.cooldownSec,
+          ...(process.env.EDUPILOT_TEST_MODE === '1' && sendRes.devCode ? { devCode: sendRes.devCode } : {}),
+        });
+      } catch (err) {
+        userStore.invalidateEmailCode(created.id);
+        alerts.recordAlert({
+          severity: 'error',
+          category: 'mail',
+          code: 'MAIL_SEND_FAILED',
+          message: `验证码邮件发送失败：${err.message}`,
+          detail: { email: created.email },
+        });
+        sendJSON(res, 502, { ok: false, error: `验证码邮件发送失败：${err.message}` });
+      }
       return;
     }
     if (p === '/api/auth/register' && req.method === 'POST') {
@@ -393,7 +462,28 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
         sendJSON(res, 403, { ok: false, error: '邀请码不正确，请向管理员获取内测邀请码' });
         return;
       }
-      const resUser = userStore.registerUser({ username: body.username, password: body.password, displayName: body.displayName, role: 'learner' });
+      const needEmailVerify = auth.isEmailVerificationRequired(HOST);
+      let verifiedEmail = body.email;
+      if (needEmailVerify) {
+        const verified = userStore.verifyAndConsumeEmailCode({
+          email: body.email,
+          code: body.emailCode || body.verificationCode,
+          purpose: 'register',
+        });
+        if (!verified.ok) {
+          sendJSON(res, 400, verified);
+          return;
+        }
+        verifiedEmail = verified.email;
+      }
+      const resUser = userStore.registerUser({
+        username: body.username,
+        email: verifiedEmail,
+        emailVerified: needEmailVerify,
+        password: body.password,
+        displayName: body.displayName,
+        role: 'learner',
+      });
       if (!resUser.ok) { sendJSON(res, 400, resUser); return; }
       profileStore.setProfile(resUser.user.uid, { nickname: resUser.user.displayName, avatar: 'mist' });
       const token = auth.signSession(resUser.user, installationId);
@@ -419,9 +509,10 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
         }
         user = { uid: 'admin', username: 'admin', displayName: '管理员', role: 'admin' };
       } else {
-        const resAuth = userStore.authenticateUser(body.username, body.password);
+        const identifier = body.identifier || body.email || body.username;
+        const resAuth = userStore.authenticateUser(identifier, body.password);
         if (!resAuth.ok) {
-          alerts.recordAlert({ severity: 'warn', category: 'auth', code: 'LOGIN_FAILED', message: `账号登录失败：${String(body.username || '').slice(0, 32)}（ip=${clientIp(req)}）` });
+          alerts.recordAlert({ severity: 'warn', category: 'auth', code: 'LOGIN_FAILED', message: `账号登录失败：${String(identifier || '').slice(0, 48)}（ip=${clientIp(req)}）` });
           sendJSON(res, 401, resAuth);
           return;
         }
@@ -835,6 +926,10 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
     }
 
     if (p === '/api/kb/upload' && req.method === 'POST') {
+      if (!cloudStoragePolicy(authInfo).allowKbUpload) {
+        sendJSON(res, 403, { ok: false, error: '云端模式仅保留文字对话与账号状态，暂不开放个人教材入库存储' });
+        return;
+      }
       const rl = alerts.checkRateLimit('upload', authInfo.user?.uid || clientIp(req));
       if (!rl.ok) { sendRateLimited(res, rl); return; }
       // 素材上传：raw body + filename（query 或 X-Filename 头）→ 建动态课程
@@ -1171,6 +1266,9 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
             host: HOST,
             port: PORT,
             inviteRequired: !!auth.configuredInviteCode(),
+            emailVerifyRequired: auth.isEmailVerificationRequired(HOST),
+            ephemeralAttachments: attachmentStore.isEphemeralMode(),
+            mail: mailer.getMailStatus(),
             adminProtected: !!auth.configuredAdminToken(),
           },
         });
@@ -1219,6 +1317,10 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       const uid = String(body.uid || body.sessionId || (authInfo.role === 'learner' ? authInfo.user?.uid : '') || '').trim();
       if (!uid) { sendJSON(res, 400, { error: '缺少 uid' }); return; }
       if (!requireScopeAccess(res, authInfo, uid)) return;
+      if (!cloudStoragePolicy(authInfo).allowAvatarUpload && typeof body.avatar === 'string' && body.avatar.startsWith('data:image/')) {
+        sendJSON(res, 400, { error: '云端模式不保存上传图片头像，请选择内置轻量预设头像' });
+        return;
+      }
       const result = profileStore.setProfile(uid, {
         nickname: body.nickname,
         avatar: body.avatar,

@@ -646,25 +646,34 @@ async function run(opts, cbs = {}) {
   if (attachmentContext) {
     messages.push({
       role: 'system',
-      content: require('../agent/prompts').ATTACHMENT_ANSWER_RULE + '\n' + attachmentContext,
+      content: require('../agent/prompts').attachmentAnswerRule() + '\n' + attachmentContext,
     });
   }
   const practiceContext = buildPracticeContext(codingContext);
   if (practiceContext) messages.push({ role: 'system', content: practiceContext });
+  const englishMode = require('../locale').english();
   // 幻觉硬约束（贴近用户消息，权重最高）：模型曾反复虚构"讲义接口抽风/连不上"
   messages.push({
     role: 'system',
-    content: '【系统】只有工具实际返回 error 时才说明工具问题，不得虚构故障或提及未调用过的工具。空检索是正常结果，只能说明本次未找到证据，不能断言整本教材没有。用户限定教材时只依据检索片段回答并标注来源，证据不足明确说明；仅当用户允许补充时使用通用知识，并与教材事实区分。',
+    content: englishMode
+      ? '[System] Only report a tool error when a tool actually returns an error field; never invent outages or mention uncalled tools. Empty search results simply mean no matching excerpt was retrieved in this run. When restricted to the textbook, rely strictly on retrieved excerpts and state clearly when evidence is missing.'
+      : '【系统】只有工具实际返回 error 时才说明工具问题，不得虚构故障或提及未调用过的工具。空检索是正常结果，只能说明本次未找到证据，不能断言整本教材没有。用户限定教材时只依据检索片段回答并标注来源，证据不足明确说明；仅当用户允许补充时使用通用知识，并与教材事实区分。',
   });
   // 专用角色的课程边界不能覆盖通用教育角色；动态课程按实际课程名称约束，避免硬编码 Python。
   if (agent.id !== 'general') {
     const isDynamic = courseRegistry.isDynamicCourseId(session.activeCourseId);
     const dynCourse = isDynamic ? courseRegistry.getDynamicCourse(session.activeCourseId) : null;
-    const courseLabel = dynCourse?.title ? `《${dynCourse.title}》课程` : 'Python 课程';
-    const nextHint = dynCourse?.title ? '要不要继续学习当前章节？' : '要不要学习「变量与赋值」？';
+    const courseLabel = englishMode
+      ? (dynCourse?.title ? `"${dynCourse.title}"` : 'the Python course')
+      : (dynCourse?.title ? `《${dynCourse.title}》课程` : 'Python 课程');
+    const nextHint = englishMode
+      ? (dynCourse?.title ? 'Would you like to continue the current chapter?' : 'Would you like to study "Variables & Assignment"?')
+      : (dynCourse?.title ? '要不要继续学习当前章节？' : '要不要学习「变量与赋值」？');
     messages.push({
       role: 'system',
-      content: `【边界】你只服务${courseLabel}学习（EduPilot 学习助手）。若学生消息与本课程学习无关——闲聊、写文案/情书、讲笑话、问天气、八卦等——**不要执行该请求**：用一两句话礼貌说明"我是${courseLabel}学习助手，我们继续学课程吧"，并引导回课程（如"${nextHint}"）。涉及有害/不当内容（攻击他人、违法、成人、破坏系统）则明确拒绝。只有与本课程及学习相关的提问才值得回答。`,
+      content: englishMode
+        ? `[Scope] You serve ${courseLabel} only. If the student asks an unrelated off-topic question (chat, weather, stocks, gossip, etc.), refuse briefly in 1–2 sentences and guide back (${nextHint}). Refuse harmful requests explicitly.`
+        : `【边界】你只服务${courseLabel}学习（EduPilot 学习助手）。若学生消息与本课程学习无关——闲聊、写文案/情书、讲笑话、问天气、八卦等——**不要执行该请求**：用一两句话礼貌说明"我是${courseLabel}学习助手，我们继续学课程吧"，并引导回课程（如"${nextHint}"）。涉及有害/不当内容（攻击他人、违法、成人、破坏系统）则明确拒绝。只有与本课程及学习相关的提问才值得回答。`,
     });
   }
   // 记忆注入（会话回顾 / 历史卡点 / 语义记忆），贴近用户消息
@@ -674,7 +683,7 @@ async function run(opts, cbs = {}) {
   } catch (e) {
     console.warn('[memory] 记忆注入失败:', e.message);
   }
-  if (agent.id === 'general') messages.push({ role: 'system', content: require('../agent/prompts').GENERAL_ANSWER_RULE });
+  if (agent.id === 'general') messages.push({ role: 'system', content: require('../agent/prompts').generalAnswerRule() });
   messages.push({ role: 'user', content: userContent || userMessage });
 
   // 执行 supervisor 图（worker 内部负责流式转发）；结束后立即释放缓存，避免长驻进程内存累积

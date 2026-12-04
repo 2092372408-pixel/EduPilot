@@ -26,7 +26,13 @@ function configuredAdminToken() {
 
 function configuredInviteCode() {
   const code = String(process.env.EDUOWL_INVITE_CODE || '').trim();
-  return code || configuredToken();
+  return code || null;
+}
+
+function isEmailVerificationRequired(host = process.env.HOST || '127.0.0.1') {
+  if (process.env.EDUOWL_EMAIL_VERIFY === '0') return false;
+  if (process.env.EDUOWL_EMAIL_VERIFY === '1') return true;
+  return isCloudAuthEnabled(host);
 }
 
 function isLoopbackAddress(address) {
@@ -197,6 +203,7 @@ module.exports = {
   configuredToken,
   configuredAdminToken,
   configuredInviteCode,
+  isEmailVerificationRequired,
   isLoopbackAddress,
   isCloudAuthEnabled,
   signSession,

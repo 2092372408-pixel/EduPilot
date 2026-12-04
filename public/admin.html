@@ -189,7 +189,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>用户名</th><th>显示昵称</th><th>角色</th><th>状态</th><th>最近登录</th><th>操作</th></tr>
+            <tr><th>用户名</th><th>邮箱</th><th>显示昵称</th><th>角色</th><th>状态</th><th>最近登录</th><th>操作</th></tr>
           </thead>
           <tbody id="userRows"></tbody>
         </table>
@@ -312,7 +312,9 @@
             <tbody>
               <tr><th>部署模式</th><td>${dep.authMode === 'cloud' ? '云端小批量模式（需登录后使用，测试用户严格隔离）' : '本地桌面免登模式（回环监听 127.0.0.1）'}</td></tr>
               <tr><th>监听地址 / 端口</th><td><code>${esc(dep.host)}:${esc(dep.port)}</code></td></tr>
-              <tr><th>注册邀请码保护</th><td>${dep.inviteRequired ? '已开启（需有效邀请码才可注册）' : '未开启（开放自主注册）'}</td></tr>
+              <tr><th>邮箱注册验证</th><td>${dep.emailVerifyRequired ? '已开启（邮箱 6 位验证码注册）' : '未开启'} · 发信通道：${dep.mail?.configured ? `<code>${esc(dep.mail.provider)}</code>` : '未配置'}</td></tr>
+              <tr><th>云端附件存储策略</th><td>${dep.ephemeralAttachments ? '仅内存临时解析，不落盘不存库（仅保留文字对话与账号状态）' : '本地持久化存储'}</td></tr>
+              <tr><th>注册邀请码保护</th><td>${dep.inviteRequired ? '已开启（需有效邀请码才可注册）' : '未开启（开放邮箱自主注册）'}</td></tr>
               <tr><th>管理员专属口令</th><td>${dep.adminProtected ? '已配置' : '未配置（仅本机回环可用）'}</td></tr>
               <tr><th>模型密钥状态</th><td>${ov.config?.hasKey ? `已保存（${esc(ov.config.keyMasked)}）` : '未配置'}</td></tr>
             </tbody>
@@ -356,12 +358,13 @@
       const data = await apiJson('/api/admin/users');
       const tbody = $('userRows');
       if (!data.users.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="empty">暂无注册账号（云端注册或登录测试用户后在此管理）</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无注册账号（云端注册或登录测试用户后在此管理）</td></tr>';
         return;
       }
       tbody.innerHTML = data.users.map(u => `
         <tr>
           <td><code>${esc(u.username)}</code></td>
+          <td>${u.email ? `${esc(u.email)}${u.emailVerified ? ' ✓' : ''}` : '—'}</td>
           <td>${esc(u.displayName)}</td>
           <td>${esc(u.role)}</td>
           <td><span class="badge ${u.disabled ? 'error' : 'ok'}">${u.disabled ? '已停用' : '正常'}</span></td>

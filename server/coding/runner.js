@@ -48,8 +48,9 @@ function listLanguages() {
 const JS_TS_DANGEROUS = [
   { re: /\brequire\s*\(/, reason: '不允许调用 require()' },
   { re: /\bimport\s*\(/, reason: '不允许动态 import()' },
-  { re: /\b(?:from\s+['"](?:node:)?(?:fs|child_process|net|http|https|dgram|dns|vm|worker_threads|cluster|os|path|tls|readline|repl)|import\s+['"](?:node:)?(?:fs|child_process|net|http|https|os|vm|worker_threads))/i, reason: '不允许导入系统/文件/网络内置模块' },
-  { re: /\b(?:child_process|process\.(?:env|exit|kill|abort|binding|dlopen|mainModule)|globalThis\.process|Deno|Bun)\b/, reason: '不允许访问进程控制或环境变量' },
+  { re: /\b(?:from\s+['"](?:node:)?(?:fs|child_process|net|http|https|dgram|dns|vm|worker_threads|cluster|os|path|tls|readline|repl|module)|import\s+['"](?:node:)?(?:fs|child_process|net|http|https|os|vm|worker_threads|module))/i, reason: '不允许导入系统/文件/网络内置模块' },
+  { re: /\b(?:child_process|process|globalThis|global|Buffer|process\.(?:env|exit|kill|abort|binding|dlopen|mainModule)|Deno|Bun)\b/, reason: '不允许访问进程控制、全局宿主对象或环境变量' },
+  { re: /(?:\.\s*constructor\b|\[\s*['"`]constructor['"`]\s*\]|\bReflect\s*\.\s*(?:construct|get|apply)\b)/, reason: '不允许反射或原型链构造器逃逸' },
   { re: /\b(?:eval\s*\(|new\s+Function\s*\(|Function\s*\()/, reason: '不允许动态代码执行 eval/Function' },
   { re: /\b(?:fetch\s*\(|XMLHttpRequest|WebSocket)\b/, reason: '学习沙箱禁用了外网请求' },
 ];
@@ -151,9 +152,36 @@ function runCode(language, code, opts = {}) {
     const cleanup = () => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_) {} };
 
     if (lang === 'javascript' || lang === 'js' || lang === 'typescript' || lang === 'ts') {
-      const file = path.join(tmpDir, (lang === 'typescript' || lang === 'ts') ? 'main.ts' : 'main.js');
-      fs.writeFileSync(file, src, 'utf8');
-      return runWithTimeout(process.execPath, ['--disallow-code-generation-from-strings', '--no-warnings', file], { tmpDir, timeoutMs, env }, resolve);
+      const isTs = (lang === 'typescript' || lang === 'ts');
+      const codeFile = path.join(tmpDir, isTs ? 'main.ts' : 'main.js');
+      const runnerFile = path.join(tmpDir, '__vm_runner.cjs');
+      fs.writeFileSync(codeFile, src, 'utf8');
+      const vmRunner = [
+        "'use strict';",
+        "const fs = require('node:fs');",
+        "const vm = require('node:vm');",
+        "const util = require('node:util');",
+        "const mod = require('node:module');",
+        `const raw = fs.readFileSync(${JSON.stringify(codeFile)}, 'utf8');`,
+        `const code = ${isTs ? "mod.stripTypeScriptTypes(raw, { mode: 'strip' })" : 'raw'};`,
+        "const fmt = (...a) => a.map(x => typeof x === 'string' ? x : util.inspect(x)).join(' ');",
+        "const safeConsole = Object.freeze({",
+        "  log: (...a) => process.stdout.write(fmt(...a) + '\\n'),",
+        "  info: (...a) => process.stdout.write(fmt(...a) + '\\n'),",
+        "  warn: (...a) => process.stderr.write(fmt(...a) + '\\n'),",
+        "  error: (...a) => process.stderr.write(fmt(...a) + '\\n'),",
+        "});",
+        "const sandbox = {",
+        "  console: safeConsole, Math, JSON, Date, Array, Object, Map, Set, WeakMap, WeakSet,",
+        "  RegExp, Number, String, Boolean, Symbol, BigInt, Error, TypeError, RangeError, SyntaxError,",
+        "  Promise, parseInt, parseFloat, isNaN, isFinite, encodeURI, decodeURI, encodeURIComponent, decodeURIComponent,",
+        "};",
+        "sandbox.globalThis = sandbox;",
+        "const ctx = vm.createContext(sandbox, { codeGeneration: { strings: false, wasm: false } });",
+        `vm.runInContext(code, ctx, { filename: ${JSON.stringify(isTs ? 'main.ts' : 'main.js')}, timeout: ${timeoutMs} });`,
+      ].join('\n');
+      fs.writeFileSync(runnerFile, vmRunner, 'utf8');
+      return runWithTimeout(process.execPath, ['--disallow-code-generation-from-strings', '--no-warnings', runnerFile], { tmpDir, timeoutMs, env }, resolve);
     }
 
     if (lang === 'c' || lang === 'cpp' || lang === 'c++') {

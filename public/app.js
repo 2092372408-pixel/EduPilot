@@ -7,7 +7,13 @@
 */
 let UID = localStorage.getItem('eduowl_uid') || ('demo-' + Date.now());
 localStorage.setItem('eduowl_uid', UID);
-let authInfo = { authMode: 'local', authenticated: false, canManageSecrets: true, user: null };
+let authInfo = {
+  authMode: 'local',
+  authenticated: false,
+  canManageSecrets: true,
+  user: null,
+  cloudStoragePolicy: { ephemeralAttachments: false, allowAvatarUpload: true, allowKbUpload: true },
+};
 let _alertTimer = null;
 let _networkListenersBound = false;
 
@@ -69,6 +75,7 @@ async function initAuthSession() {
         authenticated: Boolean(data.authenticated),
         canManageSecrets: data.canManageSecrets !== false,
         user: data.user || null,
+        cloudStoragePolicy: data.cloudStoragePolicy || { ephemeralAttachments: false, allowAvatarUpload: true, allowKbUpload: true },
       };
     }
     if (authInfo.authMode === 'cloud' && !authInfo.authenticated) {
@@ -83,8 +90,26 @@ async function initAuthSession() {
     }
     const isAdmin = authInfo.canManageSecrets;
     const isCloudAuthed = authInfo.authMode === 'cloud' && authInfo.authenticated;
+    const storagePolicy = authInfo.cloudStoragePolicy || {};
     if ($('accountModelBtn')) $('accountModelBtn').classList.toggle('hidden', !isAdmin);
     if ($('accountLogoutBtn')) $('accountLogoutBtn').classList.toggle('hidden', !isCloudAuthed);
+    if (storagePolicy.allowAvatarUpload === false) {
+      $('avatarUploadBtn')?.classList.add('hidden');
+      $('avatarUploadBtn')?.closest('.profile-upload-actions')?.classList.add('hidden');
+    }
+    if (storagePolicy.ephemeralAttachments) {
+      const attBtn = $('attachmentBtn');
+      if (attBtn) {
+        const tip = ui('添加图片或文件（仅本次对话临时解析，不在云端留存）');
+        attBtn.title = tip;
+        attBtn.setAttribute('aria-label', tip);
+      }
+    }
+    if (storagePolicy.allowKbUpload === false) {
+      $('topUploadLink')?.classList.add('hidden');
+      $('addCourseBtn')?.classList.add('hidden');
+      document.querySelectorAll('a[href="/upload.html"]').forEach((el) => el.classList.add('hidden'));
+    }
     return true;
   } catch (_) {
     return true;

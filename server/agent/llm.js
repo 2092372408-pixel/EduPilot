@@ -547,7 +547,7 @@ async function buildReactMessages(turn) {
   if (turn.attachmentContext) {
     messages.push({
       role: 'system',
-      content: require('./prompts').ATTACHMENT_ANSWER_RULE + '\n' + turn.attachmentContext,
+      content: require('./prompts').attachmentAnswerRule() + '\n' + turn.attachmentContext,
     });
   }
   const practiceContext = buildPracticeContext(turn.codingContext);
@@ -619,7 +619,7 @@ async function buildReactMessages(turn) {
         : `【系统】学生想跳到后面的阶段，但前置检测还没完成：${turn.gate.message}\n系统已发起「${turn.gate.label}」检测（共 ${gq.total || 0} 题）。请用老师口吻说明"要先把这一步走完"，调用 present_practice 呈现当前检测，不在正文复述题干或选项；不要提"门禁/系统限制/权限"这类字眼。\n\n${text}`,
     });
   }
-  if (agentId === 'general') messages.push({ role: 'system', content: require('./prompts').GENERAL_ANSWER_RULE });
+  if (agentId === 'general') messages.push({ role: 'system', content: require('./prompts').generalAnswerRule() });
   messages.push({ role: 'user', content: turn.userContent || userMessage });
   return messages;
 }

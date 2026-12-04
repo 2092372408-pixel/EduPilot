@@ -24,10 +24,11 @@
     }
     .auth-sub { font-size: 12.5px; color: #71717a; margin-top: 4px; line-height: 1.5; }
     .auth-tabs {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px;
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px;
       background: #f4f4f5; border: 1px solid #e4e4e7; border-radius: 5px;
       padding: 2px; margin: 16px 0 18px;
     }
+    .auth-tabs.has-admin { grid-template-columns: repeat(3, 1fr); }
     .auth-tab {
       border: 0; background: transparent; color: #52525b; font: inherit;
       font-size: 12.5px; font-weight: 500; padding: 6px 4px; border-radius: 4px;
@@ -37,6 +38,7 @@
       background: #ffffff; color: #111111; font-weight: 600;
       box-shadow: 0 1px 2px rgba(0, 0, 0, .05);
     }
+    .auth-tab.hidden { display: none; }
     .auth-form { display: flex; flex-direction: column; gap: 12px; }
     .auth-form.hidden { display: none; }
     .field { display: flex; flex-direction: column; gap: 5px; }
@@ -47,6 +49,16 @@
       border: 1px solid #d4d4d8; border-radius: 4px; background: #ffffff; color: #111111; outline: none;
     }
     .field input:focus { border-color: #111111; }
+    .code-row { display: flex; gap: 8px; }
+    .code-row input { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; letter-spacing: 2px; }
+    .code-btn {
+      height: 36px; padding: 0 12px; flex-shrink: 0; border: 1px solid #d4d4d8;
+      border-radius: 4px; background: #ffffff; color: #111111; font: inherit;
+      font-size: 12.5px; font-weight: 550; cursor: pointer; white-space: nowrap;
+      transition: border-color .12s, background .12s;
+    }
+    .code-btn:hover:not(:disabled) { border-color: #111111; background: #fafafa; }
+    .code-btn:disabled { opacity: .55; cursor: not-allowed; color: #71717a; }
     .auth-submit {
       height: 36px; margin-top: 4px; border: 0; border-radius: 4px;
       background: #111111; color: #ffffff; font: inherit; font-size: 13.5px; font-weight: 550;
@@ -57,6 +69,7 @@
     .auth-msg {
       padding: 8px 10px; border-radius: 4px; font-size: 12.5px; line-height: 1.5;
       border: 1px solid #fecaca; background: #fef2f2; color: #b91c1c;
+      margin-bottom: 12px;
     }
     .auth-msg.ok { border-color: #bbf7d0; background: #ecfdf5; color: #15803d; }
     .auth-msg.hidden { display: none; }
@@ -79,9 +92,9 @@
       <h2 id="authHeading" style="font-size:17px;font-weight:620;letter-spacing:-.3px;">登录学习空间</h2>
       <p class="auth-sub" id="authSubtitle">学习记录与对话按账号独立保存，互不干扰。</p>
 
-      <div class="auth-tabs" role="tablist">
+      <div class="auth-tabs" id="authTabs" role="tablist">
         <button class="auth-tab" id="tabLogin" type="button" role="tab" aria-selected="true">账号登录</button>
-        <button class="auth-tab" id="tabRegister" type="button" role="tab" aria-selected="false">注册账号</button>
+        <button class="auth-tab" id="tabRegister" type="button" role="tab" aria-selected="false">邮箱注册</button>
         <button class="auth-tab hidden" id="tabAdmin" type="button" role="tab" aria-selected="false">管理员</button>
       </div>
 
@@ -89,8 +102,8 @@
 
       <form id="loginForm" class="auth-form">
         <div class="field">
-          <label for="loginUser">用户名</label>
-          <input id="loginUser" type="text" autocomplete="username" placeholder="输入用户名" required />
+          <label for="loginUser">邮箱或用户名</label>
+          <input id="loginUser" type="text" autocomplete="username" placeholder="输入注册邮箱或用户名" required />
         </div>
         <div class="field">
           <label for="loginPass">密码</label>
@@ -100,13 +113,24 @@
       </form>
 
       <form id="registerForm" class="auth-form hidden">
-        <div class="field">
+        <div class="field" id="emailField">
+          <label for="regEmail">邮箱</label>
+          <input id="regEmail" type="email" autocomplete="email" placeholder="name@example.com" />
+        </div>
+        <div class="field" id="emailCodeField">
+          <label for="regEmailCode">邮箱验证码</label>
+          <div class="code-row">
+            <input id="regEmailCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位数字验证码" />
+            <button id="sendCodeBtn" class="code-btn" type="button">获取验证码</button>
+          </div>
+        </div>
+        <div class="field hidden" id="usernameField">
           <label for="regUser">用户名</label>
-          <input id="regUser" type="text" autocomplete="username" placeholder="2~32 位字母、数字或中文" required />
+          <input id="regUser" type="text" autocomplete="username" placeholder="2~32 位字母、数字或中文" />
         </div>
         <div class="field">
           <label for="regNick">显示称呼（可选）</label>
-          <input id="regNick" type="text" maxlength="20" placeholder="例如：小陈" />
+          <input id="regNick" type="text" maxlength="20" placeholder="例如：小陈（选填）" />
         </div>
         <div class="field">
           <label for="regPass">密码</label>
@@ -136,6 +160,9 @@
   <script>
     const $ = id => document.getElementById(id);
     const params = new URLSearchParams(location.search);
+    let emailVerifyRequired = false;
+    let codeCountdownTimer = null;
+
     function safeNextUrl() {
       const raw = params.get('next') || '/';
       return raw.startsWith('/') && !raw.startsWith('//') ? raw : '/';
@@ -147,9 +174,21 @@
     }
     function clearMsg() { $('authMsg').className = 'auth-msg hidden'; }
 
+    function applyRegisterMode(verifyEmail) {
+      emailVerifyRequired = Boolean(verifyEmail);
+      $('emailField').classList.toggle('hidden', !emailVerifyRequired);
+      $('emailCodeField').classList.toggle('hidden', !emailVerifyRequired);
+      $('usernameField').classList.toggle('hidden', emailVerifyRequired);
+      $('regEmail').required = emailVerifyRequired;
+      $('regEmailCode').required = emailVerifyRequired;
+      $('regUser').required = !emailVerifyRequired;
+      $('tabRegister').textContent = emailVerifyRequired ? '邮箱注册' : '注册账号';
+    }
+    applyRegisterMode(true);
+
     const tabs = [
       { tab: 'tabLogin', form: 'loginForm', title: '登录学习空间', sub: '学习记录与对话按账号独立保存，互不干扰。' },
-      { tab: 'tabRegister', form: 'registerForm', title: '注册测试账号', sub: '注册后自动隔离个人课程进度、记忆与错题本。' },
+      { tab: 'tabRegister', form: 'registerForm', title: '注册学习账号', sub: '注册后自动隔离个人课程进度、记忆与错题本。' },
       { tab: 'tabAdmin', form: 'adminForm', title: '管理员登录', sub: '可进入运行监控后台，查看告警、管理账号与模型配置。' },
     ];
     function selectTab(targetId) {
@@ -167,13 +206,72 @@
     for (const item of tabs) $(item.tab).addEventListener('click', () => selectTab(item.tab));
     if (params.get('mode') === 'admin') {
       $('tabAdmin').classList.remove('hidden');
+      $('authTabs').classList.add('has-admin');
       selectTab('tabAdmin');
     }
+
+    function startCodeCooldown(seconds) {
+      if (codeCountdownTimer) clearInterval(codeCountdownTimer);
+      let left = Math.max(1, Number(seconds) || 60);
+      const btn = $('sendCodeBtn');
+      btn.disabled = true;
+      btn.textContent = `${left}s 后重试`;
+      codeCountdownTimer = setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(codeCountdownTimer);
+          codeCountdownTimer = null;
+          btn.disabled = false;
+          btn.textContent = '获取验证码';
+        } else {
+          btn.textContent = `${left}s 后重试`;
+        }
+      }, 1000);
+    }
+
+    $('sendCodeBtn').addEventListener('click', async () => {
+      clearMsg();
+      const email = $('regEmail').value.trim();
+      if (!email || !email.includes('@')) {
+        showMsg('请先输入有效的电子邮箱地址');
+        $('regEmail').focus();
+        return;
+      }
+      const btn = $('sendCodeBtn');
+      btn.disabled = true;
+      btn.textContent = '发送中…';
+      try {
+        const res = await fetch('/api/auth/send-code', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          if (data.retryAfterSec) startCodeCooldown(data.retryAfterSec);
+          else {
+            btn.disabled = false;
+            btn.textContent = '获取验证码';
+          }
+          showMsg(data.error || `发送失败（HTTP ${res.status}）`);
+          return;
+        }
+        startCodeCooldown(data.cooldownSec || 60);
+        showMsg(`验证码已发送到你的邮箱，${data.ttlMinutes || 10} 分钟内有效`, true);
+        $('regEmailCode').focus();
+      } catch (_) {
+        btn.disabled = false;
+        btn.textContent = '获取验证码';
+        showMsg('网络异常：无法连接服务器，请稍后重试');
+      }
+    });
 
     async function checkAuthState() {
       try {
         const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
         const data = await res.json();
+        applyRegisterMode(Boolean(data.emailVerifyRequired));
         if (data.inviteRequired) $('inviteField').classList.remove('hidden');
         if (data.authMode === 'local') $('backLocalLink').classList.remove('hidden');
         if (data.authMode === 'cloud' && data.authenticated) {
@@ -212,8 +310,10 @@
 
     $('loginForm').addEventListener('submit', (e) => {
       e.preventDefault();
+      const identifier = $('loginUser').value.trim();
       submitJson('/api/auth/login', {
-        username: $('loginUser').value.trim(),
+        identifier,
+        username: identifier,
         password: $('loginPass').value,
       }, $('loginSubmit'));
     });
@@ -221,6 +321,8 @@
     $('registerForm').addEventListener('submit', (e) => {
       e.preventDefault();
       submitJson('/api/auth/register', {
+        email: $('regEmail').value.trim(),
+        emailCode: $('regEmailCode').value.trim(),
         username: $('regUser').value.trim(),
         displayName: $('regNick').value.trim(),
         password: $('regPass').value,
