@@ -148,11 +148,12 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Install mobile dependencies and sync Android project
+        working-directory: mobile
         run: |
-          npm --prefix mobile install
-          node mobile/scripts/prepare-web.cjs
-          npx --prefix mobile cap add android
-          npx --prefix mobile cap sync android
+          npm install
+          npm run prepare:web
+          npx cap add android
+          npx cap sync android
       - name: Build Android Debug APK
         working-directory: mobile/android
         run: ./gradlew assembleDebug --no-daemon
@@ -171,11 +172,12 @@ jobs:
         with:
           node-version: 22
       - name: Install mobile dependencies and sync iOS project
+        working-directory: mobile
         run: |
-          npm --prefix mobile install
-          node mobile/scripts/prepare-web.cjs
-          npx --prefix mobile cap add ios
-          npx --prefix mobile cap sync ios
+          npm install
+          npm run prepare:web
+          npx cap add ios
+          npx cap sync ios
       - name: Verify iOS Simulator build
         working-directory: mobile/ios/App
         run: |
