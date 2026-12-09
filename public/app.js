@@ -10,6 +10,7 @@ localStorage.setItem('eduowl_uid', UID);
 let authInfo = {
   authMode: 'local',
   authenticated: false,
+  standaloneMode: false,
   guestMode: false,
   cloudSyncEnabled: false,
   canManageSecrets: true,
@@ -74,16 +75,22 @@ async function initAuthSession() {
     if (data && typeof data === 'object') {
       const mode = data.authMode || 'local';
       const authed = Boolean(data.authenticated);
-      const guest = Boolean(data.guestMode || (mode === 'cloud' && !authed));
+      const syncEnabled = Boolean(data.cloudSyncEnabled && data.user?.uid);
+      const standalone = Boolean(data.standaloneMode || (mode === 'local' && !syncEnabled));
+      const guest = Boolean(mode === 'cloud' && !authed);
       authInfo = {
         authMode: mode,
         authenticated: authed,
+        standaloneMode: standalone,
         guestMode: guest,
-        cloudSyncEnabled: Boolean(data.cloudSyncEnabled && data.user?.uid),
+        cloudSyncEnabled: syncEnabled,
         canManageSecrets: data.canManageSecrets !== false,
         user: data.user || null,
         cloudStoragePolicy: data.cloudStoragePolicy || { ephemeralAttachments: false, allowAvatarUpload: true, allowKbUpload: true },
       };
+    }
+    if (authInfo.standaloneMode) {
+      localStorage.setItem('edupilot_local_uid', UID);
     }
     if (authInfo.user?.uid && authInfo.user.uid !== UID) {
       UID = authInfo.user.uid;
@@ -2893,6 +2900,12 @@ $('tutorialBtn')?.addEventListener('click', closeRailPopovers);
 $('accountLogoutBtn')?.addEventListener('click', async () => {
   closeRailPopovers();
   try { await eduFetch('/api/auth/logout', { method: 'POST' }); } catch (_) {}
+  if (authInfo.authMode === 'local') {
+    const fallbackLocal = localStorage.getItem('edupilot_local_uid') || ('demo-' + Date.now());
+    localStorage.setItem('eduowl_uid', fallbackLocal);
+    location.href = '/';
+    return;
+  }
   localStorage.removeItem('eduowl_uid');
   location.href = '/login.html';
 });
@@ -2915,22 +2928,35 @@ $('syncStatusPill')?.addEventListener('click', () => {
   window.openEduSettings?.(true);
   window.selectSettingsTab?.('sync');
 });
+let pendingMergeDetail = null;
 $('guestMergeDismissBtn')?.addEventListener('click', () => {
+  if (pendingMergeDetail?.kind === 'local' && authInfo.user?.uid) {
+    localStorage.setItem(`edupilot_local_adopted:${authInfo.user.uid}`, 'dismissed');
+  }
   $('guestMergeBar')?.classList.add('hidden');
 });
 $('guestMergeConfirmBtn')?.addEventListener('click', async () => {
   const btn = $('guestMergeConfirmBtn');
   if (btn) btn.disabled = true;
-  const res = await window.EduCloudSync?.mergeGuestData();
+  const res = pendingMergeDetail?.kind === 'local'
+    ? await window.EduCloudSync?.adoptLocalData(pendingMergeDetail.localUid)
+    : await window.EduCloudSync?.mergeGuestData();
   $('guestMergeBar')?.classList.add('hidden');
   if (res?.ok) {
-    showGlobalAlert('ok', ui('已将体验模式中的本地记录安全合并到云端账号。'), { autoHideMs: 4000 });
+    showGlobalAlert('ok', ui('已将本地学习记录安全合并到云端账号。'), { autoHideMs: 4000 });
     await loadProfile();
     await loadCourseIntoUI(currentCourseId()).catch(() => {});
   }
   if (btn) btn.disabled = false;
 });
-window.addEventListener('edu-guest-merge-available', () => {
+window.addEventListener('edu-guest-merge-available', (e) => {
+  pendingMergeDetail = e.detail || { kind: 'guest' };
+  const desc = $('guestMergeDesc');
+  if (desc) {
+    desc.textContent = pendingMergeDetail.kind === 'local'
+      ? ui('是否将此前单机版中的本地学习记录合并并同步到当前云端账号？')
+      : ui('是否将体验模式中的答题与笔记安全合并到当前云端账号？');
+  }
   $('guestMergeBar')?.classList.remove('hidden');
 });
 
@@ -2938,9 +2964,10 @@ function renderSyncStatusPill(detail) {
   const pill = $('syncStatusPill');
   const txt = $('syncStatusText');
   if (!pill || !txt) return;
-  const st = detail || window.EduCloudSync?.getState() || { status: 'guest' };
-  pill.className = 'sync-status-pill is-' + (st.status || 'guest');
+  const st = detail || window.EduCloudSync?.getState() || { status: 'standalone' };
+  pill.className = 'sync-status-pill is-' + (st.status || 'standalone');
   const labels = {
+    standalone: ui('单机模式 · 登录云同步'),
     guest: ui('体验模式 · 未登录'),
     synced: ui('云端已同步'),
     syncing: ui('正在双向同步…'),
@@ -2950,7 +2977,7 @@ function renderSyncStatusPill(detail) {
     error: ui('同步异常 · 点击查看'),
     auth_expired: ui('登录已失效 · 请重登'),
   };
-  txt.textContent = labels[st.status] || labels.guest;
+  txt.textContent = labels[st.status] || labels.standalone;
   pill.title = st.lastSyncedAt
     ? `${txt.textContent}（${ui('上次同步：')}${new Date(st.lastSyncedAt).toLocaleTimeString()}）`
     : txt.textContent;
@@ -3074,7 +3101,18 @@ async function refreshSyncSettingsPanel() {
   const st = window.EduCloudSync?.getState() || { enabled: false };
   guestPanel.classList.toggle('hidden', !!st.enabled);
   authedPanel.classList.toggle('hidden', !st.enabled);
-  if (!st.enabled) return;
+  if (!st.enabled) {
+    const titleEl = $('syncGuestTitle');
+    const descEl = $('syncGuestDesc');
+    if (st.standaloneMode) {
+      if (titleEl) titleEl.textContent = ui('登录后解锁双向增量云同步');
+      if (descEl) descEl.textContent = ui('当前处于单机模式，所有本地学习与模型配置均可正常使用；登录账号后可自动开启双向增量云同步、离线冲突合并与设备安全管理。');
+    } else {
+      if (titleEl) titleEl.textContent = ui('登录后解锁双向增量云同步');
+      if (descEl) descEl.textContent = ui('当前处于免登录体验模式，不享有云同步与跨端冲突合并能力。登录账号后可自动同步学习进度、知识图谱笔记与对话记录，并管理在线设备。');
+    }
+    return;
+  }
 
   await window.EduCloudSync?.refreshStatusMeta().catch(() => {});
   const cur = window.EduCloudSync?.getState() || st;

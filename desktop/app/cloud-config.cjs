@@ -32,7 +32,7 @@ function normalizeCloudUrl(raw) {
   };
 }
 
-function readConnectionConfig(defaultUserData, { env = process.env, hasExistingLocalData = false } = {}) {
+function readConnectionConfig(defaultUserData, { env = process.env, hasExistingLocalData = false, defaultLocal = false } = {}) {
   const envUrl = String(env?.EDUPILOT_CLOUD_URL || '').trim();
   if (envUrl) {
     const norm = normalizeCloudUrl(envUrl);
@@ -52,7 +52,7 @@ function readConnectionConfig(defaultUserData, { env = process.env, hasExistingL
       }
     } catch (_) {}
   }
-  if (hasExistingLocalData) {
+  if (hasExistingLocalData || defaultLocal || Boolean(env?.EDUPILOT_APP_DATA)) {
     return { mode: 'local', cloudUrl: '', lockedByEnv: false };
   }
   return { mode: 'unconfigured', cloudUrl: '', lockedByEnv: false };

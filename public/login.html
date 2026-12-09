@@ -561,8 +561,8 @@
         forgot: '忘记密码？',
         backToLogin: '← 返回登录',
         guestBtn: '免登录先体验 →',
-        localBtn: '本地免登进入 →',
-        footnote: '不登录仅本地体验，登录后自动开启多端增量云同步与冲突合并',
+        localBtn: '返回单机版 →',
+        footnote: '不登录可正常使用完整单机版，登录后自动开启多端增量云同步与冲突合并',
         loginSub: '登录开启多端增量云同步',
         regSub: '注册个人学习账号并启用云备份',
         resetSub: '验证注册邮箱后重设账号密码',
@@ -597,8 +597,8 @@
         forgot: 'Forgot password?',
         backToLogin: '← Back to sign in',
         guestBtn: 'Try without signing in →',
-        localBtn: 'Enter local mode →',
-        footnote: 'Guest mode stays local; sign in to enable incremental cloud sync',
+        localBtn: 'Back to local mode →',
+        footnote: 'Use the full local edition without signing in; sign in to enable cloud sync',
         loginSub: 'Sign in to enable multi-device cloud sync',
         regSub: 'Create your account with cloud backup',
         resetSub: 'Verify your email to set a new password',
@@ -882,7 +882,7 @@
           isLocalMode = true;
           $('guestExperienceBtn').textContent = tr('localBtn');
         }
-        if (data.authMode === 'cloud' && data.authenticated) {
+        if (data.cloudSyncEnabled || (data.authMode === 'cloud' && data.authenticated)) {
           if (data.user?.uid && data.user.role === 'learner') localStorage.setItem('eduowl_uid', data.user.uid);
           location.replace(data.user?.role === 'admin' && params.get('mode') === 'admin' ? '/admin.html' : nextHref);
         }

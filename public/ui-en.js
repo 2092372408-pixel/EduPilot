@@ -1014,6 +1014,10 @@
   "当前处于免登录体验模式，云端代码沙箱运行需登录后使用。": "Guest preview mode: sign in to run code in the cloud sandbox.",
   "当前处于免登录体验模式，提交代码判分与进度同步需登录后使用。": "Guest preview mode: sign in to submit solutions and sync progress.",
   "前往登录": "Sign in",
-  "需登录": "Login required"
+  "需登录": "Login required",
+  "单机模式 · 登录云同步": "Local mode · Sign in to sync",
+  "当前处于单机模式，所有本地学习与模型配置均可正常使用；登录账号后可自动开启双向增量云同步、离线冲突合并与设备安全管理。": "Local mode gives you full offline access and model configuration. Sign in anytime to enable bidirectional cloud sync and conflict merging.",
+  "是否将此前单机版中的本地学习记录合并并同步到当前云端账号？": "Merge your existing local standalone progress into your cloud account?",
+  "已将本地学习记录安全合并到云端账号。": "Local learning records merged into your cloud account."
 };
 });

@@ -314,6 +314,12 @@ async function startLocalService() {
   activeOrigin = service.origin;
   pages.clear();
   preferences.additionalArguments = ['--edupilot-origin=' + service.origin, '--edupilot-uid=desktop-' + env.EDUPILOT_INSTANCE_ID];
+  desktopState = { phase: 'starting', mode: 'local', cloudUrl: '', lockedByEnv: Boolean(connection.lockedByEnv), error: '' };
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.destroy();
+    mainWindow = null;
+  }
+  showWindow();
   service.on('state', (s) => emitState({ phase: s.phase, mode: 'local', cloudUrl: '' }));
   service.start().catch(error => {
     service.log.write(error.stack + '\n');
@@ -330,8 +336,10 @@ function openConnectionSetup() {
 
 async function start() {
   const userData = app.getPath('userData');
-  connection = readConnectionConfig(defaultUserData, {
-    hasExistingLocalData: existingLearningData(defaultUserData) || existingLearningData(userData),
+  const configRoot = process.env.EDUPILOT_APP_DATA ? userData : defaultUserData;
+  connection = readConnectionConfig(configRoot, {
+    hasExistingLocalData: existingLearningData(configRoot) || existingLearningData(userData),
+    defaultLocal: Boolean(process.env.EDUPILOT_APP_DATA),
   });
   installSessionGuards();
 
@@ -348,12 +356,12 @@ async function start() {
       if (!norm.ok) return { ok: false, error: norm.error };
       const probe = await probeCloudServer(norm.origin);
       if (!probe.ok) return { ok: false, error: probe.error };
-      connection = writeConnectionConfig(defaultUserData, { mode: 'cloud', cloudUrl: norm.origin });
+      connection = writeConnectionConfig(configRoot, { mode: 'cloud', cloudUrl: norm.origin });
       return connectToCloud(norm.origin);
     },
     'use-local': async () => {
       if (!(await setupStorageOnFirstLaunch())) return { ok: false, relaunching: true };
-      connection = writeConnectionConfig(defaultUserData, { mode: 'local' });
+      connection = writeConnectionConfig(configRoot, { mode: 'local' });
       await startLocalService();
       return { ok: true };
     },
@@ -394,12 +402,13 @@ async function start() {
     { label: '视图', submenu: [{ role: 'reload' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' }] },
   ]));
 
-  showWindow();
   if (connection.mode === 'cloud' && connection.cloudUrl) {
+    showWindow();
     await connectToCloud(connection.cloudUrl);
   } else if (connection.mode === 'local') {
     if (await setupStorageOnFirstLaunch()) await startLocalService();
   } else {
+    showWindow();
     emitState({ phase: 'setup', mode: 'unconfigured', cloudUrl: '' });
   }
 }

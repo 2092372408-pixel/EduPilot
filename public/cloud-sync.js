@@ -236,9 +236,10 @@
   /* ---------------- Cloud Sync State Machine ---------------- */
   const syncState = {
     enabled: false,
-    guestMode: true,
+    standaloneMode: false,
+    guestMode: false,
     uid: null,
-    status: 'guest', // guest | synced | syncing | offline | pending | conflict | error | auth_expired
+    status: 'standalone', // standalone | guest | synced | syncing | offline | pending | conflict | error | auth_expired
     cursor: 0,
     lastSyncedAt: null,
     pendingCount: 0,
@@ -271,7 +272,7 @@
 
   function refreshDerivedStatus() {
     if (!syncState.enabled) {
-      syncState.status = 'guest';
+      syncState.status = syncState.standaloneMode ? 'standalone' : 'guest';
     } else if ((store.conflicts || []).length > 0) {
       syncState.status = 'conflict';
     } else if (navigator.onLine === false) {
@@ -324,14 +325,16 @@
 
       if (!authInfo?.cloudSyncEnabled || !authInfo?.user?.uid) {
         syncState.enabled = false;
-        syncState.guestMode = true;
+        syncState.standaloneMode = Boolean(authInfo?.standaloneMode);
+        syncState.guestMode = !syncState.standaloneMode;
         syncState.uid = null;
         store = { cursor: 0, lastSyncedAt: null, entities: {}, outbox: [], conflicts: [] };
         refreshDerivedStatus();
-        return { enabled: false, guestMode: true };
+        return { enabled: false, standaloneMode: syncState.standaloneMode, guestMode: syncState.guestMode };
       }
 
       syncState.enabled = true;
+      syncState.standaloneMode = false;
       syncState.guestMode = false;
       syncState.uid = authInfo.user.uid;
       store = await readUserSyncStore(syncState.uid);
@@ -340,9 +343,15 @@
       }
       refreshDerivedStatus();
 
-      if (EduGuest.hasData()) {
+      const localUid = localStorage.getItem('edupilot_local_uid');
+      const adoptedFlag = localStorage.getItem(`edupilot_local_adopted:${syncState.uid}`);
+      if (authInfo.authMode === 'local' && localUid && localUid !== syncState.uid && !adoptedFlag) {
         window.dispatchEvent(new CustomEvent('edu-guest-merge-available', {
-          detail: { count: EduGuest.exportMutations().length },
+          detail: { kind: 'local', localUid },
+        }));
+      } else if (EduGuest.hasData()) {
+        window.dispatchEvent(new CustomEvent('edu-guest-merge-available', {
+          detail: { kind: 'guest', count: EduGuest.exportMutations().length },
         }));
       }
 
@@ -522,6 +531,18 @@
       const res = await this.syncNow();
       if (res.ok) EduGuest.clear();
       return { ok: res.ok, merged: muts.length };
+    },
+
+    async adoptLocalData(localUid) {
+      if (!syncState.enabled || !localUid || localUid === syncState.uid) return { ok: true, adopted: 0 };
+      const { ok, data } = await apiJson('/api/sync/adopt-local', {
+        method: 'POST',
+        body: JSON.stringify({ localUid, deviceId: getDeviceId() }),
+      });
+      if (!ok || !data?.ok) return { ok: false, error: data?.error || '合并单机数据失败' };
+      localStorage.setItem(`edupilot_local_adopted:${syncState.uid}`, '1');
+      await this.syncNow();
+      return data;
     },
 
     async exportBackup() {

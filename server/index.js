@@ -136,9 +136,15 @@ function canManageSecrets(req) {
   return isLoopback(req) || !!auth.configuredAdminToken();
 }
 
+// 仅当显式配置 TRUST_PROXY=1（部署在可信反向代理之后）时才信任 X-Forwarded-For，
+// 否则一律使用 TCP 对端地址，避免客户端伪造请求头绕过限流 / 污染审计日志。
 function clientIp(req) {
-  const fwd = String(req?.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
-  return fwd || String(req?.socket?.remoteAddress || 'unknown');
+  const peer = String(req?.socket?.remoteAddress || 'unknown');
+  if (process.env.TRUST_PROXY !== '1') return peer;
+  const parts = String(req?.headers?.['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
+  // 取最右侧一跳（由可信代理追加），而不是客户端可随意填写的最左侧值
+  const fwd = parts[parts.length - 1];
+  return (fwd && fwd.length <= 64 ? fwd : peer);
 }
 
 function sendRateLimited(res, rl) {
@@ -231,7 +237,7 @@ function buildGuestCatalog(url) {
     for (const kp of ch.knowledgePoints || []) {
       codingProblems[kp.id] = problemsModule.getProblems(kp.id);
       quizzes[kp.id] = kp.quiz || [];
-      const kpNodeId = `${builtin.id}:${kp.id}`;
+      const kpNodeId = `concept:${builtin.id}:${kp.id}`;
       graphNodes.push({
         id: kpNodeId,
         kind: 'concept',
@@ -268,7 +274,7 @@ function buildGuestCatalog(url) {
       nodes: graphNodes,
       edges: graphEdges,
       recommendations: chapters[0]?.knowledgePoints?.[0]
-        ? [{ nodeId: `${builtin.id}:${chapters[0].knowledgePoints[0].id}`, title: chapters[0].knowledgePoints[0].title, reason: locale.english() ? 'Start with the first topic' : '建议从第一章第一节开始体验' }]
+        ? [{ nodeId: `concept:${builtin.id}:${chapters[0].knowledgePoints[0].id}`, title: chapters[0].knowledgePoints[0].title, reason: locale.english() ? 'Start with the first topic' : '建议从第一章第一节开始体验' }]
         : [],
       summary: {
         concepts: graphNodes.filter((n) => n.kind === 'concept').length,
@@ -314,21 +320,25 @@ function buildDynamicCourseView(dyn) {
   return courseRegistry.dynamicCourseView(dyn);
 }
 
-function readBody(req) {
+function readBody(req, { maxBytes = 1e6 } = {}) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let bytes = 0;
+    let rejected = false;
     req.on('data', (c) => {
+      if (rejected) return;
       bytes += c.length;
-      if (bytes > 1e6) {
+      if (bytes > maxBytes) {
+        rejected = true;
         chunks.length = 0;
-        reject(Object.assign(new Error('请求内容超过大小上限（1 MB）'), { status: 413 }));
+        reject(Object.assign(new Error(`请求内容超过大小上限（${Math.round(maxBytes / 1e6)} MB）`), { status: 413 }));
+        req.resume(); // 丢弃剩余数据但保持连接可返回 413
         return;
       }
       chunks.push(c);
     });
     req.on('end', () => {
-      if (bytes > 1e6) return;
+      if (rejected) return;
       try {
         const raw = Buffer.concat(chunks).toString('utf8');
         const body = raw ? JSON.parse(raw) : {};
@@ -496,12 +506,15 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       const authInfo = auth.authenticate(req, { installId: installationId, host: HOST });
       const cloud = auth.isCloudAuthEnabled(HOST);
       const authenticated = authInfo.ok && (!!authInfo.user || !cloud);
+      const loggedIn = Boolean(authInfo.user && authInfo.user.uid && authInfo.via !== 'local');
       sendJSON(res, 200, {
         ok: true,
         authMode: cloud ? 'cloud' : 'local',
         authenticated,
-        guestMode: !authInfo.user,
-        cloudSyncEnabled: Boolean(authInfo.user && authInfo.user.uid && authInfo.via !== 'local'),
+        loggedIn,
+        standaloneMode: !cloud && !loggedIn,
+        guestMode: cloud && !authInfo.user,
+        cloudSyncEnabled: loggedIn,
         currentSessionId: authInfo.sessionId || null,
         inviteRequired: !!auth.configuredInviteCode(),
         emailVerifyRequired: auth.isEmailVerificationRequired(HOST),
@@ -1568,7 +1581,7 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
           newPassword: body.newPassword || '',
           currentSid: authInfo.sessionId || '',
           ip: clientIp(req),
-          deviceId: body.deviceId || '',
+          deviceId: String(body.deviceId || '').slice(0, 80),
         });
         if (!resPwd.ok) { sendJSON(res, 400, resPwd); return; }
         const token = auth.signSession(resPwd.user, installationId, {
@@ -1671,10 +1684,22 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
         return;
       }
       if (p === '/api/sync/import' && req.method === 'POST') {
-        const body = await readBody(req);
+        const body = await readBody(req, { maxBytes: 16e6 });
         const result = syncEngine.importUserSyncBundle(actor.uid, body.bundle || body, {
           deviceId: body.deviceId || req.headers['x-device-id'] || 'web-import',
           strategy: body.strategy || 'merge',
+        });
+        sendJSON(res, result.ok ? 200 : (result.status || 400), result);
+        return;
+      }
+      if (p === '/api/sync/adopt-local' && req.method === 'POST') {
+        if (auth.isCloudAuthEnabled(HOST) || !isLoopback(req)) {
+          sendJSON(res, 403, { ok: false, error: '仅本机单机环境支持直接合并本地数据' });
+          return;
+        }
+        const body = await readBody(req);
+        const result = syncEngine.adoptLocalData(actor.uid, body.localUid, {
+          deviceId: body.deviceId || req.headers['x-device-id'] || 'local-adopt',
         });
         sendJSON(res, result.ok ? 200 : (result.status || 400), result);
         return;

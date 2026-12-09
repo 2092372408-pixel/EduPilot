@@ -29,6 +29,7 @@ const {
 
 const MAX_ENTITY_BYTES = 512 * 1024;
 const MAX_BATCH_MUTATIONS = 100;
+const MAX_IMPORT_ENTITIES = 5000;
 const MAX_USER_QUOTA_BYTES = 15 * 1024 * 1024;
 
 let initialized = false;
@@ -331,7 +332,7 @@ function captureLiveUserState(uid) {
           const payload = {
             id: suffix,
             activeCourseId: session.activeCourseId || suffix.split('~')[0],
-            title: (session.messages.find((m) => m.role === 'user')?.content || '').slice(0, 60),
+            title: ((session.messages || []).find((m) => m.role === 'user')?.content || '').slice(0, 60),
             webMode: session.webMode || 'auto',
             summary: session.summary || null,
             turnCount: Number(session.turnCount) || 0,
@@ -1067,13 +1068,13 @@ function importUserSyncBundle(uid, bundle, { deviceId = 'web-import', strategy =
   if (!Array.isArray(bundle.entities)) {
     return { ok: false, status: 400, error: '备份文件缺少 entities 数据' };
   }
-  if (bundle.entities.length > MAX_BATCH_MUTATIONS * 5) {
+  if (bundle.entities.length > MAX_IMPORT_ENTITIES) {
     return { ok: false, status: 400, error: '备份条目数超出单次导入上限' };
   }
   const cleanEntities = sanitizeSyncValue(bundle.entities);
   const expected = computeChecksum({ format: bundle.format, entities: cleanEntities });
   if (!bundle.checksum || String(bundle.checksum) !== expected) {
-    return { ok: false, status: 400, error: '备份文件 SHA-256 校验失败：文件可能已损坏或被篡改' };
+    return { ok: false, status: 400, error: '备份文件完整性校验（SHA-256）失败：文件可能已损坏或被修改' };
   }
 
   const mutations = cleanEntities.map((e, idx) => ({
@@ -1119,6 +1120,141 @@ function importUserSyncBundle(uid, bundle, { deviceId = 'web-import', strategy =
   };
 }
 
+function adoptLocalData(targetUid, sourceLocalUid, { deviceId = 'local-adopt' } = {}) {
+  const dst = cleanStr(targetUid, 80);
+  const src = cleanStr(sourceLocalUid, 80);
+  if (!dst || !src) return { ok: false, status: 400, error: '缺少用户标识' };
+  if (src === dst) return { ok: true, adopted: 0, total: 0, cursor: currentSeq(db(), dst), conflicts: [] };
+  if (src === 'admin' || userStore.getUserByUid(src)) {
+    return { ok: false, status: 403, error: '无权合并其他已注册账号的数据' };
+  }
+
+  const database = db();
+  let agent = null;
+  try { agent = require('../agent/core'); } catch (_) {}
+
+  const mutations = [];
+  const prof = profileStore.getProfile(src);
+  if (prof) {
+    mutations.push({
+      entityType: 'profile',
+      entityKey: 'default',
+      op: 'upsert',
+      payload: prof,
+      updatedAt: toMs(prof.updatedAt),
+    });
+  }
+
+  if (agent?.sessions) {
+    const prefix = `${src}@`;
+    for (const [sid, session] of agent.sessions.entries()) {
+      if (!sid.startsWith(prefix)) continue;
+      const suffix = sid.slice(prefix.length);
+      if (!suffix) continue;
+      if (!suffix.includes('~') && (hasMeaningfulLearning(session.learning) || (session.exam?.attempts?.length))) {
+        const payload = {
+          ...(session.learning || {}),
+          ...(session.exam ? { exam: session.exam } : {}),
+          updatedAt: session.learning?.updatedAt || session.turnLog?.at(-1)?.at || session.createdAt || new Date().toISOString(),
+        };
+        mutations.push({
+          entityType: 'course_learning',
+          entityKey: suffix,
+          op: 'upsert',
+          payload,
+          updatedAt: toMs(payload.updatedAt),
+        });
+      }
+      if ((session.messages && session.messages.length) || session.summary) {
+        const payload = {
+          id: suffix,
+          activeCourseId: session.activeCourseId || suffix.split('~')[0],
+          title: ((session.messages || []).find((m) => m.role === 'user')?.content || '').slice(0, 60),
+          webMode: session.webMode || 'auto',
+          summary: session.summary || null,
+          turnCount: Number(session.turnCount) || 0,
+          messages: (session.messages || []).slice(-40),
+          updatedAt: session.turnLog?.at(-1)?.at || session.createdAt || new Date().toISOString(),
+        };
+        mutations.push({
+          entityType: 'conversation',
+          entityKey: suffix,
+          op: 'upsert',
+          payload,
+          updatedAt: toMs(payload.updatedAt),
+        });
+      }
+    }
+  }
+
+  if (hasTable(database, 'knowledge_notes')) {
+    const notes = database.prepare('SELECT node_id, course_id, text, updated_at FROM knowledge_notes WHERE owner = ?').all(src);
+    for (const n of notes) {
+      mutations.push({
+        entityType: 'knowledge_note',
+        entityKey: n.node_id,
+        op: 'upsert',
+        payload: { nodeId: n.node_id, courseId: n.course_id, text: n.text, updatedAt: Number(n.updated_at) },
+        updatedAt: Number(n.updated_at),
+      });
+    }
+  }
+  if (hasTable(database, 'knowledge_links')) {
+    const links = database.prepare('SELECT id, source, target, source_course, target_course, relation, note, updated_at FROM knowledge_links WHERE owner = ?').all(src);
+    for (const l of links) {
+      mutations.push({
+        entityType: 'knowledge_link',
+        entityKey: l.id,
+        op: 'upsert',
+        payload: {
+          id: l.id,
+          source: l.source,
+          target: l.target,
+          sourceCourse: l.source_course,
+          targetCourse: l.target_course,
+          relation: l.relation,
+          note: l.note,
+          updatedAt: Number(l.updated_at),
+        },
+        updatedAt: Number(l.updated_at),
+      });
+    }
+  }
+
+  const did = cleanStr(deviceId, 80) || 'local-adopt';
+  let adopted = 0;
+  let lastCursor = currentSeq(database, dst);
+  const allConflicts = [];
+  for (let i = 0; i < mutations.length; i += MAX_BATCH_MUTATIONS) {
+    const chunk = mutations.slice(i, i + MAX_BATCH_MUTATIONS);
+    const pushRes = pushMutations(dst, {
+      deviceId: did,
+      deviceName: 'Local Standalone Merge',
+      platform: 'local',
+      mutations: chunk,
+    });
+    if (!pushRes.ok) return pushRes;
+    adopted += pushRes.results.filter((r) => r.ok && r.status !== 'no_op').length;
+    lastCursor = pushRes.cursor;
+    if (pushRes.conflicts?.length) allConflicts.push(...pushRes.conflicts);
+  }
+
+  userStore.recordAuditLog?.({
+    uid: dst,
+    action: 'sync_local_adopted',
+    detail: `from=${src.slice(0, 24)}, adopted=${adopted}, conflicts=${allConflicts.length}`,
+    deviceId: did,
+  });
+
+  return {
+    ok: true,
+    adopted,
+    total: mutations.length,
+    cursor: lastCursor,
+    conflicts: allConflicts,
+  };
+}
+
 module.exports = {
   ENTITY_TYPES,
   MAX_ENTITY_BYTES,
@@ -1135,4 +1271,5 @@ module.exports = {
   resolveConflict,
   exportUserSyncBundle,
   importUserSyncBundle,
+  adoptLocalData,
 };
