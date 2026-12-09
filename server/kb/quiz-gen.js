@@ -119,7 +119,7 @@ function parseQuestions(raw) {
 /** 校验并规范化单题：4 选项 + 字母答案（与内置题库同构） */
 function normalize(item) {
   if (!item || !item.q) return null;
-  const options = (Array.isArray(item.options) ? item.options : []).map((o) => String(o).trim()).filter(Boolean);
+  const options = (Array.isArray(item.options) ? item.options : []).map((o) => String(o).trim().replace(/^[ABCD][.:、：]\s*/, '').trim()).filter(Boolean);
   if (options.length !== 4 || new Set(options).size !== 4) return null;
   let answer = String(item.answer || '').trim().toUpperCase();
   if (!/^[ABCD]$/.test(answer)) {
@@ -147,35 +147,69 @@ async function generate(cid, key, meta = {}) {
   if (versionOf(cid) !== indexVersion || !courseRegistry.getDynamicCourse(cid)) return null;
   if (!context) return null;
   const where = [meta.chapterTitle, meta.sectionTitle].filter(Boolean).join(' · ');
-  const prompt = [
-    require('../locale').english()
-      ? 'Create single-answer multiple-choice questions in English from the following course excerpts.'
-      : '你是命题老师，请根据下面的教材片段出单项选择题（中文）。',
-    `题目数量：${PER_SECTION} 道；考点必须**全部来自片段内容**，不要考片段外的知识。`,
-    '要求：选项互斥且只有一个正确；干扰项要合理；解析一句话说明为什么；难度适合初学者。',
-    '严格输出 JSON 数组（不要任何解释文字）：',
-    '[{"q":"题干","options":["选项A","选项B","选项C","选项D"],"answer":"A","explanation":"解析"}]',
-    '',
-    `【教材片段｜${where}】`,
-    context,
-  ].join('\n');
+  const isEnglish = require('../locale').english() || course.lang === 'en';
+  const shortNote = context.length < 500
+    ? (isEnglish
+      ? 'Note: this excerpt is very short; questions may test stated units, codes, phrases, or explicitly shown bilingual terms so all 3 questions stay distinct and unambiguous.'
+      : '提示：本节原文很短，第3题可考查原文明确写出的单位、代号、短语或中英文对应表述，确保 3 道题互不重复且唯一有据。')
+    : '';
+  const prompt = isEnglish
+    ? [
+        'You are an assessment author. Create single-answer multiple-choice questions strictly in English from the following course excerpts.',
+        `Quantity: ${PER_SECTION} distinct questions. Every question must test an explicitly stated fact in the excerpts below.`,
+        'Requirements: use positive questions only (ask what IS stated, never negative/false/NOT questions); 4 mutually exclusive options of the same type/unit (exact values only, never approximations or inequalities, and never mix other true excerpt values as distractors); beginner-friendly; write all fields (q, options, explanation) in English only.',
+        ...(shortNote ? [shortNote] : []),
+        'Return strictly a JSON array (no extra text):',
+        '[{"q":"Question text","options":["Option A","Option B","Option C","Option D"],"answer":"A","explanation":"Brief explanation"}]',
+        '',
+        `[Textbook Excerpts | ${where}]`,
+        context,
+      ].join('\n')
+    : [
+        '你是命题老师，请根据下面的教材片段出单项选择题（中文）。',
+        `题目数量：${PER_SECTION} 道不同题目；考点必须**全部来自片段原文明确陈述的事实**，不要考片段外的知识。`,
+        '要求：全部采用正向提问（只问“是什么/多少/哪一项”，严禁用否定/反向/“下列哪项错误”提问）；每题 4 个同类同单位的互斥精确选项（不得用约数、范围或片段内另一真实值作干扰项）；解析一句话说明原文依据；难度适合初学者。',
+        ...(shortNote ? [shortNote] : []),
+        '严格输出 JSON 数组（不要任何解释文字）：',
+        '[{"q":"题干","options":["选项A","选项B","选项C","选项D"],"answer":"A","explanation":"解析"}]',
+        '',
+        `【教材片段｜${where}】`,
+        context,
+      ].join('\n');
   let questions = [];
+  let lastError = '';
+  let previousOutput = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     if (versionOf(cid) !== indexVersion || !courseRegistry.getDynamicCourse(cid)) return null;
-    const raw = await llm.callApi([{ role: 'user', content: prompt + (attempt ? `\n上次输出只有 ${questions.length} 道通过格式校验。请重新输出完整的 ${PER_SECTION} 道不同题目，答案只能是 A/B/C/D，每题四个不同选项。` : '') }]);
+    const messages = [{ role: 'user', content: prompt }];
+    if (attempt > 0) {
+      if (previousOutput) messages.push({ role: 'assistant', content: previousOutput });
+      messages.push({
+        role: 'user',
+        content: isEnglish
+          ? `Previous output failed validation (${lastError || `valid questions: ${questions.length}/${PER_SECTION}`}). Fix only the failing questions so all ${PER_SECTION} distinct questions pass independent source verification with 4 same-type mutually exclusive options and A/B/C/D answer.`
+          : `上次输出未通过校验（${lastError || `有效题数：${questions.length}/${PER_SECTION}`}）。请修正问题题干或干扰项（保持同类同单位互斥、正向提问且答案唯一有据），重新输出完整的 ${PER_SECTION} 道不同题目 JSON 数组。`,
+      });
+    }
+    const raw = await llm.callApi(messages);
+    previousOutput = String(raw || '');
     execution.throwIfAborted();
     if (versionOf(cid) !== indexVersion || !courseRegistry.getDynamicCourse(cid)) return null;
     questions = parseQuestions(raw).map(normalize).filter(q => q && q.explanation).filter((q, i, all) => all.findIndex(other => other.q === q.q) === i).slice(0, PER_SECTION);
-    if (questions.length === PER_SECTION) {
-      questions = questions.map(q => ({ ...q, evidence: context }));
-      try {
-        await require('./lesson-gen').auditLesson(context, {}, questions);
-        execution.throwIfAborted();
-        break;
-      } catch (error) {
-        execution.throwIfAborted();
-        questions = [];
-      }
+    if (questions.length !== PER_SECTION) {
+      lastError = isEnglish ? `only ${questions.length} valid formatted questions` : `格式合规题目仅 ${questions.length} 道`;
+      questions = [];
+      continue;
+    }
+    questions = questions.map(q => ({ ...q, evidence: context }));
+    try {
+      await require('./lesson-gen').auditLesson(context, {}, questions);
+      execution.throwIfAborted();
+      break;
+    } catch (error) {
+      execution.throwIfAborted();
+      lastError = error.message || 'audit failed';
+      questions = [];
     }
   }
   if (questions.length !== PER_SECTION) return null;

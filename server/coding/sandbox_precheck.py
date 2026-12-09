@@ -33,28 +33,32 @@ ALLOWED_MODULES = {
     "csv",
 }
 
-# 明确危险的内建函数名
+# 明确危险的内建函数名 / 符号名
 BANNED_NAMES = {
     "eval", "exec", "compile", "__import__", "open", "input", "globals",
     "locals", "vars", "dir", "getattr", "setattr", "delattr", "breakpoint",
-    "memoryview",
+    "memoryview", "attrgetter", "methodcaller",
 }
 
-# 危险的属性/dunder（无论怎么拿到都拒绝）
+# 危险的属性/帧/回溯/dunder（无论怎么拿到都拒绝）
 BANNED_ATTRS = {
     "__class__", "__bases__", "__subclasses__", "__mro__", "__globals__",
     "__builtins__", "__code__", "__closure__", "__func__", "__self__",
     "__dict__", "__getattribute__", "__setattr__", "__reduce__", "__reduce_ex__",
-    "func_globals", "gi_frame", "f_globals", "f_locals", "cr_frame",
+    "__traceback__", "__context__", "__cause__", "__loader__", "__spec__",
+    "func_globals", "gi_frame", "gi_code", "f_globals", "f_locals", "f_builtins",
+    "f_back", "f_code", "cr_frame", "cr_code", "ag_frame", "ag_code",
+    "tb_frame", "tb_next",
     # 通过字符串参数间接取属性/调用的入口（attrgetter('__class__') 可绕过 ast.Attribute 检查）
-    "attrgetter", "methodcaller",
+    "attrgetter", "methodcaller", "format_map",
     "open", "_getframe", "currentframe",
 }
 
-# 字符串字面量中的危险 dunder（防止把 __class__ 等写成字符串绕过属性检查）
+# 字符串字面量中的危险 dunder / 帧属性（防止把 __class__ 等写成字符串绕过属性检查）
 BANNED_STR_RE = re.compile(
     r"__class__|__bases__|__subclasses__|__mro__|__globals__|__builtins__"
     r"|__code__|__closure__|__func__|__self__|__dict__|__reduce__|__import__"
+    r"|__traceback__|tb_frame|f_builtins|f_globals|f_locals|attrgetter|methodcaller"
 )
 
 
@@ -78,23 +82,26 @@ def check(code: str):
                 violations.append("相对导入")
             elif root and root not in ALLOWED_MODULES:
                 violations.append(f"from {node.module} import ...")
+            else:
+                for alias in node.names:
+                    if alias.name == "*" or alias.name in BANNED_NAMES or alias.name in BANNED_ATTRS or alias.name.startswith("_"):
+                        violations.append(f"from {node.module} import {alias.name}")
         # 禁用内建调用
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             if node.func.id in BANNED_NAMES:
                 violations.append(f"调用 {node.func.id}()")
-        # 禁用属性访问（dunder / 危险属性）
+        # 禁用属性访问（全部 dunder 属性 + 帧/回溯/危险属性）
         elif isinstance(node, ast.Attribute):
-            if node.attr in BANNED_ATTRS:
+            if node.attr in BANNED_ATTRS or (node.attr.startswith("__") and node.attr.endswith("__") and node.attr != "__name__"):
                 violations.append(f"访问 .{node.attr}")
-        # 禁用名称（如直接引用 __builtins__）
+        # 禁用名称（禁止引用危险内建与除 __name__ 外的任意 dunder 名称）
         elif isinstance(node, ast.Name):
-            if node.id in BANNED_NAMES or node.id in ("__builtins__", "__loader__", "__spec__"):
+            if node.id in BANNED_NAMES or (node.id.startswith("__") and node.id.endswith("__") and node.id != "__name__"):
                 violations.append(f"引用 {node.id}")
-        # 字符串字面量里的危险 dunder / 模块名：attrgetter('__class__')、p.run("...") 等
-        # 靠"把危险名字写成字符串"来绕过属性检查的路径，在此一并拦下
+        # 字符串字面量里的危险 dunder / 帧属性
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
             if BANNED_STR_RE.search(node.value):
-                violations.append("字符串中包含危险 dunder 名称")
+                violations.append("字符串中包含危险属性或 dunder 名称")
 
     uniq = sorted(set(violations))
     if uniq:

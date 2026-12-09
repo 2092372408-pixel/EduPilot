@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <script src="/ui-en.js?v=4"></script>
+  <script src="/i18n.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EduPilot · 登录</title>
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <style>
+    :root {
+      --ink: #0f172a;
+      --ink-soft: #334155;
+      --muted: #64748b;
+      --accent: #111827;
+      --accent-hover: #1f2937;
+      --blue: #2563eb;
+      --ok: #15803d;
+      --ok-bg: rgba(236, 253, 245, 0.9);
+      --ok-bd: rgba(167, 243, 208, 0.9);
+      --err: #b91c1c;
+      --err-bg: rgba(254, 242, 242, 0.92);
+      --err-bd: rgba(254, 202, 202, 0.9);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f3f6fc;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      display: grid;
+      place-items: center;
+      padding: 24px 16px 44px;
+      overflow-x: hidden;
+      position: relative;
+    }
+    .hidden { display: none !important; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    :focus-visible { outline: 2px solid rgba(37, 99, 235, 0.55); outline-offset: 2px; }
+
+    /* Abstract Fluid Ambient Canvas */
+    #ambientCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .ambient-veil {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      backdrop-filter: blur(56px);
+      -webkit-backdrop-filter: blur(56px);
+      background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.16), rgba(241, 245, 249, 0.34));
+    }
+
+    /* Single Floating Language Pill */
+    .lang-pill {
+      position: fixed;
+      top: 18px;
+      right: 20px;
+      z-index: 10;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      background: rgba(255, 255, 255, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: var(--ink-soft);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 550;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+      transition: background 0.16s, color 0.16s, transform 0.16s;
+    }
+    .lang-pill:hover {
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--ink);
+      transform: translateY(-1px);
+    }
+
+    /* Frosted Glass QQ-Style Floating Card */
+    .auth-card {
+      position: relative;
+      z-index: 2;
+      width: min(392px, 100%);
+      padding: 34px 30px 26px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(26px) saturate(165%);
+      -webkit-backdrop-filter: blur(26px) saturate(165%);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow:
+        0 24px 56px rgba(15, 23, 42, 0.09),
+        0 2px 6px rgba(15, 23, 42, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      animation: cardRise 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes cardRise {
+      from { opacity: 0; transform: translateY(10px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .auth-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+    }
+    .brand-medallion {
+      width: 52px;
+      height: 52px;
+      border-radius: 15px;
+      background: #ffffff;
+      padding: 8px;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.05);
+      display: grid;
+      place-items: center;
+    }
+    .brand-medallion img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .auth-brand h1 {
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.4px;
+      color: var(--ink);
+      line-height: 1.25;
+    }
+    .auth-sub {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--muted);
+      margin-top: -4px;
+    }
+
+    /* Modern Pill Segmented Switcher */
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+      padding: 4px;
+      margin: 22px 0 18px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.055);
+    }
+    .auth-tabs.has-admin { grid-template-columns: repeat(3, 1fr); }
+    .auth-tab {
+      height: 34px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 550;
+      cursor: pointer;
+      transition: background 0.16s, color 0.16s, box-shadow 0.16s;
+    }
+    .auth-tab:hover { color: var(--ink); }
+    .auth-tab[aria-selected="true"] {
+      background: #ffffff;
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+
+    .auth-msg {
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      border: 1px solid var(--err-bd);
+      background: var(--err-bg);
+      color: var(--err);
+      margin-bottom: 14px;
+    }
+    .auth-msg.ok { border-color: var(--ok-bd); background: var(--ok-bg); color: var(--ok); }
+
+    .auth-form { display: flex; flex-direction: column; gap: 11px; }
+    .field { position: relative; display: flex; flex-direction: column; gap: 6px; }
+    .input-wrap { position: relative; display: flex; align-items: center; }
+
+    .field input {
+      width: 100%;
+      height: 44px;
+      padding: 0 14px;
+      font: inherit;
+      font-size: 14px;
+      color: var(--ink);
+      background: rgba(241, 245, 249, 0.82);
+      border: 1.5px solid transparent;
+      border-radius: 12px;
+      outline: none;
+      transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .input-wrap input { padding-right: 42px; }
+    .field input::placeholder { color: #94a3b8; }
+    .field input:hover { background: rgba(241, 245, 249, 0.98); }
+    .field input:focus {
+      background: #ffffff;
+      border-color: rgba(17, 24, 39, 0.72);
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
+    }
+
+    .pw-toggle {
+      position: absolute;
+      right: 8px;
+      width: 30px;
+      height: 30px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 8px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: color 0.12s, background 0.12s;
+    }
+    .pw-toggle:hover { color: var(--ink); background: rgba(15, 23, 42, 0.06); }
+    .pw-toggle svg {
+      width: 16px; height: 16px; fill: none; stroke: currentColor;
+      stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;
+    }
+
+    .code-row { display: flex; gap: 8px; }
+    .code-row input {
+      flex: 1;
+      min-width: 0;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 2px;
+    }
+    .code-btn {
+      height: 44px;
+      padding: 0 14px;
+      flex-shrink: 0;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.88);
+      color: var(--ink);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 550;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .code-btn:hover:not(:disabled) {
+      background: #ffffff;
+      border-color: rgba(15, 23, 42, 0.28);
+    }
+    .code-btn:disabled { opacity: 0.5; cursor: not-allowed; color: var(--muted); }
+
+    .pw-meter {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 2px 2px 0;
+    }
+    .pw-bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; height: 3px; }
+    .pw-bars span { background: rgba(15, 23, 42, 0.1); border-radius: 99px; transition: background 0.18s; }
+    .pw-meter[data-level="1"] .pw-bars span:nth-child(1) { background: #ef4444; }
+    .pw-meter[data-level="2"] .pw-bars span:nth-child(-n+2) { background: #f59e0b; }
+    .pw-meter[data-level="3"] .pw-bars span { background: #16a34a; }
+    .pw-hint { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+
+    .auth-submit {
+      height: 44px;
+      margin-top: 6px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #ffffff;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(17, 24, 39, 0.18);
+      transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
+    }
+    .auth-submit:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(17, 24, 39, 0.22);
+    }
+    .auth-submit:active:not(:disabled) { transform: translateY(0); }
+    .auth-submit:disabled { opacity: 0.58; cursor: wait; box-shadow: none; }
+
+    /* Single Utility Row (No duplicate actions anywhere) */
+    .card-utility {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(15, 23, 42, 0.08);
+      font-size: 12.5px;
+    }
+    .utility-link {
+      border: 0;
+      background: none;
+      padding: 2px 0;
+      font: inherit;
+      font-size: 12.5px;
+      color: var(--muted);
+      text-decoration: none;
+      cursor: pointer;
+      transition: color 0.12s;
+    }
+    .utility-link:hover { color: var(--ink); }
+    .utility-link.is-guest {
+      color: var(--ink);
+      font-weight: 550;
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .utility-link.is-guest:hover { color: var(--blue); }
+
+    .ambient-footnote {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 2;
+      font-size: 11.5px;
+      color: var(--muted);
+      text-align: center;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    @media (max-width: 480px) {
+      .auth-card { padding: 28px 22px 22px; border-radius: 18px; }
+      .ambient-footnote { white-space: normal; width: calc(100vw - 32px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .auth-card { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="ambientCanvas" aria-hidden="true"></canvas>
+  <div class="ambient-veil" aria-hidden="true"></div>
+
+  <button id="langToggleBtn" class="lang-pill" type="button">EN</button>
+
+  <main class="auth-card" aria-label="账号登录与注册">
+    <div class="auth-brand">
+      <div class="brand-medallion">
+        <img src="/logo-mark.png" alt="EduPilot" />
+      </div>
+      <h1>EduPilot</h1>
+      <p class="auth-sub" id="authSubtitle">登录开启多端增量云同步</p>
+    </div>
+
+    <div class="auth-tabs" id="authTabs" role="tablist">
+      <button class="auth-tab" id="tabLogin" type="button" role="tab" aria-selected="true" data-t="tabLogin">登录</button>
+      <button class="auth-tab" id="tabRegister" type="button" role="tab" aria-selected="false">注册</button>
+      <button class="auth-tab hidden" id="tabAdmin" type="button" role="tab" aria-selected="false" data-t="tabAdmin">管理员</button>
+    </div>
+
+    <div id="authMsg" class="auth-msg hidden" role="alert"></div>
+
+    <!-- 登录 -->
+    <form id="loginForm" class="auth-form">
+      <div class="field">
+        <label class="sr-only" for="loginUser" data-t="loginIdentifier">邮箱或用户名</label>
+        <input id="loginUser" type="text" autocomplete="username" placeholder="邮箱或用户名" required />
+      </div>
+      <div class="field">
+        <label class="sr-only" for="loginPass" data-t="password">密码</label>
+        <div class="input-wrap">
+          <input id="loginPass" type="password" autocomplete="current-password" placeholder="密码" required />
+          <button class="pw-toggle" type="button" data-pw-toggle="loginPass" aria-label="显示或隐藏密码"></button>
+        </div>
+      </div>
+      <button class="auth-submit" id="loginSubmit" type="submit" data-t="loginBtn">登录</button>
+    </form>
+
+    <!-- 注册 -->
+    <form id="registerForm" class="auth-form hidden">
+      <div class="field" id="emailField">
+        <label class="sr-only" for="regEmail" data-t="email">邮箱</label>
+        <input id="regEmail" type="email" autocomplete="email" placeholder="电子邮箱（name@example.com）" />
+      </div>
+      <div class="field" id="emailCodeField">
+        <label class="sr-only" for="regEmailCode" data-t="emailCode">邮箱验证码</label>
+        <div class="code-row">
+          <input id="regEmailCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位邮箱验证码" />
+          <button id="sendCodeBtn" class="code-btn" type="button" data-t="sendCode">获取验证码</button>
+        </div>
+      </div>
+      <div class="field hidden" id="usernameField">
+        <label class="sr-only" for="regUser" data-t="username">用户名</label>
+        <input id="regUser" type="text" autocomplete="username" placeholder="用户名（2~32 位字符）" />
+      </div>
+      <div class="field">
+        <label class="sr-only" for="regNick" data-t="displayName">显示称呼（可选）</label>
+        <input id="regNick" type="text" maxlength="20" placeholder="称呼（选填）" />
+      </div>
+      <div class="field">
+        <label class="sr-only" for="regPass" data-t="setPassword">设置密码</label>
+        <div class="input-wrap">
+          <input id="regPass" type="password" autocomplete="new-password" minlength="8" placeholder="设置密码（至少 8 位）" required />
+          <button class="pw-toggle" type="button" data-pw-toggle="regPass" aria-label="显示或隐藏密码"></button>
+        </div>
+        <div class="pw-meter hidden" id="regPwMeter" data-level="0">
+          <div class="pw-bars"><span></span><span></span><span></span></div>
+          <span class="pw-hint" id="regPwHint">需 8~100 位，包含字母、数字或符号中的至少两种</span>
+        </div>
+      </div>
+      <div class="field">
+        <label class="sr-only" for="regPassConfirm" data-t="confirmPassword">确认密码</label>
+        <div class="input-wrap">
+          <input id="regPassConfirm" type="password" autocomplete="new-password" minlength="8" placeholder="确认密码" required />
+          <button class="pw-toggle" type="button" data-pw-toggle="regPassConfirm" aria-label="显示或隐藏密码"></button>
+        </div>
+      </div>
+      <div class="field hidden" id="inviteField">
+        <label class="sr-only" for="regInvite" data-t="inviteCode">内测邀请码</label>
+        <input id="regInvite" type="text" autocomplete="off" placeholder="内测邀请码" />
+      </div>
+      <button class="auth-submit" id="regSubmit" type="submit" data-t="registerBtn">创建账号并进入</button>
+    </form>
+
+    <!-- 重置密码 -->
+    <form id="resetForm" class="auth-form hidden">
+      <div class="field">
+        <label class="sr-only" for="resetEmail" data-t="regEmail">注册邮箱</label>
+        <input id="resetEmail" type="email" autocomplete="email" placeholder="输入注册邮箱" required />
+      </div>
+      <div class="field">
+        <label class="sr-only" for="resetCode" data-t="emailCode">邮箱验证码</label>
+        <div class="code-row">
+          <input id="resetCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位邮箱验证码" required />
+          <button id="sendResetCodeBtn" class="code-btn" type="button" data-t="sendCode">获取验证码</button>
+        </div>
+      </div>
+      <div class="field">
+        <label class="sr-only" for="resetPass" data-t="newPassword">新密码</label>
+        <div class="input-wrap">
+          <input id="resetPass" type="password" autocomplete="new-password" minlength="8" placeholder="新密码（至少 8 位）" required />
+          <button class="pw-toggle" type="button" data-pw-toggle="resetPass" aria-label="显示或隐藏密码"></button>
+        </div>
+        <div class="pw-meter hidden" id="resetPwMeter" data-level="0">
+          <div class="pw-bars"><span></span><span></span><span></span></div>
+          <span class="pw-hint" id="resetPwHint">需 8~100 位，包含字母、数字或符号中的至少两种</span>
+        </div>
+      </div>
+      <div class="field">
+        <label class="sr-only" for="resetPassConfirm" data-t="confirmNewPassword">确认新密码</label>
+        <div class="input-wrap">
+          <input id="resetPassConfirm" type="password" autocomplete="new-password" minlength="8" placeholder="确认新密码" required />
+          <button class="pw-toggle" type="button" data-pw-toggle="resetPassConfirm" aria-label="显示或隐藏密码"></button>
+        </div>
+      </div>
+      <button class="auth-submit" id="resetSubmit" type="submit" data-t="resetBtn">重置密码</button>
+    </form>
+
+    <!-- 管理员 -->
+    <form id="adminForm" class="auth-form hidden">
+      <div class="field">
+        <label class="sr-only" for="adminToken" data-t="adminToken">管理员口令</label>
+        <div class="input-wrap">
+          <input id="adminToken" type="password" autocomplete="off" placeholder="输入管理员口令" required />
+          <button class="pw-toggle" type="button" data-pw-toggle="adminToken" aria-label="显示或隐藏口令"></button>
+        </div>
+      </div>
+      <button class="auth-submit" id="adminSubmit" type="submit" data-t="adminBtn">进入控制台</button>
+    </form>
+
+    <div class="card-utility">
+      <button id="forgotPassBtn" class="utility-link" type="button" data-t="forgot">忘记密码？</button>
+      <button id="backToLoginBtn" class="utility-link hidden" type="button" data-t="backToLogin">← 返回登录</button>
+      <a id="guestExperienceBtn" class="utility-link is-guest" href="/" data-t="guestBtn">免登录先体验 →</a>
+    </div>
+  </main>
+
+  <p class="ambient-footnote" data-t="footnote">不登录仅本地体验，登录后自动开启多端增量云同步与冲突合并</p>
+
+  <script>
+    /* ---- Abstract Fluid Ambient Mesh Background ---- */
+    (() => {
+      const canvas = document.getElementById('ambientCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const orbs = [
+        { x: 0.22, y: 0.24, r: 0.36, color: 'rgba(147, 197, 253, 0.56)', sx: 0.18, sy: 0.13, px: 0.2, py: 1.1 },
+        { x: 0.78, y: 0.22, r: 0.34, color: 'rgba(165, 180, 252, 0.52)', sx: 0.14, sy: 0.19, px: 1.7, py: 0.4 },
+        { x: 0.72, y: 0.78, r: 0.38, color: 'rgba(153, 246, 228, 0.46)', sx: 0.16, sy: 0.12, px: 2.8, py: 2.1 },
+        { x: 0.25, y: 0.76, r: 0.35, color: 'rgba(221, 214, 254, 0.54)', sx: 0.13, sy: 0.17, px: 4.1, py: 1.5 },
+        { x: 0.50, y: 0.48, r: 0.30, color: 'rgba(255, 255, 255, 0.65)', sx: 0.11, sy: 0.15, px: 0.9, py: 3.3 },
+      ];
+      let w = 0, h = 0, dpr = 1;
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        w = window.innerWidth;
+        h = window.innerHeight;
+        canvas.width = Math.max(1, Math.floor(w * dpr));
+        canvas.height = Math.max(1, Math.floor(h * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      function draw(t) {
+        const sec = t * 0.001;
+        ctx.clearRect(0, 0, w, h);
+        const base = Math.max(w, h);
+        for (const o of orbs) {
+          const cx = (o.x + Math.sin(sec * o.sx + o.px) * 0.11) * w;
+          const cy = (o.y + Math.cos(sec * o.sy + o.py) * 0.10) * h;
+          const rad = o.r * base;
+          const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+          grad.addColorStop(0, o.color);
+          grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (!reduceMotion) requestAnimationFrame(draw);
+      }
+      resize();
+      window.addEventListener('resize', resize);
+      if (reduceMotion) draw(0);
+      else requestAnimationFrame(draw);
+    })();
+
+    /* ---- Auth & Guest Experience Logic ---- */
+    const $ = (id) => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    let emailVerifyRequired = false;
+    let codeCountdownTimer = null;
+    let resetCountdownTimer = null;
+    let currentView = 'tabLogin';
+    let isLocalMode = false;
+
+    const copy = {
+      zh: {
+        title: 'EduPilot · 登录',
+        tabLogin: '登录',
+        tabAdmin: '管理员',
+        loginBtn: '登录',
+        sendCode: '获取验证码',
+        registerBtn: '创建账号并进入',
+        resetBtn: '重置密码',
+        adminBtn: '进入控制台',
+        forgot: '忘记密码？',
+        backToLogin: '← 返回登录',
+        guestBtn: '免登录先体验 →',
+        localBtn: '返回单机版 →',
+        footnote: '不登录可正常使用完整单机版，登录后自动开启多端增量云同步与冲突合并',
+        loginSub: '登录开启多端增量云同步',
+        regSub: '注册个人学习账号并启用云备份',
+        resetSub: '验证注册邮箱后重设账号密码',
+        adminSub: '验证口令后进入系统运行监控台',
+        pwRule: '需 8~100 位，包含字母、数字或符号中的至少两种',
+        pwWeak: '密码较弱：至少 8 位且包含字母、数字或符号中的两种',
+        pwMedium: '密码强度：中（符合安全要求）',
+        pwStrong: '密码强度：高（多类字符组合）',
+        pLoginUser: '邮箱或用户名',
+        pPassword: '密码',
+        pEmail: '电子邮箱（name@example.com）',
+        pCode: '6 位邮箱验证码',
+        pUsername: '用户名（2~32 位字符）',
+        pNick: '称呼（选填）',
+        pRegPass: '设置密码（至少 8 位）',
+        pConfirm: '确认密码',
+        pInvite: '内测邀请码',
+        pResetEmail: '输入注册邮箱',
+        pNewPass: '新密码（至少 8 位）',
+        pConfirmNew: '确认新密码',
+        pAdmin: '输入管理员口令',
+      },
+      en: {
+        title: 'EduPilot · Sign in',
+        tabLogin: 'Sign in',
+        tabAdmin: 'Admin',
+        loginBtn: 'Sign in',
+        sendCode: 'Send code',
+        registerBtn: 'Create account',
+        resetBtn: 'Reset password',
+        adminBtn: 'Open console',
+        forgot: 'Forgot password?',
+        backToLogin: '← Back to sign in',
+        guestBtn: 'Try without signing in →',
+        localBtn: 'Back to local mode →',
+        footnote: 'Use the full local edition without signing in; sign in to enable cloud sync',
+        loginSub: 'Sign in to enable multi-device cloud sync',
+        regSub: 'Create your account with cloud backup',
+        resetSub: 'Verify your email to set a new password',
+        adminSub: 'Sign in with admin token to manage runtime',
+        pwRule: '8–100 chars with at least two of: letters, numbers, symbols',
+        pwWeak: 'Weak: use 8+ chars with at least two character types',
+        pwMedium: 'Strength: medium',
+        pwStrong: 'Strength: strong',
+        pLoginUser: 'Email or username',
+        pPassword: 'Password',
+        pEmail: 'Email (name@example.com)',
+        pCode: '6-digit email code',
+        pUsername: 'Username (2–32 chars)',
+        pNick: 'Display name (optional)',
+        pRegPass: 'Password (8+ chars)',
+        pConfirm: 'Confirm password',
+        pInvite: 'Invite code',
+        pResetEmail: 'Registered email',
+        pNewPass: 'New password (8+ chars)',
+        pConfirmNew: 'Confirm new password',
+        pAdmin: 'Admin token',
+      },
+    };
+    const lang = () => (window.eduLanguage?.() === 'en' ? 'en' : 'zh');
+    const tr = (key) => copy[lang()][key] || key;
+
+    const EYE_OPEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>';
+    const EYE_CLOSED = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2.5 2.5 0 0 0 3.5 3.5M9.9 5.2A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a16.8 16.8 0 0 1-3.3 4.1M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 4-.8"/></svg>';
+
+    function getDeviceId() {
+      let id = localStorage.getItem('edupilot_device_id');
+      if (!id) {
+        id = 'dev-' + (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)));
+        localStorage.setItem('edupilot_device_id', id);
+      }
+      return id;
+    }
+
+    function getDeviceName() {
+      const ua = navigator.userAgent || '';
+      const os = /Windows/i.test(ua) ? 'Windows' : /Mac/i.test(ua) ? 'macOS' : /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iOS' : 'Linux';
+      const br = /Edg\//i.test(ua) ? 'Edge' : /Chrome\//i.test(ua) ? 'Chrome' : /Firefox\//i.test(ua) ? 'Firefox' : /Safari\//i.test(ua) ? 'Safari' : 'Browser';
+      return `${os} · ${br}`;
+    }
+
+    function safeNextUrl() {
+      const raw = params.get('next') || '/';
+      return raw.startsWith('/') && !raw.startsWith('//') ? raw : '/';
+    }
+
+    const nextHref = safeNextUrl();
+    $('guestExperienceBtn').href = nextHref;
+
+    function showMsg(text, ok = false) {
+      const box = $('authMsg');
+      box.textContent = text;
+      box.className = 'auth-msg' + (ok ? ' ok' : '');
+    }
+    function clearMsg() { $('authMsg').className = 'auth-msg hidden'; }
+
+    function evaluatePassword(pw) {
+      if (!pw) return { level: 0, text: tr('pwRule') };
+      const hasLetter = /[a-zA-Z]/.test(pw);
+      const hasDigit = /[0-9]/.test(pw);
+      const hasSym = /[^a-zA-Z0-9\s]/.test(pw);
+      const classes = [hasLetter, hasDigit, hasSym].filter(Boolean).length;
+      if (pw.length < 8 || classes < 2) return { level: 1, text: tr('pwWeak') };
+      if (pw.length >= 12 && classes === 3) return { level: 3, text: tr('pwStrong') };
+      return { level: 2, text: tr('pwMedium') };
+    }
+
+    function bindPasswordMeter(inputId, meterId, hintId) {
+      $(inputId).addEventListener('input', () => {
+        const val = $(inputId).value;
+        $(meterId).classList.toggle('hidden', !val);
+        const res = evaluatePassword(val);
+        $(meterId).dataset.level = String(res.level);
+        $(hintId).textContent = res.text;
+      });
+    }
+    bindPasswordMeter('regPass', 'regPwMeter', 'regPwHint');
+    bindPasswordMeter('resetPass', 'resetPwMeter', 'resetPwHint');
+
+    document.querySelectorAll('[data-pw-toggle]').forEach((btn) => {
+      btn.innerHTML = EYE_OPEN;
+      btn.addEventListener('click', () => {
+        const inp = $(btn.dataset.pwToggle);
+        if (!inp) return;
+        const show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        btn.innerHTML = show ? EYE_CLOSED : EYE_OPEN;
+      });
+    });
+
+    function applyRegisterMode(verifyEmail) {
+      emailVerifyRequired = Boolean(verifyEmail);
+      $('emailField').classList.toggle('hidden', !emailVerifyRequired);
+      $('emailCodeField').classList.toggle('hidden', !emailVerifyRequired);
+      $('usernameField').classList.toggle('hidden', emailVerifyRequired);
+      $('regEmail').required = emailVerifyRequired;
+      $('regEmailCode').required = emailVerifyRequired;
+      $('regUser').required = !emailVerifyRequired;
+      $('tabRegister').textContent = lang() === 'en'
+        ? (emailVerifyRequired ? 'Sign up' : 'Register')
+        : (emailVerifyRequired ? '邮箱注册' : '注册');
+    }
+
+    const tabs = [
+      { tab: 'tabLogin', form: 'loginForm', subKey: 'loginSub' },
+      { tab: 'tabRegister', form: 'registerForm', subKey: 'regSub' },
+      { tab: 'tabAdmin', form: 'adminForm', subKey: 'adminSub' },
+    ];
+
+    function updateSubtitle() {
+      if (currentView === 'resetForm') {
+        $('authSubtitle').textContent = tr('resetSub');
+        return;
+      }
+      const cur = tabs.find((item) => item.tab === currentView) || tabs[0];
+      $('authSubtitle').textContent = tr(cur.subKey);
+    }
+
+    function applyLocalization() {
+      document.documentElement.lang = lang() === 'en' ? 'en' : 'zh-CN';
+      document.title = tr('title');
+      document.querySelectorAll('[data-t]').forEach((el) => {
+        el.textContent = tr(el.dataset.t);
+      });
+      $('loginUser').placeholder = tr('pLoginUser');
+      $('loginPass').placeholder = tr('pPassword');
+      $('regEmail').placeholder = tr('pEmail');
+      $('regEmailCode').placeholder = tr('pCode');
+      $('regUser').placeholder = tr('pUsername');
+      $('regNick').placeholder = tr('pNick');
+      $('regPass').placeholder = tr('pRegPass');
+      $('regPassConfirm').placeholder = tr('pConfirm');
+      $('regInvite').placeholder = tr('pInvite');
+      $('resetEmail').placeholder = tr('pResetEmail');
+      $('resetCode').placeholder = tr('pCode');
+      $('resetPass').placeholder = tr('pNewPass');
+      $('resetPassConfirm').placeholder = tr('pConfirmNew');
+      $('adminToken').placeholder = tr('pAdmin');
+      if (isLocalMode) $('guestExperienceBtn').textContent = tr('localBtn');
+      $('langToggleBtn').textContent = lang() === 'en' ? '中文' : 'EN';
+      applyRegisterMode(emailVerifyRequired);
+      updateSubtitle();
+      $('regPwHint').textContent = evaluatePassword($('regPass').value).text;
+      $('resetPwHint').textContent = evaluatePassword($('resetPass').value).text;
+    }
+
+    function selectView(targetId) {
+      clearMsg();
+      currentView = targetId;
+      $('resetForm').classList.add('hidden');
+      $('authTabs').classList.toggle('hidden', targetId === 'resetForm');
+      $('forgotPassBtn').classList.toggle('hidden', targetId !== 'tabLogin');
+      $('backToLoginBtn').classList.toggle('hidden', targetId !== 'resetForm');
+      if (targetId === 'resetForm') {
+        for (const item of tabs) $(item.form).classList.add('hidden');
+        $('resetForm').classList.remove('hidden');
+        updateSubtitle();
+        return;
+      }
+      for (const item of tabs) {
+        const active = item.tab === targetId;
+        $(item.tab).setAttribute('aria-selected', String(active));
+        $(item.form).classList.toggle('hidden', !active);
+      }
+      updateSubtitle();
+    }
+
+    for (const item of tabs) $(item.tab).addEventListener('click', () => selectView(item.tab));
+    $('forgotPassBtn').addEventListener('click', () => {
+      const maybeEmail = $('loginUser').value.trim();
+      if (maybeEmail.includes('@')) $('resetEmail').value = maybeEmail;
+      selectView('resetForm');
+    });
+    $('backToLoginBtn').addEventListener('click', () => selectView('tabLogin'));
+
+    if (params.get('mode') === 'admin') {
+      $('tabAdmin').classList.remove('hidden');
+      $('authTabs').classList.add('has-admin');
+      selectView('tabAdmin');
+    } else if (params.get('mode') === 'register') {
+      selectView('tabRegister');
+    } else {
+      selectView('tabLogin');
+    }
+
+    applyRegisterMode(true);
+    applyLocalization();
+
+    function startCooldown(btn, seconds, timerRefSetter, timerRefGetter) {
+      const old = timerRefGetter();
+      if (old) clearInterval(old);
+      let left = Math.max(1, Number(seconds) || 60);
+      btn.disabled = true;
+      btn.textContent = lang() === 'en' ? `${left}s` : `${left}s 后重试`;
+      timerRefSetter(setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(timerRefGetter());
+          timerRefSetter(null);
+          btn.disabled = false;
+          btn.textContent = tr('sendCode');
+        } else {
+          btn.textContent = lang() === 'en' ? `${left}s` : `${left}s 后重试`;
+        }
+      }, 1000));
+    }
+
+    async function requestVerificationCode({ emailInputId, btnId, purpose, timerSetter, timerGetter }) {
+      clearMsg();
+      const email = $(emailInputId).value.trim();
+      if (!email || !email.includes('@')) {
+        showMsg(lang() === 'en' ? 'Enter a valid email address.' : '请先输入有效的电子邮箱地址');
+        $(emailInputId).focus();
+        return;
+      }
+      const btn = $(btnId);
+      btn.disabled = true;
+      btn.textContent = lang() === 'en' ? 'Sending…' : '发送中…';
+      try {
+        const res = await fetch('/api/auth/send-code', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, purpose }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          if (data.retryAfterSec) startCooldown(btn, data.retryAfterSec, timerSetter, timerGetter);
+          else {
+            btn.disabled = false;
+            btn.textContent = tr('sendCode');
+          }
+          showMsg(data.error || `HTTP ${res.status}`);
+          return;
+        }
+        startCooldown(btn, data.cooldownSec || 60, timerSetter, timerGetter);
+        showMsg(
+          purpose === 'reset_password'
+            ? (lang() === 'en' ? `If registered, a verification code has been sent (${data.ttlMinutes || 10} min).` : `如果该邮箱已注册，验证码已发送至你的邮箱（${data.ttlMinutes || 10} 分钟内有效）`)
+            : (lang() === 'en' ? `Verification code sent (${data.ttlMinutes || 10} min).` : `验证码已发送到你的邮箱，${data.ttlMinutes || 10} 分钟内有效`),
+          true
+        );
+      } catch (_) {
+        btn.disabled = false;
+        btn.textContent = tr('sendCode');
+        showMsg(lang() === 'en' ? 'Network error. Please try again.' : '网络异常：无法连接服务器，请稍后重试');
+      }
+    }
+
+    $('sendCodeBtn').addEventListener('click', () => {
+      requestVerificationCode({
+        emailInputId: 'regEmail',
+        btnId: 'sendCodeBtn',
+        purpose: 'register',
+        timerSetter: (t) => { codeCountdownTimer = t; },
+        timerGetter: () => codeCountdownTimer,
+      });
+    });
+
+    $('sendResetCodeBtn').addEventListener('click', () => {
+      requestVerificationCode({
+        emailInputId: 'resetEmail',
+        btnId: 'sendResetCodeBtn',
+        purpose: 'reset_password',
+        timerSetter: (t) => { resetCountdownTimer = t; },
+        timerGetter: () => resetCountdownTimer,
+      });
+    });
+
+    async function checkAuthState() {
+      try {
+        const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+        const data = await res.json();
+        applyRegisterMode(Boolean(data.emailVerifyRequired));
+        if (data.inviteRequired) $('inviteField').classList.remove('hidden');
+        if (data.authMode === 'local') {
+          isLocalMode = true;
+          $('guestExperienceBtn').textContent = tr('localBtn');
+        }
+        if (data.cloudSyncEnabled || (data.authMode === 'cloud' && data.authenticated)) {
+          if (data.user?.uid && data.user.role === 'learner') localStorage.setItem('eduowl_uid', data.user.uid);
+          location.replace(data.user?.role === 'admin' && params.get('mode') === 'admin' ? '/admin.html' : nextHref);
+        }
+      } catch (_) {}
+    }
+    checkAuthState();
+
+    async function submitJson(url, payload, btn, redirectOverride, onSuccess) {
+      clearMsg();
+      btn.disabled = true;
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          showMsg(data.error || ('HTTP ' + res.status));
+          return;
+        }
+        if (onSuccess) {
+          onSuccess(data);
+          return;
+        }
+        if (data.user?.uid && data.user.role === 'learner') {
+          localStorage.setItem('eduowl_uid', data.user.uid);
+        }
+        location.replace(redirectOverride || nextHref);
+      } catch (_) {
+        showMsg(lang() === 'en' ? 'Network error. Please try again.' : '网络异常：无法连接服务器，请检查服务状态后重试');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    $('loginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const identifier = $('loginUser').value.trim();
+      submitJson('/api/auth/login', {
+        identifier,
+        username: identifier,
+        password: $('loginPass').value,
+        deviceId: getDeviceId(),
+        deviceName: getDeviceName(),
+      }, $('loginSubmit'));
+    });
+
+    $('registerForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if ($('regPass').value !== $('regPassConfirm').value) {
+        showMsg(lang() === 'en' ? 'Passwords do not match.' : '两次输入的密码不一致，请核对');
+        $('regPassConfirm').focus();
+        return;
+      }
+      submitJson('/api/auth/register', {
+        email: $('regEmail').value.trim(),
+        emailCode: $('regEmailCode').value.trim(),
+        username: $('regUser').value.trim(),
+        displayName: $('regNick').value.trim(),
+        password: $('regPass').value,
+        inviteCode: $('regInvite').value.trim(),
+        deviceId: getDeviceId(),
+        deviceName: getDeviceName(),
+      }, $('regSubmit'));
+    });
+
+    $('resetForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if ($('resetPass').value !== $('resetPassConfirm').value) {
+        showMsg(lang() === 'en' ? 'Passwords do not match.' : '两次输入的新密码不一致，请核对');
+        $('resetPassConfirm').focus();
+        return;
+      }
+      submitJson('/api/auth/reset-password', {
+        email: $('resetEmail').value.trim(),
+        emailCode: $('resetCode').value.trim(),
+        newPassword: $('resetPass').value,
+      }, $('resetSubmit'), null, () => {
+        const email = $('resetEmail').value.trim();
+        selectView('tabLogin');
+        $('loginUser').value = email;
+        showMsg(lang() === 'en' ? 'Password updated. Sign in with your new password.' : '密码已重置，请使用新密码登录', true);
+      });
+    });
+
+    $('adminForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitJson('/api/auth/login', {
+        adminToken: $('adminToken').value.trim(),
+      }, $('adminSubmit'), params.get('next') ? nextHref : '/admin.html');
+    });
+
+    $('langToggleBtn').addEventListener('click', () => {
+      const next = lang() === 'en' ? 'zh' : 'en';
+      window.setEduLanguage?.(next);
+      applyLocalization();
+    });
+  </script>
+</body>
+</html>

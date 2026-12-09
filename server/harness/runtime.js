@@ -179,7 +179,7 @@ async function withRun(options, fn) {
         event('run_stopped', { status, stopReason: code }, id);
       })();
       const reported = signal.aborted && typeof cause?.code !== 'string'
-        ? error('cancelled', 'The run was cancelled.', 409) : cause instanceof Error ? cause : err;
+        ? Object.assign(error('cancelled', 'The run was cancelled.', 409), { name: 'AbortError' }) : cause instanceof Error ? cause : err;
       reported.runId = id;
       reported.harness = publicRun(database.prepare('SELECT * FROM harness_runs WHERE id=?').get(id));
       throw reported;

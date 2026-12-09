@@ -72,7 +72,11 @@ function activeQuizOf(learning) {
   const cur = learning && learning.currentQuiz;
   if (!cur || !cur.kpId) return null;
   const stored = (learning.quizzes && learning.quizzes[cur.kpId]) || null;
-  return stored || cur; // 无存储时兼容旧数据
+  if (stored) {
+    if (stored !== cur) learning.currentQuiz = stored;
+    return stored;
+  }
+  return cur; // 无存储时兼容旧数据
 }
 
 /** 开始/恢复某知识点的测验：写入按知识点存储，并设为当前活跃（同一引用，答题推进即落库） */

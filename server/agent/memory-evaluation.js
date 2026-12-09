@@ -50,7 +50,10 @@ function evaluateRetrieval(results, relevantItems, k = 5) {
 function evaluateScope(results, allowedCourseIds = []) {
   const allowed = new Set((Array.isArray(allowedCourseIds) ? allowedCourseIds : []).map(String));
   const leaked = (Array.isArray(results) ? results : []).filter(item => {
-    const courseId = item && item.sourceCourseId;
+    if (!item) return false;
+    // User-global (uid-scoped) preferences/goals are intentionally shared across courses.
+    if (item.scope === 'uid' || (item.storageScope && !String(item.storageScope).includes('@'))) return false;
+    const courseId = item.sourceCourseId;
     return courseId != null && String(courseId) && !allowed.has(String(courseId));
   });
   return {

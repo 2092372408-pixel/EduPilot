@@ -21,15 +21,15 @@
 
   const words = {
     zh: {
-      brandSub: '把理解变成独立完成', back: '返回对话', course: 'PYTHON 编程入门',
-      title: '诊断练习', subtitle: '找到卡点，再用一道新题确认理解。',
-      available: '这组练习可直接使用', retry: '重试', loading: '正在恢复练习…',
+      brandSub: '定位代码漏洞 · 变式新题验证', back: '返回对话', course: '',
+      title: '错因诊断与迁移验证', subtitle: '不只是判对错——自动定位代码里的具体逻辑漏洞（如循环越界、条件写反），订正后再换一道变式新题验证是否真懂。',
+      available: '无需配置大模型即可直接运行', retry: '重试', loading: '正在恢复练习…',
       unsupportedTitle: '从 Python 基础开始',
-      unsupportedText: '诊断练习目前支持 Python 编程入门的分支、循环和函数。练习记录会保存在这门课程中。',
-      openPython: '进入 Python 诊断练习', startLabel: '从一小段代码开始', start: '开始练习',
-      welcomeStep1: '先自己试一试', welcomeStep1Detail: '用一段短代码完成明确的小任务。',
-      welcomeStep2: '找到具体卡点', welcomeStep2Detail: '看真实运行结果，按需要获取提示。',
-      welcomeStep3: '再独立完成新题', welcomeStep3Detail: '换一个问题，把理解变成新的作答证据。',
+      unsupportedText: '错因诊断目前支持 Python 编程入门的分支、循环和函数，记录会保存在本课程中。',
+      openPython: '进入 Python 错因诊断', startLabel: '为什么先做错因诊断', start: '开始诊断',
+      welcomeStep1: '暴露真实逻辑盲区', welcomeStep1Detail: '不靠蒙选择题，直接写几行核心代码检验真实理解。',
+      welcomeStep2: '自动归因具体错误', welcomeStep2Detail: '系统按 AST 与测试证据指出错因（越界 / 反转 / 缺返回），而非只给冷冰冰的报错。',
+      welcomeStep3: '变式新题验证真懂', welcomeStep3Detail: '订正后立即生成参数不同的新题，一次独立通过才记为真实掌握。',
       stepPractice: '先做练习', stepDiagnose: '定位卡点', stepTransfer: '独立验证',
       restart: '换一道练习', examples: '公开样例', yourCode: '你的代码',
       draftSaved: '草稿自动保存在此设备', draftUnavailable: '草稿暂未保存，请保留当前页面',
@@ -512,8 +512,11 @@
       try { data = await response.json(); }
       catch (_) { const error = new Error(tr('badResponse')); error.retryable = true; throw error; }
       if (!response.ok || data.ok === false || (data.error && !data.currentTask)) {
-        const detail = typeof data.error === 'string' ? data.error : data.error?.message || data.message;
+        const detail = response.status === 401
+          ? (lang() === 'en' ? 'Sign in to run Python diagnostic practice and save progress to your account.' : '当前处于免登录体验模式：诊断练习沙箱与进度同步需登录后使用，请先前往登录页。')
+          : (typeof data.error === 'string' ? data.error : data.error?.message || data.message);
         const error = new Error(detail || tr('operationError'));
+        error.status = response.status;
         error.retryable = response.status >= 500 || response.status === 408 || response.status === 429;
         throw error;
       }

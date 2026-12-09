@@ -56,7 +56,11 @@ function sanitizeName(name) {
 async function cleanupCourse(courseId) {
   courseFiles(courseId); // Validate before resolving deletion targets.
   if (!courseId.startsWith('user-')) throw new Error('只能删除素材课程');
-  beginCourseDeletion(courseId);
+  try {
+    beginCourseDeletion(courseId);
+  } catch (err) {
+    if (err.code !== 'course_not_found') throw err;
+  }
   return withCourseLock(courseId, async () => {
   const targets = [path.join(BOOKS_DIR, courseId), path.join(KB_ROOT, 'chunks', courseId), path.join(KB_ROOT, 'versions', courseId)];
   const temporaryRoot = path.join(KB_ROOT, '.tmp');
@@ -68,7 +72,7 @@ async function cleanupCourse(courseId) {
   targets.push(path.join(COURSES_DIR, `${courseId}.quizzes.json`));
   let failures = 0;
   for (const target of targets) if (fs.existsSync(target) && !removeOrTrash(target)) failures++;
-  try { unregisterCourse(courseId); } catch (_) { failures++; }
+  try { unregisterCourse(courseId); } catch (err) { if (err?.code !== 'course_not_found') failures++; }
   require('./search').invalidate(courseId);
   if (failures) {
     const error = new Error(`课程已停止使用，仍有 ${failures} 处文件未清理，请稍后重试。`);
@@ -189,6 +193,7 @@ async function processUpload(upload, opts = {}) {
       chapters,
       indexVersion: randomUUID(),
       retrievalMode: 'bm25',
+      lang: require('../locale').english() ? 'en' : 'zh',
     };
     // Import retains the complete source locally. Generate teaching and quizzes
     // only when the learner requests them; old lessons may refer to changed text.

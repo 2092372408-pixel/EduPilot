@@ -1,15 +1,19 @@
-/* Course-wide progress comes from the Python summary; sharing uses a selected snapshot. */
+/* Course-wide progress comes from the Python summary; sharing studio supports custom backgrounds & layouts. */
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
   const uid = localStorage.getItem('eduowl_uid') || ('learner-' + (crypto.randomUUID?.() || Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)));
   localStorage.setItem('eduowl_uid', uid);
-  const state = { data: null, fresh: false, filter: 'all', moreSkills: false, loading: false, active: true, revision: 0, controller: null, shareRevision: 0, shareIds: new Set(), shareResult: null, previewUrl: null };
+  const state = {
+    data: null, fresh: false, filter: 'all', moreSkills: false, loading: false, active: true,
+    revision: 0, controller: null, shareRevision: 0, shareIds: new Set(), shareResult: null, previewUrl: null,
+    shareTheme: 'paper', shareAspect: 'portrait', shareMotto: '', customBgDataUrl: '', customScrim: 'dark',
+  };
   const words = {
     zh: {
       eyebrow: 'MY LEARNING', title: '学习主页', myHome: '我的学习主页', greeting: '你好，{name}',
       intro: '把教材变成课程，把学习积累成看得见的进步。', openWorkspace: '学习空间',
-      share: '分享学习主页', editName: '编辑昵称', overview: '学习概览', activeCourses: '在学课程', studiedTopics: '已学知识点', masteredTopics: '复习通过',
+      share: '分享名片', editName: '个人资料与画像', overview: '学习概览', activeCourses: '在学课程', studiedTopics: '已学知识点', masteredTopics: '复习通过',
       loading: '正在整理你的学习进度…', retry: '重新加载', loadError: '暂时无法更新学习主页，请重试。', refreshed: '学习主页已更新。',
       courseBusy: '当前对话正在处理中，完成后即可切换课程。',
       startLearning: '开始学习', next: '继续一点点', begin: '从这里开始', continue: '继续学习', openCourse: '打开课程',
@@ -25,14 +29,18 @@
       skillsStart: '体验 Python 课程', showMore: '展开更多领域', showLess: '收起领域', extraSkills: '还有 {n} 个已掌握知识点',
       footer: '教材 · 练习 · 进度 · 你的知识网络', project: '项目主页 ↗',
       close: '关闭', nickname: '怎么称呼你？', saveName: '保存昵称', savingName: '正在保存…', nameError: '请输入 1–20 字的昵称。', saveError: '昵称暂时未能保存，请重试。', nameSaved: '昵称已更新。',
-      shareTitle: '把进步分享出去', shareNote: '选几门课，生成属于你的学习名片。', selectCourses: '展示课程（最多 4 门）', showNickname: '显示我的昵称',
-      shareHint: '图片附带项目地址和二维码，朋友可以由此开始体验。', generating: '正在生成学习名片…', previewAlt: '学习名片预览', systemShare: '系统分享', saveImage: '保存图片',
+      shareTitle: '定制并分享你的学习名片', bgTheme: '视觉风格与背景', uploadBg: '上传自定义背景图', clearBg: '移除背景图',
+      scrimLabel: '文字叠加风格：', scrimDark: '深色遮罩', scrimLight: '浅色通透',
+      aspectLabel: '卡片版式', aspectPortrait: '竖版海报', aspectLandscape: '横版名片', mottoLabel: '卡片寄语（可选）',
+      selectCourses: '展示课程（最多 4 门）', showNickname: '显示我的昵称',
+      shareHint: '导出的高清 PNG 附带项目入口二维码，可直接保存分享。', generating: '正在生成学习名片…', previewAlt: '学习名片预览', systemShare: '系统分享', saveImage: '保存高清图片',
       selectOne: '请选择至少一门课程。', shareError: '图片暂时未能生成，请重试。', shareLimit: '最多选择 4 门课程。', saved: '图片已准备好保存。', shareSheetTitle: '我的 EduPilot 学习名片', shareText: '和我一起，把教材变成课程，把学习积累成进步。', nativeError: '分享未能完成，可以保存图片后分享。',
+      bgTooLarge: '图片格式不支持或加载失败，请选择 PNG / JPG / WebP。',
     },
     en: {
       eyebrow: 'MY LEARNING', title: 'Learning home', myHome: 'My learning home', greeting: 'Hello, {name}',
       intro: 'Turn your materials into courses. Turn your learning into visible progress.', openWorkspace: 'Workspace',
-      share: 'Share learning home', editName: 'Edit name', overview: 'Learning overview', activeCourses: 'Courses in progress', studiedTopics: 'Topics studied', masteredTopics: 'Review checks passed',
+      share: 'Share Card', editName: 'Profile & Portrait', overview: 'Learning overview', activeCourses: 'Courses in progress', studiedTopics: 'Topics studied', masteredTopics: 'Review checks passed',
       loading: 'Gathering your learning progress…', retry: 'Try again', loadError: 'Your learning home could not be updated. Please try again.', refreshed: 'Learning home updated.',
       courseBusy: 'The current conversation is still running. You can switch courses when it finishes.',
       startLearning: 'Start learning', next: 'PICK UP WHERE YOU LEFT OFF', begin: 'A PLACE TO BEGIN', continue: 'Continue', openCourse: 'Open course',
@@ -48,9 +56,13 @@
       skillsStart: 'Explore the Python course', showMore: 'Show more areas', showLess: 'Show fewer areas', extraSkills: '{n} more mastered topics',
       footer: 'Materials · Practice · Progress · Your knowledge network', project: 'Project home ↗',
       close: 'Close', nickname: 'What should we call you?', saveName: 'Save name', savingName: 'Saving…', nameError: 'Enter a name of 1–20 characters.', saveError: 'Your name could not be saved. Please try again.', nameSaved: 'Name updated.',
-      shareTitle: 'Share how far you have come', shareNote: 'Pick a few courses for your learning card.', selectCourses: 'Courses to show (up to 4)', showNickname: 'Show my name',
-      shareHint: 'The image includes a project link and QR code so friends can try EduPilot.', generating: 'Creating your learning card…', previewAlt: 'Learning card preview', systemShare: 'Share', saveImage: 'Save image',
+      shareTitle: 'Design & Share Your Learning Card', bgTheme: 'Theme & Background', uploadBg: 'Upload background photo', clearBg: 'Remove photo',
+      scrimLabel: 'Text overlay:', scrimDark: 'Dark scrim', scrimLight: 'Light frost',
+      aspectLabel: 'Layout', aspectPortrait: 'Portrait Poster', aspectLandscape: 'Landscape Card', mottoLabel: 'Card Motto (optional)',
+      selectCourses: 'Courses to show (up to 4)', showNickname: 'Show my name',
+      shareHint: 'Exports a crisp PNG card with a project QR code ready to share.', generating: 'Creating your learning card…', previewAlt: 'Learning card preview', systemShare: 'Share', saveImage: 'Save HD PNG',
       selectOne: 'Select at least one course.', shareError: 'The image could not be created. Please try again.', shareLimit: 'Choose up to 4 courses.', saved: 'Your image is ready to save.', shareSheetTitle: 'My EduPilot learning card', shareText: 'Turn your materials into courses. Build visible learning progress with me.', nativeError: 'Sharing could not be completed. You can save the image and share it.',
+      bgTooLarge: 'Unsupported image format. Choose PNG, JPG, or WebP.',
     },
   };
   const language = () => window.eduLanguage?.() === 'en' ? 'en' : 'zh';
@@ -67,6 +79,7 @@
     for (const attr of ['aria', 'alt']) document.querySelectorAll('[data-home-' + attr + ']').forEach(el => el.setAttribute(attr === 'aria' ? 'aria-label' : 'alt', tr(el.getAttribute('data-home-' + attr))));
     $('homeSearch').placeholder = tr('searchCourses');
     $('homeLanguage').textContent = language() === 'en' ? '中文' : 'EN';
+    renderShareThemes();
     window.applySettings?.();
   }
   async function request(url, options = {}) {
@@ -86,6 +99,52 @@
     $('homeNativeShare').disabled = true;
     $('homeShareStatus').textContent = '';
   }
+  async function buildGuestHomeData() {
+    const res = await (window.eduFetch || fetch)('/api/guest/catalog?lang=' + language());
+    if (!res.ok) throw Object.assign(new Error('guest_failed'), { status: res.status });
+    const cat = await res.json();
+    let guestState = {};
+    try { guestState = JSON.parse(localStorage.getItem('edupilot_guest_state_v1') || '{}') || {}; } catch (_) {}
+    const course = cat.course;
+    const kps = [];
+    for (const ch of course?.chapters || []) {
+      for (const kp of ch.knowledgePoints || []) kps.push(kp);
+    }
+    const localKps = guestState.courseLearning?.[course.id]?.kps || {};
+    let studiedTopics = 0;
+    let masteredTopics = 0;
+    let firstUnfinished = null;
+    for (const kp of kps) {
+      const rec = localKps[kp.id];
+      if (rec && rec.phase && rec.phase !== 'not_started') studiedTopics += 1;
+      if (rec && rec.phase === 'mastered') masteredTopics += 1;
+      else if (!firstUnfinished) firstUnfinished = kp;
+    }
+    const courseCard = {
+      id: course.id,
+      title: course.title,
+      description: course.description,
+      source: 'builtin',
+      chapterCount: (course.chapters || []).length,
+      totalTopics: kps.length,
+      studiedTopics,
+      masteredTopics,
+      dueCount: 0,
+      status: masteredTopics === kps.length && kps.length ? 'completed' : (studiedTopics > 0 ? 'learning' : 'not_started'),
+      nextTopic: firstUnfinished
+        ? { title: firstUnfinished.title, href: '/?course=' + encodeURIComponent(course.id) + '&kp=' + encodeURIComponent(firstUnfinished.id) }
+        : (kps[0] ? { title: kps[0].title, href: '/?course=' + encodeURIComponent(course.id) + '&kp=' + encodeURIComponent(kps[0].id) } : null),
+      href: '/?course=' + encodeURIComponent(course.id),
+    };
+    return {
+      ok: true,
+      guestMode: true,
+      profile: guestState.profile || { nickname: language() === 'en' ? 'Guest' : '体验用户', avatar: 'mist', bio: '' },
+      summary: { activeCourses: studiedTopics > 0 ? 1 : 0, studiedTopics, masteredTopics, completedCourses: courseCard.status === 'completed' ? 1 : 0 },
+      courses: [courseCard],
+      domains: [],
+    };
+  }
   async function load() {
     if (!state.active) return;
     const revision = ++state.revision;
@@ -102,8 +161,13 @@
       let data;
       try { data = await request(url, { signal: controller.signal }); }
       catch (error) {
-        if (error.status !== 409 || controller.signal.aborted) throw error;
-        data = await request(url, { signal: controller.signal });
+        if (error.status === 401) {
+          data = await buildGuestHomeData();
+        } else if (error.status !== 409 || controller.signal.aborted) {
+          throw error;
+        } else {
+          data = await request(url, { signal: controller.signal });
+        }
       }
       if (revision !== state.revision || !state.active) return;
       state.data = data;
@@ -133,8 +197,17 @@
   function render() {
     const data = state.data;
     const name = data.profile?.nickname || '';
+    const bio = data.profile?.bio || '';
     $('homeGreeting').textContent = name ? tr('greeting', { name }) : tr('myHome');
-    $('homeAvatar').textContent = [...name][0] || (language() === 'en' ? 'L' : '学');
+    if ($('homeBio')) {
+      $('homeBio').textContent = bio;
+      $('homeBio').hidden = !bio;
+    }
+    if (window.renderEduAvatarHtml) {
+      $('homeAvatar').innerHTML = window.renderEduAvatarHtml(data.profile, language() === 'en' ? 'L' : '学');
+    } else {
+      $('homeAvatar').textContent = [...name][0] || (language() === 'en' ? 'L' : '学');
+    }
     $('homeActiveCourses').textContent = number(data.summary.activeCourses);
     $('homeStudied').textContent = number(data.summary.studiedTopics);
     $('homeMastered').textContent = number(data.summary.masteredTopics);
@@ -208,6 +281,65 @@
     $('homeMoreSkills').hidden = domains.length <= 6;
     $('homeMoreSkills').textContent = tr(state.moreSkills ? 'showLess' : 'showMore');
   }
+
+  function renderShareThemes() {
+    const host = $('homeShareThemes');
+    if (!host || !window.EduHomeShare?.THEMES) return;
+    const isEn = language() === 'en';
+    const items = window.EduHomeShare.THEMES.map((t) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'share-theme-swatch';
+      btn.setAttribute('aria-pressed', String(!state.customBgDataUrl && state.shareTheme === t.id));
+      const chip = document.createElement('span');
+      chip.className = 'share-theme-chip';
+      chip.style.background = t.swatch;
+      const lbl = document.createElement('span');
+      lbl.className = 'share-theme-name';
+      lbl.textContent = isEn ? t.nameEn : t.nameZh;
+      btn.append(chip, lbl);
+      btn.addEventListener('click', () => {
+        state.shareTheme = t.id;
+        state.customBgDataUrl = '';
+        updateCustomBgControls();
+        renderShareThemes();
+        renderShare();
+      });
+      return btn;
+    });
+    host.replaceChildren(...items);
+  }
+
+  function updateCustomBgControls() {
+    const hasCustom = !!state.customBgDataUrl;
+    $('homeBgClearBtn')?.classList.toggle('hidden', !hasCustom);
+    $('homeScrimRow')?.classList.toggle('hidden', !hasCustom);
+    $('homeScrimDark')?.setAttribute('aria-pressed', String(state.customScrim !== 'light'));
+    $('homeScrimLight')?.setAttribute('aria-pressed', String(state.customScrim === 'light'));
+  }
+
+  function resizeBackgroundFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error(tr('bgTooLarge')));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error(tr('bgTooLarge')));
+        img.onload = () => {
+          const maxSide = 1600;
+          const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.88));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function shareError(text, retry = false) { $('homeShareError').textContent = text; $('homeShareError').hidden = !text; $('homeShareRetry').hidden = !retry; }
   function renderShareChoices() {
     const rows = state.data.courses.map(course => {
@@ -230,7 +362,16 @@
     $('homeShareLoading').hidden = false;
     const revision = state.shareRevision;
     try {
-      const snapshot = window.EduHomeShare.buildSnapshot(state.data, { courseIds: [...state.shareIds], showName: $('homeShowName').checked, lang: language() });
+      const snapshot = window.EduHomeShare.buildSnapshot(state.data, {
+        courseIds: [...state.shareIds],
+        showName: $('homeShowName').checked,
+        lang: language(),
+        theme: state.shareTheme,
+        aspect: state.shareAspect,
+        motto: state.shareMotto,
+        customBgDataUrl: state.customBgDataUrl,
+        customScrim: state.customScrim,
+      });
       const result = await window.EduHomeShare.render(snapshot);
       if (revision !== state.shareRevision || !$('homeShareDialog').open) return;
       state.shareResult = result;
@@ -241,7 +382,7 @@
       $('homeDownload').disabled = false;
       const file = new File([result.blob], result.filename, { type: 'image/png' });
       let supported = false;
-      try { supported = typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] }); } catch (_) { /* PNG download is always available. */ }
+      try { supported = typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] }); } catch (_) {}
       $('homeNativeShare').hidden = !supported;
       $('homeNativeShare').disabled = !supported;
     } catch (_) {
@@ -254,12 +395,50 @@
     const started = state.data.courses.filter(course => course.studiedTopics > 0 || course.masteredTopics > 0);
     state.shareIds = new Set((started.length ? started : state.data.courses).slice(0, 4).map(course => course.id));
     $('homeShowName').checked = true;
+    if (!state.shareMotto && state.data.profile?.bio) state.shareMotto = state.data.profile.bio;
+    if ($('homeShareMotto')) $('homeShareMotto').value = state.shareMotto;
+    renderShareThemes();
+    updateCustomBgControls();
     renderShareChoices(); $('homeShareDialog').showModal();
-    // Re-read progress so a newly opened card never starts with an old cached view.
     await load();
   }
   $('homeShare').addEventListener('click', openShare);
   $('homeShowName').addEventListener('change', renderShare);
+  $('homeShareAspect')?.querySelectorAll('[data-aspect]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.shareAspect = btn.dataset.aspect === 'landscape' ? 'landscape' : 'portrait';
+      $('homeShareAspect').querySelectorAll('[data-aspect]').forEach((x) => x.setAttribute('aria-pressed', String(x === btn)));
+      renderShare();
+    });
+  });
+  let mottoTimer = null;
+  $('homeShareMotto')?.addEventListener('input', () => {
+    state.shareMotto = $('homeShareMotto').value.trim().slice(0, 48);
+    clearTimeout(mottoTimer);
+    mottoTimer = setTimeout(() => { if ($('homeShareDialog').open) renderShare(); }, 280);
+  });
+  $('homeBgUploadBtn')?.addEventListener('click', () => $('homeBgFile')?.click());
+  $('homeBgFile')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      state.customBgDataUrl = await resizeBackgroundFile(file);
+      updateCustomBgControls();
+      renderShareThemes();
+      renderShare();
+    } catch (err) {
+      shareError(err.message || tr('bgTooLarge'));
+    }
+  });
+  $('homeBgClearBtn')?.addEventListener('click', () => {
+    state.customBgDataUrl = '';
+    updateCustomBgControls();
+    renderShareThemes();
+    renderShare();
+  });
+  $('homeScrimDark')?.addEventListener('click', () => { state.customScrim = 'dark'; updateCustomBgControls(); renderShare(); });
+  $('homeScrimLight')?.addEventListener('click', () => { state.customScrim = 'light'; updateCustomBgControls(); renderShare(); });
   $('homeShareRetry').addEventListener('click', () => state.fresh ? renderShare() : load());
   $('homeShareDialog').addEventListener('close', clearShareResult);
   $('homeDownload').addEventListener('click', () => {
@@ -276,6 +455,10 @@
     catch (error) { if (error.name !== 'AbortError') shareError(tr('nativeError')); }
   });
   $('homeEditName').addEventListener('click', () => {
+    if (window.parent !== window && new URLSearchParams(location.search).get('embedded') === '1') {
+      window.parent.postMessage({ type: 'edupilot:edit-profile' }, location.origin);
+      return;
+    }
     $('homeNameInput').value = state.data?.profile?.nickname || ''; $('homeNameError').hidden = true;
     $('homeNameDialog').showModal(); $('homeNameInput').focus();
   });
@@ -284,7 +467,7 @@
     if (!nickname || nickname.length > 20) { $('homeNameError').textContent = tr('nameError'); $('homeNameError').hidden = false; return; }
     $('homeNameSave').disabled = true; $('homeNameSave').textContent = tr('savingName');
     try {
-      await request('/api/profile', { method: 'POST', body: JSON.stringify({ uid, nickname, avatar: state.data?.profile?.avatar || 'edupilot' }) });
+      await request('/api/profile', { method: 'POST', body: JSON.stringify({ uid, nickname, avatar: state.data?.profile?.avatar || 'mist' }) });
       $('homeNameDialog').close();
       if (window.parent !== window) window.parent.postMessage({ type: 'edupilot:profile-updated' }, location.origin);
       await load(); announce(tr('nameSaved'));
@@ -306,12 +489,15 @@
   window.addEventListener('edu:navigation-status', event => {
     if (event.detail?.code === 'course_busy') { $('homeNavigationNotice').textContent = tr('courseBusy'); $('homeNavigationNotice').hidden = false; }
   });
-  window.addEventListener('edu:activate', event => {
-    state.active = event.detail?.active !== false;
-    if (state.active) { $('homeNavigationNotice').hidden = true; window.applySettings?.(); load(); }
-    else { state.revision++; state.controller?.abort(); clearShareResult(); for (const dialog of document.querySelectorAll('.home-dialog[open]')) dialog.close(); }
+  window.addEventListener('edu:view-state', event => {
+    const active = event.detail?.active !== false; state.active = active;
+    if (!active) { state.controller?.abort(); return; }
+    if (!state.data && !state.loading) load();
   });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.active) load(); });
-  window.addEventListener('pagehide', () => { state.revision++; state.controller?.abort(); clearShareResult(); });
+  window.addEventListener('storage', event => { if (event.key === 'eduowl_course' && state.data) renderNext(); });
+  window.addEventListener('message', event => {
+    if (event.origin === location.origin && event.data?.type === 'edupilot:profile-updated') load();
+  });
+  window.addEventListener('pagehide', clearShareResult);
   localize(); load();
 })();

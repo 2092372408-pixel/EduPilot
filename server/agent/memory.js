@@ -339,7 +339,7 @@ function recordPainPoints(session, turn, userMessage, context) {
 const PAIN_SIGNALS = /为什么|哪里|错|不对|不懂|不会|卡住|怎么改|帮我看|报错|error|exception/i;
 
 // Cheap candidate gate, not a fact classifier: the model still verifies stability and source.
-const PERSONAL_SIGNAL = /我[\s\S]{0,100}(?:喜欢|偏好|习惯|目标|计划|希望|打算|是|从未|没有学过|不懂|不会|困难|混淆|总是|经常|需要)|(?:以后|今后)[\s\S]{0,60}(?:讲解|学习|解释)|(?:请|帮我)记住|\b(?:I\s+(?:am|prefer|like|dislike|want|plan|hope|need|keep|struggle|have|learn|study|work|teach|often|usually|always|find|don't|do not|no longer)|my\s+(?:goal|background|preference|difficulty|learning|study|schedule)|remember\s+(?:this|my))\b/i;
+const PERSONAL_SIGNAL = /我[\s\S]{0,100}(?:喜欢|偏好|习惯|目标|计划|希望|打算|是|从未|没有学过|不懂|不会|困难|混淆|总是|经常|需要)|(?:以后|今后)[\s\S]{0,60}(?:讲解|学习|解释)|(?:请|帮我)记住|\b(?:I\s+(?:[a-z']+\s+){0,2}(?:am|prefer|like|dislike|want|plan|hope|need|keep|struggle|confuse|have|learn|study|work|teach|find|don't|do not|no longer)|my\s+(?:goal|background|preference|difficulty|learning|study|schedule)|recurring\s+difficulty|remember\s+(?:this|my))\b/i;
 const SENSITIVE = /(?:api[ _-]?key|password|密码|密钥|凭据|access[ _-]?token|secret[ _-]?key)|\b(?:sk-[\w-]{12,}|TEST_ONLY_CREDENTIAL_[\w]+)\b/i;
 function boundedMessage(value, limit = 1200) {
   const text = String(value || '');
@@ -545,6 +545,9 @@ async function upkeep(session, turn, userMessage, context) {
     store.enqueueDreaming(session.id);
     await maybeExtractMemories(session);
     await maybeSummarize(session);
+    try {
+      require('./learner-profile').updatePortraitAfterTurn(session.id, session, turn, userMessage);
+    } catch (_) {}
     if (newLearningEvents > 0 || turnCountOf(session) % 3 === 0) memoryWiki.sync(session.id);
   } catch (e) {
     execution.throwIfAborted();

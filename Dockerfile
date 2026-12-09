@@ -49,6 +49,6 @@ VOLUME ["/app/data"]
 EXPOSE 8787
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD node -e "const t=process.env.EDUOWL_AUTH_TOKEN; fetch('http://127.0.0.1:8787/api/health',{headers:t?{Authorization:'Bearer '+t}:{}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "const t=process.env.EDUOWL_ADMIN_TOKEN||process.env.EDUOWL_AUTH_TOKEN; fetch('http://127.0.0.1:8787/api/health',{headers:t?{Authorization:'Bearer '+t}:{}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-CMD ["node", "server/index.js"]
+CMD ["sh", "-c", "umask 077; exec node server/index.js"]

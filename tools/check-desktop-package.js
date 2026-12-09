@@ -176,7 +176,7 @@ async function nativeCheck() {
       })()`);
       if (embedded) {
         assert.equal(await view("document.getElementById('workspaceTitle').textContent"), lang === 'en' ? 'Learning home' : '学习主页');
-        assert.equal(await view("(()=>{const nav=document.querySelector('.workspace-nav');return nav.scrollWidth>nav.clientWidth})()"), false, 'workspace navigation is clipped');
+        assert.equal(await view("(()=>{const nav=document.querySelector('.workspace-nav, .rail-nav');return !nav || nav.scrollWidth>nav.clientWidth})()"), false, 'workspace navigation is clipped');
       }
     };
     const openHomeShare = async () => {

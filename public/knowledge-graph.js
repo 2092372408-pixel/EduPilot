@@ -8,7 +8,7 @@
   const courseId = params.get('course') || localStorage.getItem('eduowl_course') || 'python-intro';
   const sessionId = uid + '@' + courseId;
   const lang = () => window.eduLanguage?.() === 'en' ? 'en' : 'zh';
-  const state = { graph: null, selected: params.get('node'), view: 'graph', zoom: 1, busy: false, loading: false, revision: 0, controller: null, active: true, noteDrafts: new Map() };
+  const state = { graph: null, guestMode: false, selected: params.get('node'), view: 'graph', zoom: 1, busy: false, loading: false, revision: 0, controller: null, active: true, noteDrafts: new Map() };
   const words = {
     zh: {
       brand: '连接知识，找到下一步', back: '返回对话', eyebrow: 'YOUR LEARNING MAP', title: '个人知识图谱',
@@ -84,9 +84,40 @@
     try { result = await response.json(); } catch (_) { throw new Error(tr('operationError')); }
     if (!response.ok || result.ok === false) {
       const code = result.code || result.error;
-      throw new Error(words[lang()][code] || tr('operationError'));
+      const err = new Error(words[lang()][code] || tr('operationError'));
+      err.status = response.status;
+      throw err;
     }
     return result;
+  }
+  function loadGuestState() {
+    try { return JSON.parse(localStorage.getItem('edupilot_guest_state_v1') || '{}') || {}; } catch (_) { return {}; }
+  }
+  function saveGuestState(st) {
+    st.updatedAt = new Date().toISOString();
+    localStorage.setItem('edupilot_guest_state_v1', JSON.stringify(st));
+  }
+  async function loadGuestGraph() {
+    const res = await (window.eduFetch || fetch)('/api/guest/catalog?lang=' + lang());
+    if (!res.ok) throw new Error(tr('loadError'));
+    const cat = await res.json();
+    const guest = loadGuestState();
+    const g = cat.graph;
+    for (const n of g.nodes || []) {
+      if (n.kind !== 'concept') continue;
+      n.href = '/?course=' + encodeURIComponent(n.courseId) + '&kp=' + encodeURIComponent(n.kpId);
+      n.practiceHref = '/learning-lab.html?course=' + encodeURIComponent(n.courseId);
+      n.note = guest.notes?.[n.id]?.text || '';
+      n.progress = {
+        status: 'not_started', quizTotal: 0, quizCorrect: 0, codingAttempts: 0, codingCorrect: 0,
+        independentChecks: 0, reviewPassed: false, evidenceRuleVersions: [],
+      };
+    }
+    for (const l of guest.links || []) {
+      g.edges.push({ ...l, editable: true, confirmed: true, provenance: 'personal' });
+    }
+    g.summary.personalLinks = (guest.links || []).length;
+    return g;
   }
   async function load() {
     if (state.busy) return;
@@ -99,7 +130,18 @@
     showError('');
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
-      const graph = await request('/api/knowledge-graph?sessionId=' + encodeURIComponent(sessionId) + '&lang=' + lang(), { signal: controller.signal });
+      let graph;
+      try {
+        graph = await request('/api/knowledge-graph?sessionId=' + encodeURIComponent(sessionId) + '&lang=' + lang(), { signal: controller.signal });
+        state.guestMode = false;
+      } catch (err) {
+        if (err.status === 401) {
+          graph = await loadGuestGraph();
+          state.guestMode = true;
+        } else {
+          throw err;
+        }
+      }
       if (revision !== state.revision) return;
       state.graph = graph;
       if (!selected()) state.selected = null;
@@ -165,54 +207,109 @@
       graph.append(svg('text', { x: 500, y: 220, 'text-anchor': 'middle', fill: '#7b8773', 'font-size': 15 }, tr('noMatch'))); return;
     }
     const definitions = svg('defs');
-    const marker = svg('marker', { id: 'kgArrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 5, markerHeight: 5, orient: 'auto-start-reverse' });
-    marker.append(svg('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: '#91ad87' })); definitions.append(marker); graph.append(definitions);
+    const marker = svg('marker', { id: 'kgArrow', viewBox: '0 0 10 10', refX: 8.5, refY: 5, markerWidth: 5.5, markerHeight: 5.5, orient: 'auto-start-reverse' });
+    marker.append(svg('path', { d: 'M 1 1.5 L 9 5 L 1 8.5', fill: 'none', stroke: '#5d7c66', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    const markerActive = svg('marker', { id: 'kgArrowActive', viewBox: '0 0 10 10', refX: 8.5, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' });
+    markerActive.append(svg('path', { d: 'M 1 1.5 L 9 5 L 1 8.5', fill: 'none', stroke: '#253b2e', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    definitions.append(marker, markerActive);
+    graph.append(definitions);
+
     const positions = new Map(), allNodes = new Map(state.graph.nodes.map(n => [n.id, n]));
-    let y = 55;
+    const courseCounts = new Map();
+    let y = 48;
     for (const course of state.graph.courses) {
       const group = visible.filter(n => n.courseId === course.id); if (!group.length) continue;
+      courseCounts.set(course.id, group.length);
       const start = y;
       for (const chapterId of [...new Set(group.map(n => n.parent))]) {
         const members = group.filter(n => n.parent === chapterId), chapterStart = y;
-        for (const node of members) { positions.set(node.id, { x: 620, y, kind: 'concept' }); y += 72; }
-        positions.set(chapterId, { x: 320, y: (chapterStart + y - 72) / 2, kind: 'chapter' }); y += 20;
+        for (const node of members) { positions.set(node.id, { x: 520, y, kind: 'concept' }); y += 68; }
+        positions.set(chapterId, { x: 262, y: (chapterStart + y - 68) / 2, kind: 'chapter' });
+        y += 22;
       }
       const firstChapter = allNodes.get(group[0].parent);
-      if (firstChapter) positions.set(firstChapter.parent, { x: 95, y: (start + y - 92) / 2, kind: 'course' });
-      y += 45;
+      if (firstChapter) positions.set(firstChapter.parent, { x: 28, y: (start + y - 90) / 2, kind: 'course', count: group.length });
+      y += 40;
     }
-    const height = Math.max(500, y);
+    const height = Math.max(520, y + 16);
     graph.setAttribute('viewBox', `0 0 1000 ${height}`); graph.setAttribute('height', height * state.zoom); graph.style.width = (state.zoom * 100) + '%';
+
+    const edgesLayer = svg('g', { class: 'kg-edges-layer' });
+    const nodesLayer = svg('g', { class: 'kg-nodes-layer' });
+    graph.append(edgesLayer, nodesLayer);
+
+    const renderedEdges = [];
     for (const edge of state.graph.edges) {
       const a = positions.get(edge.source), b = positions.get(edge.target); if (!a || !b) continue;
       let d;
       if (edge.relation === 'contains') {
-        const fromX = a.x + (a.kind === 'course' ? 22 : 10), toX = b.kind === 'concept' ? 490 : b.x - 10;
-        d = `M ${fromX} ${a.y} C ${(fromX + toX) / 2} ${a.y}, ${(fromX + toX) / 2} ${b.y}, ${toX} ${b.y}`;
+        const fromX = a.kind === 'course' ? a.x + 174 : a.x + 190;
+        const toX = b.kind === 'concept' ? b.x : b.x;
+        const mid = fromX + (toX - fromX) * 0.52;
+        d = `M ${fromX} ${a.y} C ${mid} ${a.y}, ${mid} ${b.y}, ${toX} ${b.y}`;
       } else {
-        const bow = Math.min(995, 825 + Math.abs(a.y - b.y) * .16);
-        d = `M 798 ${a.y + 9} C ${bow} ${a.y + 9}, ${bow} ${b.y - 9}, 798 ${b.y - 9}`;
+        const rightEdge = 804;
+        const span = Math.abs(a.y - b.y);
+        const bow = Math.min(972, rightEdge + 36 + span * 0.22);
+        d = `M ${rightEdge} ${a.y + 8} C ${bow} ${a.y + 8}, ${bow} ${b.y - 8}, ${rightEdge} ${b.y - 8}`;
       }
+      const isSelected = edge.source === state.selected || edge.target === state.selected;
       const line = svg('path', { d, class: 'kg-edge', 'data-relation': edge.relation,
-        'data-selected': edge.source === state.selected || edge.target === state.selected });
-      if (edge.relation === 'prerequisite') line.setAttribute('marker-end', 'url(#kgArrow)');
-      line.append(svg('title', {}, edge.note || tr('outlineSource'))); graph.append(line);
+        'data-source': edge.source, 'data-target': edge.target, 'data-selected': isSelected });
+      if (edge.relation === 'prerequisite') line.setAttribute('marker-end', isSelected ? 'url(#kgArrowActive)' : 'url(#kgArrow)');
+      line.append(svg('title', {}, edge.note || tr('outlineSource')));
+      edgesLayer.append(line);
+      renderedEdges.push(line);
     }
+
+    const setHoverFocus = (focusId) => {
+      const activeId = focusId || state.selected;
+      graph.classList.toggle('has-focus', Boolean(activeId));
+      for (const line of renderedEdges) {
+        const connected = Boolean(activeId) && (line.dataset.source === activeId || line.dataset.target === activeId);
+        line.setAttribute('data-selected', connected);
+        if (line.dataset.relation === 'prerequisite') {
+          line.setAttribute('marker-end', connected ? 'url(#kgArrowActive)' : 'url(#kgArrow)');
+        }
+      }
+    };
+    if (state.selected) graph.classList.add('has-focus');
+
+    const statusAccent = { not_started: '#d4d4d8', practicing: '#2563eb', review_passed: '#15803d', review_due: '#b45309' };
+    const trim = (text, max) => { const chars = [...String(text || '')]; return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : text; };
+
     for (const [id, p] of positions) {
       const node = allNodes.get(id); if (!node) continue;
       const group = svg('g', { class: 'kg-node', 'data-kind': node.kind, transform: `translate(${p.x} ${p.y})` });
       group.append(svg('title', {}, node.title));
       if (node.kind === 'concept') {
-        group.setAttribute('data-status', node.progress.status); group.setAttribute('role', 'button'); group.setAttribute('tabindex', '0');
-        group.setAttribute('aria-pressed', node.id === state.selected); group.setAttribute('aria-label', node.title + ', ' + tr(node.progress.status));
-        group.append(svg('rect', { x: -130, y: -24, width: 308, height: 48, rx: 8 }));
-        const title = [...node.title]; group.append(svg('text', { x: -114, y: 4 }, title.length > 29 ? title.slice(0, 28).join('') + '…' : node.title));
-        group.addEventListener('click', () => select(id)); group.addEventListener('keydown', event => { if (['Enter', ' '].includes(event.key)) { event.preventDefault(); select(id); } });
+        const st = node.progress.status;
+        group.setAttribute('data-status', st); group.setAttribute('role', 'button'); group.setAttribute('tabindex', '0');
+        group.setAttribute('aria-pressed', node.id === state.selected); group.setAttribute('aria-label', node.title + ', ' + tr(st));
+        group.append(svg('rect', { class: 'kg-card', x: 0, y: -26, width: 284, height: 52, rx: 3 }));
+        group.append(svg('rect', { class: 'kg-stripe', x: 0, y: -26, width: 3.5, height: 52, rx: 1, fill: statusAccent[st] || '#c1c7be' }));
+        group.append(svg('circle', { class: 'kg-port', cx: 0, cy: 0, r: 2.5 }));
+        group.append(svg('circle', { class: 'kg-port', cx: 284, cy: 0, r: 2.5 }));
+        group.append(svg('text', { class: 'kg-title', x: 14, y: -4 }, trim(node.title, 22)));
+        const metaText = tr(st) + (node.note ? ' · ' + tr('myNote') : '');
+        group.append(svg('text', { class: 'kg-meta', x: 14, y: 14 }, trim(metaText, 28)));
+        group.addEventListener('click', () => select(id));
+        group.addEventListener('mouseenter', () => setHoverFocus(id));
+        group.addEventListener('mouseleave', () => setHoverFocus(null));
+        group.addEventListener('keydown', event => { if (['Enter', ' '].includes(event.key)) { event.preventDefault(); select(id); } });
+      } else if (node.kind === 'chapter') {
+        group.append(svg('rect', { class: 'kg-chapter-card', x: 0, y: -19, width: 190, height: 38, rx: 3 }));
+        group.append(svg('circle', { class: 'kg-port', cx: 0, cy: 0, r: 2 }));
+        group.append(svg('circle', { class: 'kg-port', cx: 190, cy: 0, r: 2 }));
+        group.append(svg('text', { class: 'kg-chapter-title', x: 12, y: 4 }, trim(node.title, 15)));
       } else {
-        group.append(svg('circle', { r: node.kind === 'course' ? 22 : 9 }));
-        const title = [...node.title]; group.append(svg('text', { x: 0, y: node.kind === 'course' ? 42 : 29, 'text-anchor': 'middle' }, title.length > 20 ? title.slice(0, 19).join('') + '…' : node.title));
+        group.append(svg('rect', { class: 'kg-course-card', x: 0, y: -28, width: 174, height: 56, rx: 3 }));
+        group.append(svg('rect', { x: 0, y: -28, width: 3.5, height: 56, rx: 1, fill: '#111111' }));
+        group.append(svg('circle', { class: 'kg-port', cx: 174, cy: 0, r: 2.5 }));
+        group.append(svg('text', { class: 'kg-course-title', x: 14, y: -4 }, trim(node.title, 12)));
+        group.append(svg('text', { class: 'kg-course-sub', x: 14, y: 14 }, `${p.count || 0} ${tr('concepts')}`));
       }
-      graph.append(group);
+      nodesLayer.append(group);
     }
   }
   function renderList(nodes) {
@@ -272,6 +369,29 @@
     state.busy = true; showError(''); announce(tr('saving'));
     document.querySelectorAll('.kg-form button,.kg-connection button,#kgRefresh').forEach(b => { b.disabled = true; });
     try {
+      if (state.guestMode) {
+        const guest = loadGuestState();
+        if (!guest.notes) guest.notes = {};
+        if (!Array.isArray(guest.links)) guest.links = [];
+        if (url === '/api/knowledge-graph/notes') {
+          guest.notes[body.nodeId] = { nodeId: body.nodeId, courseId: String(body.nodeId).split(':')[0], text: String(body.text || ''), updatedAt: Date.now() };
+          saveGuestState(guest);
+          state.noteDrafts.delete(body.nodeId);
+        } else if (url === '/api/knowledge-graph/links' && method === 'POST') {
+          if (body.source === body.target || !body.target) throw new Error(tr('invalid_relation'));
+          const id = `guest-${body.source}->${body.target}:${body.relation || 'related'}`;
+          const entry = { id, source: body.source, target: body.target, relation: body.relation || 'related', note: String(body.note || ''), updatedAt: Date.now() };
+          const idx = guest.links.findIndex(l => l.id === id);
+          if (idx >= 0) guest.links[idx] = entry; else guest.links.push(entry);
+          saveGuestState(guest);
+        } else if (url.startsWith('/api/knowledge-graph/links/') && method === 'DELETE') {
+          const id = decodeURIComponent(url.slice('/api/knowledge-graph/links/'.length));
+          guest.links = guest.links.filter(l => l.id !== id);
+          saveGuestState(guest);
+        }
+        announce(tr(message)); state.busy = false; await load();
+        return;
+      }
       await request(url, { method, body: JSON.stringify({ sessionId, ...body }) });
       if (message === 'savedNote') state.noteDrafts.delete(body.nodeId);
       announce(tr(message)); state.busy = false; await load();

@@ -10,48 +10,50 @@
 <title data-ui="EduPilot · 学习报告">EduPilot · 学习报告</title>
 <link rel="stylesheet" href="/style.css?v=49" />
 <style>
-body { margin: 0; background: var(--bg, #f7f7f7); color: var(--text, #222); font: 14px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
-.report-head { display: flex; align-items: center; gap: 14px; padding: 14px 22px; background: #fff; border-bottom: 1px solid var(--border, #e5e5ea); position: sticky; top: 0; z-index: 5; }
-.report-head h1 { font-size: 17px; margin: 0; }
-.report-head .sub { color: #707070; font-size: 12.5px; }
+body { margin: 0; background: var(--bg, #f6f7f4); color: var(--text, #1f2421); font: 14px/1.6 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.report-head { display: flex; align-items: center; gap: 12px; padding: 14px 24px; background: var(--panel, #fff); border-bottom: 1px solid var(--border, #e5e7e1); position: sticky; top: 0; z-index: 5; }
+body.app-embedded .report-head { position: static; max-width: 960px; margin: 0 auto; padding: 26px 24px 0; background: transparent; border-bottom: 0; }
+.report-head h1 { font-size: 18px; font-weight: 600; margin: 0; }
+.report-head .sub { color: var(--text-2, #666e67); font-size: 12.5px; }
 .report-head .spacer { flex: 1; }
-.rp-btn { font: inherit; font-size: 12.5px; padding: 6px 12px; border: 1px solid var(--border, #e5e5ea); border-radius: 8px; background: #fff; cursor: pointer; color: inherit; text-decoration: none; }
-.rp-btn:hover { border-color: #6155d9; color: #6155d9; }
-.report-body { max-width: 1080px; margin: 0 auto; padding: 18px 20px 60px; display: flex; flex-direction: column; gap: 18px; }
-.rp-card { background: #fff; border: 1px solid var(--border, #e5e5ea); border-radius: 12px; padding: 16px 18px; }
-.rp-card h2 { font-size: 14.5px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
-.rp-card h2 small { color: #737373; font-weight: 400; font-size: 12px; }
-.rp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.rp-stat { background: #f5f3ff; border-radius: 10px; padding: 12px 14px; }
-.rp-stat .num { font-size: 24px; font-weight: 500; }
-.rp-stat .lbl { color: #888; font-size: 12px; }
-.rp-bar { height: 8px; border-radius: 5px; background: #eee; overflow: hidden; margin: 8px 0 4px; }
-.rp-bar i { display: block; height: 100%; background: #6155d9; }
-.rp-bar i.warn { background: #ef9f27; }
-.rp-bar i.done { background: #3b6d11; }
-.course-row { border: 1px solid #eee; border-radius: 10px; padding: 12px 14px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-.course-row .ring-wrap { width: 64px; height: 64px; flex-shrink: 0; }
+.rp-btn { font: inherit; font-size: 12.5px; padding: 6px 12px; border: 1px solid var(--border-strong, #d3d6ce); border-radius: 4px; background: var(--panel, #fff); cursor: pointer; color: var(--text, #171917); text-decoration: none; transition: border-color .12s, background .12s; }
+.rp-btn:hover { border-color: var(--primary, #253b2e); color: var(--primary, #253b2e); background: var(--bg, #f8f8f6); }
+.report-body { max-width: 940px; margin: 0 auto; padding: 20px 24px 56px; display: flex; flex-direction: column; gap: 22px; }
+.rp-card { background: var(--panel, #fff); border: 1px solid var(--border, #e5e6e1); border-radius: 4px; padding: 18px 20px; }
+.rp-card h2 { font-size: 14.5px; font-weight: 600; margin: 0 0 14px; display: flex; align-items: baseline; gap: 8px; }
+.rp-card h2 small { color: var(--text-2, #606760); font-weight: 400; font-size: 12px; }
+.rp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0; border: 1px solid var(--border, #e5e6e1); border-radius: 4px; overflow: hidden; }
+.rp-stat { background: var(--bg, #f8f8f6); border: 0; border-right: 1px solid var(--border, #e5e6e1); border-radius: 0; padding: 12px 14px; }
+.rp-stat:last-child { border-right: 0; }
+.rp-stat .num { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text, #171917); }
+.rp-stat .lbl { color: var(--text-2, #606760); font-size: 11.5px; margin-top: 2px; }
+.rp-bar { height: 4px; border-radius: 0; background: #e8ebe5; overflow: hidden; margin: 8px 0 4px; }
+.rp-bar i { display: block; height: 100%; background: var(--primary, #253b2e); border-radius: 0; }
+.rp-bar i.warn { background: #c58c38; }
+.rp-bar i.done { background: #2c6644; }
+.course-row { border: 1px solid var(--border, #e5e6e1); border-radius: 4px; padding: 14px 16px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; background: #ffffff; }
+.course-row .ring-wrap { width: 60px; height: 60px; flex-shrink: 0; }
 .course-row .info { flex: 1; min-width: 200px; }
-.course-row .info .t { font-weight: 500; }
-.course-row .info .m { color: #888; font-size: 12.5px; margin-top: 2px; }
-.rp-tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 20px; margin-right: 6px; }
-.rp-tag.t-mastered { background: #eaf3de; color: #3b6d11; }
-.rp-tag.t-learning { background: #e9f3ff; color: #3573a8; }
-.rp-tag.t-not_started { background: #f1efef; color: #888; }
-.rp-tag.t-preview, .rp-tag.t-reviewing { background: #eee9ff; color: #7450ad; }
-.mem-item, .mistake-item, .rev-item { border-bottom: 1px dashed #eee; padding: 8px 2px; font-size: 13px; }
+.course-row .info .t { font-weight: 580; font-size: 14.5px; }
+.course-row .info .m { color: var(--text-2, #606760); font-size: 12px; margin-top: 4px; line-height: 1.65; }
+.rp-tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 3px; margin-right: 5px; }
+.rp-tag.t-mastered { background: #eaf2e8; color: #255233; }
+.rp-tag.t-learning { background: #edf2f6; color: #315675; }
+.rp-tag.t-not_started { background: #f2f3ef; color: #6c726b; }
+.rp-tag.t-preview, .rp-tag.t-reviewing { background: #f7f0e4; color: #875e21; }
+.mem-item, .mistake-item, .rev-item { border-bottom: 1px solid #eef0eb; padding: 10px 2px; font-size: 13px; }
 .mem-item:last-child, .mistake-item:last-child, .rev-item:last-child { border-bottom: none; }
-.mem-type { font-size: 11px; padding: 1px 8px; border-radius: 20px; margin-right: 8px; background: #f1f1f1; color: #626262; }
+.mem-type { font-size: 11px; padding: 1px 7px; border-radius: 3px; margin-right: 8px; background: var(--bg, #f8f8f6); color: var(--text-2, #606760); }
 .mistake-q { font-weight: 500; }
 .mistake-a { color: #a32d2d; }
-.mistake-e { color: #888; font-size: 12.5px; margin-top: 2px; }
+.mistake-e { color: var(--text-2, #606760); font-size: 12.5px; margin-top: 2px; }
 .rev-title { font-weight: 500; }
-.rev-meta { color: #999; font-size: 12px; margin-left: 8px; }
-.sec-head { font-weight: 500; margin: 10px 0 6px; color: #555; font-size: 13px; }
-.empty { color: #999; padding: 10px 2px; font-size: 13px; }
-#busy { text-align: center; color: #888; padding: 40px 0; }
-.btn-go { font-size: 12px; padding: 3px 10px; border-radius: 8px; border: 1px solid #6155d9; color: #6155d9; background: #fff; cursor: pointer; margin-left: 8px; }
-.btn-go:hover { background: #f1f1f1; }
+.rev-meta { color: var(--text-2, #606760); font-size: 12px; margin-left: 8px; }
+.sec-head { font-weight: 550; margin: 10px 0 6px; color: var(--text, #171917); font-size: 13px; }
+.empty { color: var(--text-2, #606760); padding: 10px 2px; font-size: 13px; }
+#busy { text-align: center; color: var(--text-2, #606760); padding: 48px 0; }
+.btn-go { font-size: 12px; font-weight: 500; padding: 5px 11px; border-radius: 4px; border: 1px solid var(--border-strong, #d3d6ce); color: var(--primary, #253b2e); background: var(--panel, #fff); cursor: pointer; margin-left: 8px; transition: background .12s, border-color .12s; }
+.btn-go:hover { background: var(--bg, #f8f8f6); border-color: var(--primary, #253b2e); }
 </style>
 </head>
 <body>
@@ -114,16 +116,36 @@ async function loadReport() {
   const request = ++reportRequest;
   const language = eduLanguage();
   let courses = [];
+  let guestCatalog = null;
+  let guestMode = false;
   try {
-    const d = await (await eduFetch('/api/courses?lang=' + language)).json();
-    courses = (d.courses || []).map((c) => ({ id: c.id, title: c.title, dynamic: c.source === 'upload' }));
+    const res = await eduFetch('/api/courses?lang=' + language);
+    if (res.status === 401) {
+      const gRes = await eduFetch('/api/guest/catalog?lang=' + language);
+      if (!gRes.ok) throw new Error('HTTP ' + gRes.status);
+      guestCatalog = await gRes.json();
+      guestMode = true;
+      courses = (guestCatalog.courses || []).map((c) => ({ id: c.id, title: c.title, dynamic: false }));
+    } else {
+      const d = await res.json();
+      courses = (d.courses || []).map((c) => ({ id: c.id, title: c.title, dynamic: c.source === 'upload' }));
+    }
   } catch (e) { if (request === reportRequest) fail(e); return; }
   if (request !== reportRequest) return;
 
   // 并行拉：课程大纲（kp 标题映射，动态课才有两级）+ 会话信息（learning/summary/memories）
   const infos = {};
+  let guestState = {};
+  if (guestMode) {
+    try { guestState = JSON.parse(localStorage.getItem('edupilot_guest_state_v1') || '{}') || {}; } catch (_) {}
+  }
   const courseObjs = await Promise.all(courses.map(async (c) => {
     const obj = { id: c.id, title: c.title, dynamic: c.dynamic, titleMap: {} };
+    if (guestMode && guestCatalog?.course) {
+      (guestCatalog.course.chapters || []).forEach((ch) => (ch.knowledgePoints || []).forEach((k) => { obj.titleMap[k.id] = k.title; }));
+      infos[c.id] = { learning: guestState.courseLearning?.[c.id] || { kps: {} }, messages: [], turnLog: [] };
+      return obj;
+    }
     try {
       const cd = await (await eduFetch('/api/course?sessionId=' + encodeURIComponent(sessionIdFor(c.id)) + '&lang=' + language)).json();
       if (cd && cd.course) {
@@ -197,7 +219,7 @@ function render(r) {
     const sub = c.hasSession
       ? `${ui("对话 ")}${c.activityTurns}${ui(" 轮")}${c.quizTotal ? ui(" · 答题 ") + c.quizCorrect + '/' + c.quizTotal + ui(" 对") : ''}${c.lastActivity ? ui(" · 最近学习 ") + (c.lastDays === 0 ? ui("今天") : c.lastDays === Infinity ? '' : c.lastDays + ui(" 天前")) : ''}`
       : ui("还没开始学这门课");
-    return `${ui("<div class=\"course-row\">\n      <svg role=\"img\" aria-label=\"学习覆盖 ")}${coverage}%" viewBox="0 0 36 36" width="64" height="64"><circle cx="18" cy="18" r="15.9" fill="none" stroke="#eee" stroke-width="3.5"/><circle cx="18" cy="18" r="15.9" fill="none" stroke="#6155d9" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${coverage} ${100 - coverage}" stroke-dashoffset="25"/><text x="18" y="21" text-anchor="middle" font-size="9">${coverage}%</text></svg>
+    return `${ui("<div class=\"course-row\">\n      <svg role=\"img\" aria-label=\"学习覆盖 ")}${coverage}%" viewBox="0 0 36 36" width="60" height="60"><circle cx="18" cy="18" r="15.9" fill="none" stroke="#e6e9e3" stroke-width="3.2"/><circle cx="18" cy="18" r="15.9" fill="none" stroke="#2f4538" stroke-width="3.2" stroke-linecap="round" opacity="${coverage ? 1 : 0}" stroke-dasharray="${coverage} ${100 - coverage}" stroke-dashoffset="25"/><text x="18" y="21" text-anchor="middle" font-size="9" fill="#1f2421">${coverage}%</text></svg>
       <div class="info"><div class="t">${esc(c.title)}${ui("</div>\n      <div class=\"m\">学习覆盖 ")}${c.studied}/${c.totalKps}${ui(" · 已验证掌握 ")}${c.mastered}/${c.totalKps}${ui("</div><div class=\"m\">旅程：")}${cls}</div><div class="m">${nextHint}</div><div class="m">${sub}</div></div>
       <a class="btn-go" href="/?course=${encodeURIComponent(c.courseId)}${ui("\">去学习 →</a></div>")}`;
   }).join('');

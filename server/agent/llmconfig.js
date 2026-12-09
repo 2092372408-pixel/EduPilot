@@ -144,6 +144,31 @@ function normalizeBase(u) {
   return String(u || '').trim().replace(/\/+$/, '');
 }
 
+/** 校验 LLM 服务地址安全边界：仅允许 http/https，拒绝内嵌凭据、CRLF 及云元数据地址（允许本机 localhost 跑 Ollama/vLLM） */
+function validateBaseUrl(baseUrl) {
+  const base = normalizeBase(baseUrl);
+  if (!base) return { ok: false, error: '请填写服务地址（base_url）' };
+  if (/[\r\n\s]/.test(base)) return { ok: false, error: '服务地址格式无效' };
+  let parsed;
+  try { parsed = new URL(base); } catch (_) { return { ok: false, error: '服务地址不是合法的 URL' }; }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { ok: false, error: '服务地址需以 http:// 或 https:// 开头' };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: '服务地址中不应包含用户名或密码' };
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    host === '169.254.169.254' || host.startsWith('169.254.') ||
+    host === '100.100.100.200' ||
+    host === 'metadata.google.internal' || host === 'metadata.azure.internal' ||
+    host === 'fd00:ec2::254' || host === '::ffff:169.254.169.254' || host === '::ffff:a9fe:a9fe'
+  ) {
+    return { ok: false, error: '服务地址指向受保护的元数据网段，已拒绝访问' };
+  }
+  return { ok: true, base };
+}
+
 /** 反查当前 baseUrl 属于哪个平台预设（用户没显式选平台时用） */
 function inferProviderId(baseUrl) {
   const b = normalizeBase(baseUrl);
@@ -222,8 +247,8 @@ function saveConfig(input = {}) {
   const apiKey = input.apiKey === undefined ? undefined : String(input.apiKey).trim();
 
   if (providerId && !PROVIDERS.some((p) => p.id === providerId)) return { ok: false, error: '请选择有效的模型供应商' };
-  if (!baseUrl) return { ok: false, error: '请填写服务地址（base_url）' };
-  if (!/^https?:\/\//i.test(baseUrl)) return { ok: false, error: '服务地址需以 http:// 或 https:// 开头' };
+  const baseCheck = validateBaseUrl(baseUrl);
+  if (!baseCheck.ok) return { ok: false, error: baseCheck.error };
   if (!model) return { ok: false, error: '请选择模型' };
   if (apiKey !== undefined && !apiKey) return { ok: false, error: '请填写 API Key' };
   if (apiKey !== undefined && /[\r\n]/.test(apiKey)) return { ok: false, error: 'API Key 格式无效' };
@@ -282,12 +307,14 @@ async function listModels({ provider, baseUrl, apiKey } = {}) {
   const base = normalizeBase(baseUrl || process.env.LLM_BASE_URL || '');
   const publicCatalog = base === providerOf('openrouter').baseUrl && modelCapabilities.providerKey(provider, base) === 'openrouter';
   const key = publicCatalog ? '' : String(apiKey || savedKeyFor(provider, base)).trim();
-  if (!base) return { ok: false, error: '请先填写服务地址' };
+  const baseCheck = validateBaseUrl(base);
+  if (!baseCheck.ok) return { ok: false, error: baseCheck.error };
   if (!key && !publicCatalog) return { ok: false, error: '请先填写 API Key' };
   let res;
   try {
-    res = await fetch(`${base}/models`, {
+    res = await fetch(`${baseCheck.base}/models`, {
       headers: key ? { Authorization: `Bearer ${key}` } : {},
+      redirect: 'error',
       signal: AbortSignal.timeout(20000),
     });
   } catch (e) {
@@ -331,11 +358,12 @@ async function testConnection({ provider, baseUrl, model, apiKey, testVision = f
   const base = normalizeBase(baseUrl || process.env.LLM_BASE_URL || '');
   const m = String(model || process.env.LLM_MODEL || '').trim();
   const key = String(apiKey || savedKeyFor(provider, base)).trim();
-  if (!base) return { ok: false, error: '请先填写服务地址' };
+  const baseCheck = validateBaseUrl(base);
+  if (!baseCheck.ok) return { ok: false, error: baseCheck.error };
   if (!m) return { ok: false, error: '请先选择模型' };
   if (!key) return { ok: false, error: '请先填写 API Key' };
-  const selected = capability({ provider, baseUrl: base, model: m });
-  const request = modelRequest({ baseUrl: base, model: m, enabled: false });
+  const selected = capability({ provider, baseUrl: baseCheck.base, model: m });
+  const request = modelRequest({ baseUrl: baseCheck.base, model: m, enabled: false });
   if (testVision && selected.vision === false) return { ok: false, error: '官方资料确认该模型不支持图片输入' };
 
   const body = {
@@ -354,10 +382,11 @@ async function testConnection({ provider, baseUrl, model, apiKey, testVision = f
   const t0 = Date.now();
   let res;
   try {
-    res = await fetch(`${base}/chat/completions`, {
+    res = await fetch(`${baseCheck.base}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
       body: JSON.stringify(body),
+      redirect: 'error',
       signal: AbortSignal.timeout(30000),
     });
   } catch (e) {
