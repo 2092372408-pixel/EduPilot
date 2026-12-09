@@ -1,4 +1,4 @@
-/* EduPilot Mobile App Controller (Android & iOS Touch Workspace) */
+/* EduPilot Mobile App Controller (Minimalist Commercial UI) */
 (function () {
   'use strict';
 
@@ -6,85 +6,86 @@
 
   const I18N = {
     zh: {
-      homeEyebrow: 'PERSONAL LEARNING HOME',
       serverBtn: '服务器',
+      continueLearning: '继续学习',
       statCourses: '课程',
-      statStudied: '已学知识点',
+      statStudied: '已学',
       statMastered: '已掌握',
-      continueChat: '进入 AI 对话',
-      continuePractice: '做题检验',
-      courseListTitle: '我的课程',
-      newChat: '新对话',
-      chatPlaceholder: '输入你的学习问题…',
-      nextQuiz: '下一题',
+      quickChatTitle: 'AI 辅导',
+      quickChatSub: '随时提问答疑',
+      quickPracticeTitle: '刷题自测',
+      quickPracticeSub: '检验章节掌握',
+      courseListTitle: '全部课程',
+      chatEmptyTitle: '有什么想学的？',
+      chatEmptySub: '结合当前课程进度为你讲解概念、出题自测或梳理易错点',
+      chatPlaceholder: '给 EduPilot 发消息…',
       graphSearchPh: '搜索知识点或笔记…',
-      loginRegister: '登录 / 注册',
+      filterAll: '全部',
+      filterMastered: '已掌握',
+      filterLearning: '学习中',
+      loginShort: '登录',
       logout: '退出登录',
-      cloudSyncTitle: '云端服务器与双向同步',
-      serverAddr: '云端地址',
-      syncStatus: '同步状态',
-      pendingQueue: '离线队列',
-      lastSyncTime: '最近同步',
-      configServer: '配置服务器',
-      syncNow: '立即同步',
-      resolveConflicts: '处理冲突',
-      manageDevices: '设备与安全',
-      exportBackup: '导出备份',
-      appPrefsTitle: '应用偏好与多端支持',
+      cloudSyncTitle: '云端同步与数据',
+      syncNow: '立即云端同步',
+      resolveConflicts: '同步冲突',
+      manageDevices: '在线设备与安全',
+      exportBackup: '导出学习备份',
+      appPrefsTitle: '连接与偏好',
+      serverAddr: '云端服务器',
       langLabel: '界面语言',
-      platformLabel: '当前运行端',
-      versionLabel: '版本',
-      tabHome: '主页',
+      versionLabel: '版本与平台',
+      tabHome: '学习',
       tabChat: '对话',
       tabPractice: '练习',
       tabGraph: '图谱',
       tabAccount: '我的',
-      serverSheetTitle: '连接 EduPilot 云端服务器',
-      serverSheetNote: '输入你的 EduPilot 云端部署地址（支持 https:// 域名或局域网 http:// 地址），连接后可注册登录并跨端同步。',
+      serverSheetTitle: '连接云端服务器',
+      serverSheetNote: '输入你的 EduPilot 云端地址（支持 https:// 域名或局域网 http:// 地址），连接后可注册登录并跨端同步。',
       testAndSave: '检测并连接',
       authTabLogin: '登录',
       authTabRegister: '注册',
       authTabReset: '重置密码',
       conflictTitle: '解决同步冲突',
-      securityTitle: '在线设备与账号安全',
+      securityTitle: '在线设备与安全',
       revokeOthers: '下线其他所有设备',
+      saveNoteSync: '保存并同步',
     },
     en: {
-      homeEyebrow: 'PERSONAL LEARNING HOME',
       serverBtn: 'Server',
+      continueLearning: 'Continue Learning',
       statCourses: 'Courses',
       statStudied: 'Studied',
       statMastered: 'Mastered',
-      continueChat: 'AI Chat',
-      continuePractice: 'Practice',
-      courseListTitle: 'My Courses',
-      newChat: 'New Chat',
-      chatPlaceholder: 'Ask a study question…',
-      nextQuiz: 'Next',
+      quickChatTitle: 'AI Tutor',
+      quickChatSub: 'Ask anything',
+      quickPracticeTitle: 'Practice',
+      quickPracticeSub: 'Check mastery',
+      courseListTitle: 'All Courses',
+      chatEmptyTitle: 'What would you like to learn?',
+      chatEmptySub: 'Get clear explanations, practice questions, and key takeaways for your course.',
+      chatPlaceholder: 'Message EduPilot…',
       graphSearchPh: 'Search concepts or notes…',
-      loginRegister: 'Sign in / Register',
+      filterAll: 'All',
+      filterMastered: 'Mastered',
+      filterLearning: 'Learning',
+      loginShort: 'Sign in',
       logout: 'Sign out',
-      cloudSyncTitle: 'Cloud Server & Bidirectional Sync',
-      serverAddr: 'Server URL',
-      syncStatus: 'Sync Status',
-      pendingQueue: 'Offline Queue',
-      lastSyncTime: 'Last Sync',
-      configServer: 'Server Setup',
+      cloudSyncTitle: 'Cloud Sync & Data',
       syncNow: 'Sync Now',
       resolveConflicts: 'Conflicts',
-      manageDevices: 'Devices',
+      manageDevices: 'Devices & Security',
       exportBackup: 'Export Backup',
-      appPrefsTitle: 'App Preferences',
+      appPrefsTitle: 'Connection & Preferences',
+      serverAddr: 'Cloud Server',
       langLabel: 'Language',
-      platformLabel: 'Client',
-      versionLabel: 'Version',
-      tabHome: 'Home',
+      versionLabel: 'Version & Platform',
+      tabHome: 'Learn',
       tabChat: 'Chat',
       tabPractice: 'Practice',
       tabGraph: 'Graph',
-      tabAccount: 'Account',
-      serverSheetTitle: 'Connect EduPilot Cloud Server',
-      serverSheetNote: 'Enter your EduPilot cloud server origin (https:// or LAN http://) to sign in and sync across devices.',
+      tabAccount: 'Me',
+      serverSheetTitle: 'Connect Cloud Server',
+      serverSheetNote: 'Enter your EduPilot server URL (https:// or LAN http://) to sign in and sync across devices.',
       testAndSave: 'Test & Connect',
       authTabLogin: 'Sign in',
       authTabRegister: 'Register',
@@ -92,7 +93,16 @@
       conflictTitle: 'Resolve Sync Conflicts',
       securityTitle: 'Active Devices & Security',
       revokeOthers: 'Sign out other devices',
+      saveNoteSync: 'Save & Sync',
     },
+  };
+
+  const ENTITY_LABELS = {
+    knowledge_note: '学习笔记',
+    knowledge_link: '知识关联',
+    course_learning: '课程进度',
+    conversation: '对话记录',
+    profile: '个人资料',
   };
 
   const appState = {
@@ -103,6 +113,8 @@
     quizzes: {},
     codingProblems: {},
     graph: { nodes: [], edges: [] },
+    graphFilter: 'all',
+    editingNode: null,
     messages: [],
     webMode: 'auto',
     conversationSuffix: '',
@@ -126,7 +138,9 @@
       el.placeholder = tr(el.dataset.i18nPh);
     });
     const p = window.EduMobileApi.detectPlatform();
-    $('mPlatformVal').textContent = p === 'android' ? 'Android (Capacitor)' : p === 'ios' ? 'iOS (Capacitor)' : 'Mobile Web';
+    const pLabel = p === 'android' ? 'Android' : p === 'ios' ? 'iOS' : 'Web';
+    $('mPlatformVal').textContent = `v2.3.0 · ${pLabel}`;
+    $('mLangVal').textContent = lang === 'en' ? 'English' : '简体中文';
   }
 
   function toast(msg) {
@@ -134,7 +148,7 @@
     el.textContent = msg;
     el.classList.remove('hidden');
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => el.classList.add('hidden'), 2800);
+    toast._t = setTimeout(() => el.classList.add('hidden'), 2600);
   }
 
   function openSheet(id) { $(id)?.classList.remove('hidden'); }
@@ -155,12 +169,22 @@
     const pill = $('mSyncPill');
     const txt = $('mSyncText');
     const st = sync || window.EduMobileSync.getState();
+    const isEn = window.EduMobileApi.getState().lang === 'en';
     pill.className = 'm-sync-pill is-' + (st.status || 'guest');
-    const labels = {
-      guest: tr('tabAccount') === 'Account' ? 'Guest' : '未登录',
-      synced: tr('tabAccount') === 'Account' ? 'Synced' : '已同步',
-      syncing: tr('tabAccount') === 'Account' ? 'Syncing…' : '同步中…',
-      offline: tr('tabAccount') === 'Account' ? 'Offline' : '离线',
+    const labels = isEn ? {
+      guest: 'Guest',
+      synced: 'Synced',
+      syncing: 'Syncing',
+      offline: 'Offline',
+      pending: `${st.pendingCount || 0} queued`,
+      conflict: `${(st.conflicts || []).length} conflicts`,
+      error: 'Error',
+      auth_expired: 'Re-login',
+    } : {
+      guest: '未登录',
+      synced: '已同步',
+      syncing: '同步中',
+      offline: '离线',
       pending: `${st.pendingCount || 0} 待传`,
       conflict: `${(st.conflicts || []).length} 冲突`,
       error: '异常',
@@ -168,14 +192,16 @@
     };
     txt.textContent = labels[st.status] || labels.guest;
     $('mSyncDetailVal').textContent = labels[st.status] || st.status;
-    $('mPendingVal').textContent = `${st.pendingCount || 0}`;
+    $('mPendingVal').textContent = isEn ? `${st.pendingCount || 0} queued` : `${st.pendingCount || 0} 待传`;
     $('mLastSyncVal').textContent = st.lastSyncedAt ? new Date(st.lastSyncedAt).toLocaleTimeString() : '—';
-    $('mConflictBtn').classList.toggle('hidden', !(st.conflicts && st.conflicts.length));
+    const cCount = (st.conflicts || []).length;
+    $('mConflictCountVal').textContent = String(cCount);
+    $('mConflictBtn').classList.toggle('hidden', cCount === 0);
   }
 
   async function refreshWorkspaceData() {
     const apiState = window.EduMobileApi.getState();
-    $('mServerUrlVal').textContent = apiState.serverUrl || '未设置';
+    $('mServerUrlVal').textContent = apiState.serverUrl ? apiState.serverUrl.replace(/^https?:\/\//, '') : '未配置';
 
     if (!apiState.serverUrl) {
       renderFallbackCatalog();
@@ -183,11 +209,7 @@
     }
 
     const meRes = await window.EduMobileApi.request('/api/auth/me');
-    if (meRes.ok && meRes.data?.ok) {
-      appState.auth = meRes.data;
-    } else {
-      appState.auth = null;
-    }
+    appState.auth = (meRes.ok && meRes.data?.ok) ? meRes.data : null;
 
     await window.EduMobileSync.configure(appState.auth);
     renderAccountCard();
@@ -218,6 +240,7 @@
       appState.courses = [{
         id: catRes.data.course.id,
         title: catRes.data.course.title,
+        source: 'builtin',
         totalTopics: (catRes.data.course.chapters || []).reduce((n, c) => n + (c.knowledgePoints || []).length, 0),
         studiedTopics: 0,
         masteredTopics: 0,
@@ -236,7 +259,7 @@
   }
 
   function renderFallbackCatalog() {
-    appState.courses = [{ id: 'python-intro', title: 'Python 编程入门', totalTopics: 3, studiedTopics: 0, masteredTopics: 0 }];
+    appState.courses = [{ id: 'python-intro', title: 'Python 编程入门', source: 'builtin', totalTopics: 8, studiedTopics: 0, masteredTopics: 0 }];
     renderHome({
       profile: { nickname: '' },
       summary: { totalCourses: 1, studiedTopics: 0, masteredTopics: 0 },
@@ -258,30 +281,40 @@
   }
 
   function renderHome(home) {
-    const nick = home?.profile?.nickname || appState.auth?.user?.displayName || '';
-    $('mGreeting').textContent = nick ? `${nick}，继续你的学习` : (window.EduMobileApi.getState().lang === 'en' ? 'Continue learning' : '继续你的学习');
+    const active = (home?.courses || appState.courses).find((c) => c.id === appState.activeCourseId) || (home?.courses || appState.courses)[0];
+    const total = Number(active?.totalTopics || 0);
+    const mastered = Number(active?.masteredTopics || 0);
+    const pct = total > 0 ? Math.min(100, Math.round((mastered / total) * 100)) : 0;
+
+    $('mGreeting').textContent = active?.title || 'Python 编程入门';
+    $('mHeroProgressBar').style.width = `${pct}%`;
+    $('mHeroProgressText').textContent = `${mastered} / ${total} 已掌握 (${pct}%)`;
+    $('mModeHint').textContent = appState.auth?.cloudSyncEnabled ? '云端同步已开启' : '体验模式';
     $('mStatCourses').textContent = String((home?.courses || []).length || 1);
     $('mStatStudied').textContent = String(home?.summary?.studiedTopics || 0);
     $('mStatMastered').textContent = String(home?.summary?.masteredTopics || 0);
-    $('mModeHint').textContent = appState.auth?.cloudSyncEnabled ? '云端同步已开启' : '体验模式';
 
     const list = $('mCourseList');
     list.innerHTML = '';
     for (const c of home?.courses || []) {
-      const card = document.createElement('div');
-      card.className = 'm-card';
-      card.innerHTML = `
-        <div class="m-kv"><strong>${escapeHtml(c.title || c.id)}</strong><span class="m-badge">${Number(c.masteredTopics || 0)}/${Number(c.totalTopics || 0)}</span></div>
-        <p class="m-muted" style="margin:6px 0 10px">${c.source === 'builtin' ? '内置课程' : '自建课程'}</p>
-        <button class="m-btn m-btn-secondary" type="button">切换到此课程</button>
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'm-list-row';
+      row.innerHTML = `
+        <span class="m-row-icon"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+        <span class="m-row-main">
+          <span class="m-row-title">${escapeHtml(c.title || c.id)}</span>
+          <span class="m-row-sub">${c.source === 'builtin' ? '内置课程' : '自建课程'} · ${Number(c.masteredTopics || 0)}/${Number(c.totalTopics || 0)}</span>
+        </span>
+        <span class="m-chevron">›</span>
       `;
-      card.querySelector('button').onclick = async () => {
+      row.onclick = async () => {
         appState.activeCourseId = c.id;
         appState.conversationSuffix = '';
         await refreshWorkspaceData();
         switchTab('chat');
       };
-      list.appendChild(card);
+      list.appendChild(row);
     }
   }
 
@@ -310,19 +343,16 @@
 
   function renderChatMessages() {
     const box = $('mChatMessages');
+    const empty = $('mChatEmptyPrompts');
     box.innerHTML = '';
-    if (!appState.messages.length) {
-      const empty = document.createElement('div');
-      empty.className = 'm-card m-muted';
-      empty.textContent = appState.auth?.cloudSyncEnabled
-        ? '输入问题即可开始 AI 辅导，对话进度会自动同步到你的所有设备。'
-        : '请先在“我的”中连接云端服务器并登录账号，即可使用完整 AI 对话与跨端同步。';
-      box.appendChild(empty);
-      return;
-    }
+    const hasMsgs = appState.messages.length > 0;
+    box.classList.toggle('hidden', !hasMsgs);
+    empty.classList.toggle('hidden', hasMsgs);
+    if (!hasMsgs) return;
+
     for (const m of appState.messages) {
       const div = document.createElement('div');
-      div.className = 'm-msg ' + (m.role === 'user' ? 'm-msg-user' : 'm-msg-assistant');
+      div.className = m.role === 'user' ? 'm-msg-user' : 'm-msg-ai';
       if (m.role === 'assistant' && window.renderMarkdown) div.innerHTML = window.renderMarkdown(m.content || '');
       else div.textContent = m.content || '';
       box.appendChild(div);
@@ -381,28 +411,35 @@
     const kpId = $('mPracticeKpSelect').value || Object.keys(appState.quizzes)[0] || '';
     const quizCard = $('mQuizCard');
     const list = appState.quizzes[kpId] || [];
+    const total = list.length || 1;
+    const curIdx = list.length ? (appState.quizIndex % list.length) : 0;
+    $('mQuizCounter').textContent = `${list.length ? curIdx + 1 : 0} / ${list.length}`;
+    $('mPracticeProgressBar').style.width = `${list.length ? Math.round(((curIdx + 1) / total) * 100) : 0}%`;
+
     if (!list.length) {
-      quizCard.innerHTML = '<p class="m-muted">当前知识点暂无选择题，请切换知识点或先连接云端课程。</p>';
+      quizCard.innerHTML = '<p class="m-sheet-note" style="margin:0">当前知识点暂无选择题，请切换知识点或先连接云端课程。</p>';
     } else {
-      const q = list[appState.quizIndex % list.length];
+      const q = list[curIdx];
       quizCard.innerHTML = `
-        <div class="m-kv"><span class="m-badge">选择题</span><span class="m-muted">${(appState.quizIndex % list.length) + 1} / ${list.length}</span></div>
-        <p style="font-weight:600;margin:10px 0">${escapeHtml(q.question || q.prompt || '')}</p>
+        <p class="m-quiz-question">${escapeHtml(q.question || q.prompt || '')}</p>
         <div id="mQuizOpts"></div>
-        <p id="mQuizExplain" class="m-muted hidden" style="margin-top:10px"></p>
+        <div id="mQuizExplain" class="m-explain-box hidden"></div>
+        <button id="mNextQuizBtn" class="m-btn m-btn-soft" type="button" style="margin-top:12px">下一题</button>
       `;
       const optsWrap = quizCard.querySelector('#mQuizOpts');
+      const letters = ['A', 'B', 'C', 'D', 'E'];
       (q.options || []).forEach((opt, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'm-quiz-opt';
-        btn.textContent = typeof opt === 'string' ? opt : (opt.text || opt.label || '');
+        const label = typeof opt === 'string' ? opt : (opt.text || opt.label || '');
+        btn.innerHTML = `<span class="m-opt-badge">${letters[idx] || idx + 1}</span><span>${escapeHtml(label)}</span>`;
         btn.onclick = async () => {
           const correctIdx = typeof q.answer === 'number' ? q.answer : (q.correctIndex ?? 0);
           const ok = idx === correctIdx;
           btn.classList.add(ok ? 'is-correct' : 'is-wrong');
           const exp = quizCard.querySelector('#mQuizExplain');
-          exp.textContent = (ok ? '回答正确！' : '暂未答对。') + (q.explanation ? ' ' + q.explanation : '');
+          exp.textContent = (ok ? '回答正确。' : '暂未答对。') + (q.explanation ? ' ' + q.explanation : '');
           exp.classList.remove('hidden');
           if (appState.auth?.cloudSyncEnabled) {
             await window.EduMobileSync.enqueue('course_learning', appState.activeCourseId, {
@@ -413,54 +450,64 @@
         };
         optsWrap.appendChild(btn);
       });
+      quizCard.querySelector('#mNextQuizBtn').onclick = () => {
+        appState.quizIndex += 1;
+        renderPractice();
+      };
     }
 
     const diagCard = $('mDiagnosticCard');
     const probs = appState.codingProblems[kpId] || [];
     diagCard.innerHTML = probs.length
-      ? `<div class="m-kv"><span class="m-badge">编程诊断</span><span class="m-muted">${probs.length} 题</span></div>
-         <p style="margin:8px 0 0">${escapeHtml(probs[0].title || 'Python 诊断练习')}</p>
-         <p class="m-muted" style="margin:4px 0 0">${escapeHtml(probs[0].description || '可在 AI 对话中让老师带你拆解思路')}</p>`
-      : '<p class="m-muted" style="margin:0">该知识点暂无编程诊断题。</p>';
+      ? `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><strong style="font-size:14px">${escapeHtml(probs[0].title || 'Python 编程诊断')}</strong><span class="m-status-tag">${probs.length} 题</span></div>
+         <p class="m-sheet-note" style="margin:0">${escapeHtml(probs[0].description || '可在 AI 对话中让老师带你拆解思路')}</p>`
+      : '<p class="m-sheet-note" style="margin:0">该知识点暂无编程诊断题。</p>';
+  }
+
+  function statusLabel(status) {
+    if (status === 'mastered') return { text: '已掌握', cls: 'is-mastered' };
+    if (status === 'learning') return { text: '学习中', cls: 'is-learning' };
+    return { text: '待学习', cls: '' };
   }
 
   function renderGraph() {
     const q = ($('mGraphSearch').value || '').trim().toLowerCase();
     const nodes = (appState.graph?.nodes || []).filter((n) => n.kind === 'concept');
-    const filtered = q ? nodes.filter((n) => (n.title || '').toLowerCase().includes(q) || (n.note || '').toLowerCase().includes(q)) : nodes;
-    const sum = $('mGraphSummary');
-    sum.innerHTML = `<span class="m-chip-btn">概念 ${nodes.length}</span><span class="m-chip-btn">关系 ${(appState.graph?.edges || []).length}</span>`;
+    const filtered = nodes.filter((n) => {
+      if (appState.graphFilter === 'mastered' && n.status !== 'mastered') return false;
+      if (appState.graphFilter === 'learning' && n.status !== 'learning') return false;
+      if (!q) return true;
+      return (n.title || '').toLowerCase().includes(q) || (n.note || '').toLowerCase().includes(q);
+    });
 
+    $('mGraphSummary').textContent = `共 ${nodes.length} 个知识点 · ${(appState.graph?.edges || []).length} 条关联`;
     const list = $('mGraphList');
     list.innerHTML = '';
     if (!filtered.length) {
-      list.innerHTML = '<div class="m-card m-muted">暂无匹配的知识点。</div>';
+      list.innerHTML = '<div class="m-list-row is-static"><span class="m-row-sub">暂无匹配的知识点</span></div>';
       return;
     }
-    for (const n of filtered.slice(0, 40)) {
-      const card = document.createElement('div');
-      card.className = 'm-card';
-      card.innerHTML = `
-        <div class="m-kv"><strong>${escapeHtml(n.title || n.id)}</strong><span class="m-badge">${escapeHtml(n.status || 'active')}</span></div>
-        <textarea class="m-input" rows="2" style="margin-top:8px" placeholder="添加个人学习笔记…">${escapeHtml(n.note || '')}</textarea>
-        <button class="m-btn m-btn-secondary" type="button" style="margin-top:8px">保存笔记并同步</button>
+
+    for (const n of filtered.slice(0, 50)) {
+      const st = statusLabel(n.status);
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'm-list-row';
+      row.innerHTML = `
+        <span class="m-row-main">
+          <span class="m-row-title">${escapeHtml(n.title || n.id)}</span>
+          <span class="m-row-sub">${escapeHtml(n.note ? n.note : '点击添加学习笔记')}</span>
+        </span>
+        <span class="m-status-tag ${st.cls}">${st.text}</span>
+        <span class="m-chevron">›</span>
       `;
-      const ta = card.querySelector('textarea');
-      card.querySelector('button').onclick = async () => {
-        if (!appState.auth?.cloudSyncEnabled) {
-          toast('请先登录后保存同步笔记');
-          switchTab('account');
-          return;
-        }
-        await window.EduMobileSync.enqueue('knowledge_note', n.id, {
-          nodeId: n.id,
-          courseId: n.courseId || appState.activeCourseId,
-          text: ta.value,
-          updatedAt: Date.now(),
-        });
-        toast('笔记已加入同步队列');
+      row.onclick = () => {
+        appState.editingNode = n;
+        $('mNoteSheetTitle').textContent = n.title || '知识点笔记';
+        $('mNoteSheetInput').value = n.note || '';
+        openSheet('noteSheet');
       };
-      list.appendChild(card);
+      list.appendChild(row);
     }
   }
 
@@ -469,8 +516,8 @@
     const loggedIn = Boolean(appState.auth?.cloudSyncEnabled && user?.uid);
     $('mAvatarCircle').textContent = (user?.displayName || user?.username || 'E').slice(0, 1).toUpperCase();
     $('mAccountName').textContent = loggedIn ? (user.displayName || user.username) : '未登录体验模式';
-    $('mAccountSub').textContent = loggedIn ? `UID: ${user.uid}` : '连接云端服务器并登录后可跨设备同步';
-    $('mOpenAuthBtn').classList.toggle('hidden', loggedIn);
+    $('mAccountSub').textContent = loggedIn ? `已开启云端同步 · ${user.username || user.uid}` : '登录后可多端同步学习进度';
+    $('mOpenAuthBtn').textContent = loggedIn ? '切换账号' : tr('loginShort');
     $('mAccountLogoutBtn').classList.toggle('hidden', !loggedIn);
     $('mDevicesBtn').classList.toggle('hidden', !loggedIn);
     $('mExportBackupBtn').classList.toggle('hidden', !loggedIn);
@@ -478,13 +525,13 @@
 
   function setAuthMode(mode) {
     appState.authMode = mode;
-    document.querySelectorAll('.m-seg-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.authMode === mode));
+    document.querySelectorAll('#authSheet .m-seg-item').forEach((b) => b.classList.toggle('is-active', b.dataset.authMode === mode));
     $('mAuthIdentifier').classList.toggle('hidden', mode !== 'login');
     $('mAuthEmail').classList.toggle('hidden', mode === 'login');
     $('mAuthCodeRow').classList.toggle('hidden', mode === 'login');
     $('mAuthDisplayName').classList.toggle('hidden', mode !== 'register');
     $('mAuthInvite').classList.toggle('hidden', !(mode === 'register' && appState.auth?.inviteRequired));
-    $('mAuthTitle').textContent = mode === 'register' ? '注册云端账号' : mode === 'reset' ? '通过邮箱重置密码' : '登录 EduPilot 云端账号';
+    $('mAuthTitle').textContent = mode === 'register' ? '注册云端账号' : mode === 'reset' ? '重置账号密码' : '登录云端账号';
     $('mAuthSubmitBtn').textContent = mode === 'register' ? '注册并开启同步' : mode === 'reset' ? '重置密码' : '登录并开启同步';
     $('mAuthError').classList.add('hidden');
   }
@@ -500,6 +547,10 @@
     document.querySelectorAll('[data-close-sheet]').forEach((b) => {
       b.onclick = () => closeSheet(b.dataset.closeSheet);
     });
+    document.querySelectorAll('.m-sheet-backdrop').forEach((bd) => {
+      bd.onclick = (e) => { if (e.target === bd) bd.classList.add('hidden'); };
+    });
+
     $('mSyncPill').onclick = () => switchTab('account');
     $('mOpenServerBtn').onclick = () => {
       $('mServerInput').value = window.EduMobileApi.getState().serverUrl || '';
@@ -510,6 +561,7 @@
       openSheet('serverSheet');
     };
     $('mContinueChatBtn').onclick = () => switchTab('chat');
+    $('mQuickChatBtn').onclick = () => switchTab('chat');
     $('mContinuePracticeBtn').onclick = () => switchTab('practice');
 
     $('mSaveServerBtn').onclick = async () => {
@@ -540,7 +592,7 @@
       openSheet('authSheet');
     };
 
-    document.querySelectorAll('.m-seg-btn').forEach((b) => {
+    document.querySelectorAll('#authSheet .m-seg-item').forEach((b) => {
       b.onclick = () => setAuthMode(b.dataset.authMode);
     });
 
@@ -617,7 +669,7 @@
         await window.EduMobileApi.setSessionToken(res.data.sessionToken);
       }
       closeSheet('authSheet');
-      toast('登录成功，已开启云端双向同步');
+      toast('登录成功，已开启云端同步');
       await refreshWorkspaceData();
     };
 
@@ -631,6 +683,10 @@
     };
 
     $('mSyncNowBtn').onclick = async () => {
+      if (!appState.auth?.cloudSyncEnabled) {
+        $('mOpenAuthBtn').click();
+        return;
+      }
       const r = await window.EduMobileSync.syncNow();
       if (r.ok) toast(`同步完成（更新 ${r.applied} 条）`);
       else toast(r.error || '同步失败');
@@ -641,12 +697,13 @@
       list.innerHTML = '';
       for (const c of window.EduMobileSync.getState().conflicts || []) {
         const card = document.createElement('div');
-        card.className = 'm-card';
+        card.className = 'm-surface-card';
         card.innerHTML = `
-          <strong>${escapeHtml(c.entityType)} · ${escapeHtml(c.entityKey)}</strong>
-          <div class="m-btn-row" style="margin-top:10px">
-            <button class="m-btn m-btn-secondary" type="button" data-s="keep_server">保留云端</button>
-            <button class="m-btn m-btn-primary" type="button" data-s="keep_client">保留本机</button>
+          <strong style="font-size:14px">${escapeHtml(ENTITY_LABELS[c.entityType] || c.entityType)}</strong>
+          <p class="m-sheet-note" style="margin:4px 0 10px">${escapeHtml(c.entityKey)}</p>
+          <div class="m-code-row">
+            <button class="m-btn m-btn-soft" type="button" data-s="keep_server" style="flex:1">保留云端</button>
+            <button class="m-btn m-btn-ink" type="button" data-s="keep_client" style="flex:1">保留本机</button>
           </div>
         `;
         card.querySelectorAll('button').forEach((btn) => {
@@ -669,13 +726,16 @@
       const list = $('mDeviceList');
       list.innerHTML = '';
       for (const s of res.data.sessions || []) {
-        const card = document.createElement('div');
-        card.className = 'm-card';
-        card.innerHTML = `
-          <div class="m-kv"><strong>${escapeHtml(s.deviceName || '未知设备')}</strong><span class="m-badge">${s.isCurrent ? '当前设备' : '在线'}</span></div>
-          <p class="m-muted" style="margin:6px 0 0">${escapeHtml(s.ip || '')}</p>
+        const row = document.createElement('div');
+        row.className = 'm-list-row is-static';
+        row.innerHTML = `
+          <span class="m-row-main">
+            <span class="m-row-title">${escapeHtml(s.deviceName || '未知设备')}</span>
+            <span class="m-row-sub">${escapeHtml(s.ip || '未知 IP')}</span>
+          </span>
+          <span class="m-status-tag ${s.isCurrent ? 'is-mastered' : ''}">${s.isCurrent ? '当前设备' : '在线'}</span>
         `;
-        list.appendChild(card);
+        list.appendChild(row);
       }
       openSheet('securitySheet');
     };
@@ -700,6 +760,28 @@
       } catch (e) { toast(e.message || '导出失败'); }
     };
 
+    $('mNoteSaveBtn').onclick = async () => {
+      if (!appState.auth?.cloudSyncEnabled) {
+        closeSheet('noteSheet');
+        toast('请先登录后保存同步笔记');
+        switchTab('account');
+        return;
+      }
+      const n = appState.editingNode;
+      if (!n) return;
+      const text = $('mNoteSheetInput').value;
+      n.note = text;
+      await window.EduMobileSync.enqueue('knowledge_note', n.id, {
+        nodeId: n.id,
+        courseId: n.courseId || appState.activeCourseId,
+        text,
+        updatedAt: Date.now(),
+      });
+      closeSheet('noteSheet');
+      renderGraph();
+      toast('笔记已加入同步队列');
+    };
+
     $('mLangToggleBtn').onclick = async () => {
       const next = window.EduMobileApi.getState().lang === 'en' ? 'zh' : 'en';
       await window.EduMobileApi.setLang(next);
@@ -718,8 +800,9 @@
     $('mWebToggleBtn').onclick = () => {
       const order = ['auto', 'on', 'off'];
       appState.webMode = order[(order.indexOf(appState.webMode) + 1) % order.length];
-      const map = { auto: '联网: 自动', on: '联网: 开启', off: '联网: 关闭' };
-      $('mWebToggleBtn').textContent = map[appState.webMode];
+      $('mWebToggleBtn').classList.toggle('is-on', appState.webMode === 'on');
+      const labels = { auto: '联网检索：自动', on: '联网检索：开启', off: '联网检索：关闭' };
+      toast(labels[appState.webMode]);
     };
 
     $('mNewChatBtn').onclick = () => {
@@ -728,7 +811,7 @@
       renderChatMessages();
     };
 
-    document.querySelectorAll('.m-prompt-chip').forEach((b) => {
+    document.querySelectorAll('.m-prompt-item').forEach((b) => {
       b.onclick = () => sendChatMessage(b.dataset.prompt);
     });
 
@@ -744,10 +827,14 @@
       appState.quizIndex = 0;
       renderPractice();
     };
-    $('mNextQuizBtn').onclick = () => {
-      appState.quizIndex += 1;
-      renderPractice();
-    };
+
+    document.querySelectorAll('#mGraphFilter .m-seg-item').forEach((b) => {
+      b.onclick = () => {
+        appState.graphFilter = b.dataset.gfilter || 'all';
+        document.querySelectorAll('#mGraphFilter .m-seg-item').forEach((x) => x.classList.toggle('is-active', x === b));
+        renderGraph();
+      };
+    });
     $('mGraphSearch').oninput = renderGraph;
 
     window.addEventListener('edupilot-mobile-sync-changed', (e) => renderSyncUI(e.detail));
