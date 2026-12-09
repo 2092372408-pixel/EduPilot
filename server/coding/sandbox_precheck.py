@@ -92,7 +92,7 @@ def check(code: str):
                 violations.append(f"调用 {node.func.id}()")
         # 禁用属性访问（全部 dunder 属性 + 帧/回溯/危险属性）
         elif isinstance(node, ast.Attribute):
-            if node.attr in BANNED_ATTRS or (node.attr.startswith("__") and node.attr.endswith("__")):
+            if node.attr in BANNED_ATTRS or (node.attr.startswith("__") and node.attr.endswith("__") and node.attr != "__name__"):
                 violations.append(f"访问 .{node.attr}")
         # 禁用名称（禁止引用危险内建与除 __name__ 外的任意 dunder 名称）
         elif isinstance(node, ast.Name):

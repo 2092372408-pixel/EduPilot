@@ -512,8 +512,11 @@
       try { data = await response.json(); }
       catch (_) { const error = new Error(tr('badResponse')); error.retryable = true; throw error; }
       if (!response.ok || data.ok === false || (data.error && !data.currentTask)) {
-        const detail = typeof data.error === 'string' ? data.error : data.error?.message || data.message;
+        const detail = response.status === 401
+          ? (lang() === 'en' ? 'Sign in to run Python diagnostic practice and save progress to your account.' : '当前处于免登录体验模式：诊断练习沙箱与进度同步需登录后使用，请先前往登录页。')
+          : (typeof data.error === 'string' ? data.error : data.error?.message || data.message);
         const error = new Error(detail || tr('operationError'));
+        error.status = response.status;
         error.retryable = response.status >= 500 || response.status === 408 || response.status === 429;
         throw error;
       }

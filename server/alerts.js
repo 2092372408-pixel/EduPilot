@@ -21,10 +21,12 @@ const RATE_BUCKETS = {
   chat: { windowMs: 60 * 1000, max: 35, label: '对话请求' },
   python: { windowMs: 60 * 1000, max: 30, label: '代码运行' },
   upload: { windowMs: 5 * 60 * 1000, max: 15, label: '文件上传' },
+  sync: { windowMs: 60 * 1000, max: 90, label: '云同步请求' },
+  account: { windowMs: 5 * 60 * 1000, max: 20, label: '账号安全操作' },
 };
 
 const hitStore = new Map();
-const rateStats = { totalBlocked: 0, byBucket: { auth: 0, mail: 0, chat: 0, python: 0, upload: 0 } };
+const rateStats = { totalBlocked: 0, byBucket: { auth: 0, mail: 0, chat: 0, python: 0, upload: 0, sync: 0, account: 0 } };
 
 function checkRateLimit(bucket, key) {
   const cfg = RATE_BUCKETS[bucket];

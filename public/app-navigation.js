@@ -90,6 +90,10 @@
           return false;
         }
       }
+      if (active && name && active.name === name && (views[name]?.global || active.course === targetCourse)) {
+        if (Object.keys(selection).length) message(active.frame, true, false, selection);
+        return true;
+      }
       if (active) { active.frame.hidden = true; message(active.frame, false, false); }
       active = null;
       if (name) {

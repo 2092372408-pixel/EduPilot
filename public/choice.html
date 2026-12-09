@@ -165,10 +165,36 @@ function showPracticeEmpty(html) {
 }
 
 /** 保存同一次作答；重试沿用 requestId，服务端核验并防止重复计分。 */
+let guestMode = false;
+let guestCatalog = null;
+
 async function recordAnswer(answer, status, retry) {
   retry.disabled = true;
   retry.hidden = true;
   status.textContent = ui("正在保存作答…");
+  if (guestMode) {
+    try {
+      const st = JSON.parse(localStorage.getItem('edupilot_guest_state_v1') || '{}') || {};
+      if (!st.courseLearning) st.courseLearning = {};
+      const cid = courseData?.id || 'python-intro';
+      if (!st.courseLearning[cid]) st.courseLearning[cid] = { progressVersion: 3, kps: {}, quizzes: {} };
+      const kps = st.courseLearning[cid].kps;
+      if (!kps[answer.kpId]) kps[answer.kpId] = { phase: 'learning', quizTotal: 0, quizCorrect: 0, quizHistory: [], checks: { preview: null, learn: null, review: null } };
+      const rec = kps[answer.kpId];
+      const q = (guestCatalog?.quizzes?.[answer.kpId] || []).find((x) => x.q === answer.question);
+      const correct = q ? String(answer.userAnswer || '').startsWith(q.answer) : false;
+      rec.quizTotal = (rec.quizTotal || 0) + 1;
+      if (correct) rec.quizCorrect = (rec.quizCorrect || 0) + 1;
+      rec.quizHistory = [...(rec.quizHistory || []), { id: 'guest-' + Date.now().toString(36), question: answer.question, userAnswer: answer.userAnswer, correct, explanation: q?.explanation || '', at: new Date().toISOString() }];
+      rec.lastActivity = new Date().toISOString();
+      st.updatedAt = new Date().toISOString();
+      localStorage.setItem('edupilot_guest_state_v1', JSON.stringify(st));
+      status.textContent = ui("已暂存本机（登录后云同步）");
+    } catch (_) {
+      status.textContent = ui("作答已本地记录");
+    }
+    return;
+  }
   try {
     const res = await eduFetch('/api/coding/record', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -188,7 +214,15 @@ async function recordAnswer(answer, status, retry) {
 
 async function loadCourse() {
   const res = await eduFetch('/api/course?sessionId=' + encodeURIComponent(SESSION_ID));
-  const d = res.ok ? await res.json() : null;
+  let d = res.ok ? await res.json() : null;
+  if (res.status === 401) {
+    const gRes = await eduFetch('/api/guest/catalog?lang=' + (window.eduLanguage?.() || 'zh'));
+    if (gRes.ok) {
+      guestCatalog = await gRes.json();
+      guestMode = true;
+      d = { course: guestCatalog.course, dynamic: false };
+    }
+  }
   if (!d || !d.course) {
     showPracticeEmpty(ui("⚠️ 课程加载失败：") + escapeHtmlSafe((d && d.error) || ui("服务异常，请刷新重试")));
     return;
@@ -230,7 +264,9 @@ async function selectUnit(kp) {
   currentKp = kp;
   document.querySelectorAll('.kp-item').forEach((el) => el.classList.toggle('active', el.dataset.kpId === kp.id));
   $('unitLabel').textContent = ui("当前单元：") + kp.title;
-  const d = await (await eduFetch('/api/coding/quiz?kpId=' + kp.id)).json();
+  const d = guestMode
+    ? { quiz: guestCatalog?.quizzes?.[kp.id] || [] }
+    : await (await eduFetch('/api/coding/quiz?kpId=' + kp.id)).json();
   const quiz = d.quiz || [];
   $('choiceTitle').textContent = kp.title + ui(" · 选择题");
   const list = $('choiceList');

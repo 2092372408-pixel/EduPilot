@@ -29,6 +29,11 @@ services:
       - no-new-privileges:true
     pids_limit: 128
     mem_limit: ${EDUOWL_MEM_LIMIT:-2500m}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   caddy:
     image: caddy:2-alpine

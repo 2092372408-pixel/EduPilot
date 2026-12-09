@@ -10,6 +10,8 @@ localStorage.setItem('eduowl_uid', UID);
 let authInfo = {
   authMode: 'local',
   authenticated: false,
+  guestMode: false,
+  cloudSyncEnabled: false,
   canManageSecrets: true,
   user: null,
   cloudStoragePolicy: { ephemeralAttachments: false, allowAvatarUpload: true, allowKbUpload: true },
@@ -70,29 +72,40 @@ async function initAuthSession() {
     const res = await eduFetch('/api/auth/me');
     const data = await res.json().catch(() => ({}));
     if (data && typeof data === 'object') {
+      const mode = data.authMode || 'local';
+      const authed = Boolean(data.authenticated);
+      const guest = Boolean(data.guestMode || (mode === 'cloud' && !authed));
       authInfo = {
-        authMode: data.authMode || 'local',
-        authenticated: Boolean(data.authenticated),
+        authMode: mode,
+        authenticated: authed,
+        guestMode: guest,
+        cloudSyncEnabled: Boolean(data.cloudSyncEnabled && data.user?.uid),
         canManageSecrets: data.canManageSecrets !== false,
         user: data.user || null,
         cloudStoragePolicy: data.cloudStoragePolicy || { ephemeralAttachments: false, allowAvatarUpload: true, allowKbUpload: true },
       };
-    }
-    if (authInfo.authMode === 'cloud' && !authInfo.authenticated) {
-      const next = encodeURIComponent(location.pathname + location.search);
-      location.replace(`/login.html?next=${next}`);
-      return false;
     }
     if (authInfo.user?.uid && authInfo.user.uid !== UID) {
       UID = authInfo.user.uid;
       localStorage.setItem('eduowl_uid', UID);
       SESSION_ID = sessionIdFor(currentCourseId());
     }
-    const isAdmin = authInfo.canManageSecrets;
-    const isCloudAuthed = authInfo.authMode === 'cloud' && authInfo.authenticated;
+    const isAdmin = authInfo.canManageSecrets && !authInfo.guestMode;
+    const isCloudAuthed = authInfo.cloudSyncEnabled;
     const storagePolicy = authInfo.cloudStoragePolicy || {};
+    const loginHref = `/login.html?next=${encodeURIComponent(location.pathname + location.search)}`;
     if ($('accountModelBtn')) $('accountModelBtn').classList.toggle('hidden', !isAdmin);
     if ($('accountLogoutBtn')) $('accountLogoutBtn').classList.toggle('hidden', !isCloudAuthed);
+    if ($('accountLoginBtn')) {
+      $('accountLoginBtn').href = loginHref;
+      $('accountLoginBtn').classList.toggle('hidden', isCloudAuthed);
+    }
+    if ($('accountSyncBtn')) $('accountSyncBtn').classList.toggle('hidden', !isCloudAuthed);
+    if ($('accountSyncNowBtn')) $('accountSyncNowBtn').classList.toggle('hidden', !isCloudAuthed);
+    if ($('settingsLoginBtn')) $('settingsLoginBtn').href = loginHref;
+    if (authInfo.guestMode && $('modelSetupNotice')) {
+      $('modelSetupNotice').classList.add('hidden');
+    }
     if (storagePolicy.allowAvatarUpload === false) {
       $('avatarUploadBtn')?.classList.add('hidden');
       $('avatarUploadBtn')?.closest('.profile-upload-actions')?.classList.add('hidden');
@@ -105,11 +118,12 @@ async function initAuthSession() {
         attBtn.setAttribute('aria-label', tip);
       }
     }
-    if (storagePolicy.allowKbUpload === false) {
+    if (storagePolicy.allowKbUpload === false || authInfo.guestMode) {
       $('topUploadLink')?.classList.add('hidden');
       $('addCourseBtn')?.classList.add('hidden');
       document.querySelectorAll('a[href="/upload.html"]').forEach((el) => el.classList.add('hidden'));
     }
+    await window.EduCloudSync?.init(authInfo);
     return true;
   } catch (_) {
     return true;
@@ -235,6 +249,12 @@ function webSettingsStatus(kind, message) {
 }
 
 async function loadWebConfig() {
+  if (authInfo.guestMode) {
+    webConfigState = { enabled: false, hasKey: false, supported: false, ready: true, reason: ui('体验模式暂不开放联网搜索，登录后即可使用') };
+    webOn = false;
+    renderWebToggle();
+    return { ok: true, config: webConfigState };
+  }
   try {
     const data = await api('/api/web/config');
     renderWebSettings(data.config || {});
@@ -264,6 +284,14 @@ const profilePromptKey = `eduowl_profile_prompted:${UID}`;
 
 /** 拉取本机档案与实时画像 */
 async function loadProfile() {
+  if (authInfo.guestMode && window.EduGuest) {
+    myProfile = window.EduGuest.getState().profile || { nickname: '', avatar: 'mist', bio: '' };
+    myPortraitSummary = null;
+    profileLoaded = true;
+    renderUserChip();
+    renderPortraitInsight();
+    return myProfile;
+  }
   try {
     const res = await eduFetch(`/api/profile?uid=${encodeURIComponent(UID)}`);
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -435,15 +463,21 @@ async function saveProfile() {
       style: $('profileStyleSelect')?.value || 'balanced',
       emojiPolicy: $('profileEmojiSelect')?.value || 'none',
     };
-    const res = await eduFetch('/api/profile', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ uid: UID, nickname, avatar: selectedAvatar || 'mist', bio, preferences }),
-    });
-    const d = await res.json();
-    if (!d.ok) throw new Error(d.error || ui("保存失败"));
-    myProfile = d.profile;
-    myPortraitSummary = d.portraitSummary || myPortraitSummary;
+    if (authInfo.guestMode && window.EduGuest) {
+      myProfile = window.EduGuest.setProfile({ nickname, avatar: selectedAvatar || 'mist', bio, preferences });
+      profileLoaded = true;
+    } else {
+      const res = await eduFetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid: UID, nickname, avatar: selectedAvatar || 'mist', bio, preferences }),
+      });
+      const d = await res.json();
+      if (!d.ok) throw new Error(d.error || ui("保存失败"));
+      myProfile = d.profile;
+      myPortraitSummary = d.portraitSummary || myPortraitSummary;
+      window.EduCloudSync?.enqueueMutation('profile', 'default', d.profile).catch(() => {});
+    }
     renderUserChip();
     renderPortraitInsight();
     window.dispatchEvent(new CustomEvent('edu-profile-updated'));
@@ -761,6 +795,15 @@ let _mistakeCache = []; // 当前面板的错题（重练/删除按 id 回查，
 async function refreshMistakeBadge(sessionId = SESSION_ID) {
   const entry = $('mistakeEntry');
   if (!entry) return;
+  if (authInfo.guestMode && window.EduGuest) {
+    const cid = currentCourseId();
+    const kps = window.EduGuest.getState().courseLearning?.[cid]?.kps || {};
+    const n = Object.values(kps).reduce((acc, rec) => acc + (rec?.quizHistory || []).filter((h) => h && h.correct === false).length, 0);
+    $('mistakeCount').textContent = n ? `${n}${ui(" 题")}` : ui("0 题");
+    $('mistakeSub').textContent = n ? ui("点开可重练或删除") : ui("答错的题会自动收进来");
+    entry.classList.toggle('has-items', n > 0);
+    return;
+  }
   try {
     const d = await api(`/api/mistakes?sessionId=${encodeURIComponent(sessionId)}`);
     if (sessionId !== SESSION_ID) return; // 已切换课程：过期响应不能覆盖
@@ -1527,6 +1570,15 @@ function flashStatus(msg, ms = 2600) {
 async function sendMessage(text, context) {
   text = (text || $('input').value).trim();
   if (sending || switchingLock || courseMutationBusy || !courseData) return;
+  if (authInfo.guestMode) {
+    if (!text) { flashStatus(ui("请先输入内容，或点击下方「登录 / 注册」开启 AI 辅导与云同步")); return; }
+    if (window.EduNavigation) await window.EduNavigation.navigate('/');
+    $('input').value = '';
+    resizeInput();
+    addMessage('user', text);
+    addMessage('bot', ui('当前处于免登录体验模式：你可以免费浏览课程大纲、做选择题、体验编程题与知识图谱；如需使用 AI 导师对话及跨设备云同步，请先前往 [登录 / 注册](/login.html)。'));
+    return;
+  }
   if (!modelReady) { openLlmCard(); return; }
   // 空消息：给明确反馈，而不是"点了没反应"（原实现直接 return）
   if (!text && !pendingFiles.length) { flashStatus(ui("请先输入内容或添加附件，再点发送")); return; }
@@ -1735,8 +1787,13 @@ async function loadCourses(keepCourseId) {
   const requestSessionId = SESSION_ID;
   let courses = [];
   try {
-    const data = await (await eduFetch('/api/courses?lang=' + requestLanguage)).json();
-    courses = data.courses || [];
+    if (authInfo.guestMode && window.EduGuest) {
+      const cat = await window.EduGuest.getCatalog(requestLanguage);
+      courses = cat.courses || [];
+    } else {
+      const data = await (await eduFetch('/api/courses?lang=' + requestLanguage)).json();
+      courses = data.courses || [];
+    }
   } catch (_) {}
   if (requestLanguage !== eduLanguage() || requestSessionId !== SESSION_ID) return courses;
   const sel = $('courseSelect');
@@ -1782,7 +1839,21 @@ async function switchCourse(courseId) {
 
 /** 拉取课程大纲并应用（服务端按 session 解析课程，无需 switch API） */
 async function loadCourseIntoUI(courseId) {
-  const data = await api(`/api/course?sessionId=${encodeURIComponent(SESSION_ID)}${langParam()}`);
+  let data;
+  if (authInfo.guestMode && window.EduGuest) {
+    const cat = await window.EduGuest.getCatalog(eduLanguage());
+    const st = window.EduGuest.getState();
+    const cid = cat.course?.id || 'python-intro';
+    const baseKps = {};
+    for (const ch of cat.course?.chapters || []) {
+      for (const kp of ch.knowledgePoints || []) {
+        baseKps[kp.id] = st.courseLearning?.[cid]?.kps?.[kp.id] || { phase: 'not_started', quizCorrect: 0, quizTotal: 0, checks: { preview: null, learn: null, review: null }, assessment: null, quizHistory: [], lastActivity: null };
+      }
+    }
+    data = { course: cat.course, learning: { progressVersion: 3, kps: baseKps, quizzes: {} }, dynamic: false };
+  } else {
+    data = await api(`/api/course?sessionId=${encodeURIComponent(SESSION_ID)}${langParam()}`);
+  }
   if (!data || !data.course) throw new Error(ui("课程数据异常（服务端返回为空）"));
   courseData = data.course;
   learning = data.learning;
@@ -1855,6 +1926,7 @@ function progressText() {
 
 /** 重拉当前课程的最新状态；过期响应不能覆盖已经切换的课程。 */
 async function refreshSidebarProgress(sessionId = SESSION_ID) {
+  if (authInfo.guestMode) return;
   const requestLanguage = eduLanguage();
   try {
     const data = await api(`/api/course?sessionId=${encodeURIComponent(sessionId)}${langParam()}`, { signal: AbortSignal.timeout(10000) });
@@ -1871,6 +1943,7 @@ async function refreshSidebarProgress(sessionId = SESSION_ID) {
 /** 回显本课程会话的历史消息（若存在）；返回 true 表示有历史 */
 let historyPage = null;
 async function loadSessionHistory() {
+  if (authInfo.guestMode) return false;
   const sessionId = SESSION_ID;
   historyPage = null;
   try {
@@ -1932,6 +2005,11 @@ async function loadOlderHistory(button) {
 }
 
 async function loadConversations() {
+  if (authInfo.guestMode) {
+    $('conversationList')?.replaceChildren();
+    if ($('conversationCount')) $('conversationCount').textContent = '0';
+    return;
+  }
   const sessionId = SESSION_ID;
   const data = await api(`/api/conversations?sessionId=${encodeURIComponent(sessionId)}`);
   if (sessionId !== SESSION_ID) return;
@@ -2608,8 +2686,10 @@ async function init() {
   await loadWebConfig();
   // 未配置时可浏览课程，通过配置提示接入模型后再开始对话。
   let runtime = null;
-  try { runtime = (await api('/api/health')).runtime; } catch (_) { /* 健康检查失败不阻断 */ }
-  if (runtime) renderLlmChip(runtime);
+  if (!authInfo.guestMode) {
+    try { runtime = (await api('/api/health')).runtime; } catch (_) { /* 健康检查失败不阻断 */ }
+    if (runtime) renderLlmChip(runtime);
+  }
   // Let learners start immediately; profile nickname remains editable in Home and Settings.
 
   // 当前课程（URL ?course= 优先，其次上次记忆，默认内置）
@@ -2815,6 +2895,320 @@ $('accountLogoutBtn')?.addEventListener('click', async () => {
   try { await eduFetch('/api/auth/logout', { method: 'POST' }); } catch (_) {}
   localStorage.removeItem('eduowl_uid');
   location.href = '/login.html';
+});
+$('accountSyncBtn')?.addEventListener('click', () => {
+  closeRailPopovers();
+  window.openEduSettings?.(true);
+  window.selectSettingsTab?.('sync');
+});
+$('accountSyncNowBtn')?.addEventListener('click', async () => {
+  closeRailPopovers();
+  const r = await window.EduCloudSync?.syncNow();
+  if (r?.ok) showGlobalAlert('ok', ui('云端双向同步已完成。'), { autoHideMs: 2800 });
+});
+$('syncStatusPill')?.addEventListener('click', () => {
+  const st = window.EduCloudSync?.getState();
+  if (st?.status === 'conflict') {
+    openConflictModal();
+    return;
+  }
+  window.openEduSettings?.(true);
+  window.selectSettingsTab?.('sync');
+});
+$('guestMergeDismissBtn')?.addEventListener('click', () => {
+  $('guestMergeBar')?.classList.add('hidden');
+});
+$('guestMergeConfirmBtn')?.addEventListener('click', async () => {
+  const btn = $('guestMergeConfirmBtn');
+  if (btn) btn.disabled = true;
+  const res = await window.EduCloudSync?.mergeGuestData();
+  $('guestMergeBar')?.classList.add('hidden');
+  if (res?.ok) {
+    showGlobalAlert('ok', ui('已将体验模式中的本地记录安全合并到云端账号。'), { autoHideMs: 4000 });
+    await loadProfile();
+    await loadCourseIntoUI(currentCourseId()).catch(() => {});
+  }
+  if (btn) btn.disabled = false;
+});
+window.addEventListener('edu-guest-merge-available', () => {
+  $('guestMergeBar')?.classList.remove('hidden');
+});
+
+function renderSyncStatusPill(detail) {
+  const pill = $('syncStatusPill');
+  const txt = $('syncStatusText');
+  if (!pill || !txt) return;
+  const st = detail || window.EduCloudSync?.getState() || { status: 'guest' };
+  pill.className = 'sync-status-pill is-' + (st.status || 'guest');
+  const labels = {
+    guest: ui('体验模式 · 未登录'),
+    synced: ui('云端已同步'),
+    syncing: ui('正在双向同步…'),
+    pending: `${ui('待同步')} · ${st.pendingCount || 0}`,
+    offline: st.pendingCount ? `${ui('离线暂存')} · ${st.pendingCount}` : ui('离线模式'),
+    conflict: `${ui('发现冲突')} · ${(st.conflicts || []).length}`,
+    error: ui('同步异常 · 点击查看'),
+    auth_expired: ui('登录已失效 · 请重登'),
+  };
+  txt.textContent = labels[st.status] || labels.guest;
+  pill.title = st.lastSyncedAt
+    ? `${txt.textContent}（${ui('上次同步：')}${new Date(st.lastSyncedAt).toLocaleTimeString()}）`
+    : txt.textContent;
+}
+window.addEventListener('edu-sync-state', (e) => renderSyncStatusPill(e.detail));
+
+function formatBytes(bytes) {
+  const n = Number(bytes || 0);
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function conflictSummaryText(side) {
+  if (side == null) return ui('（该端已删除）');
+  if (typeof side.text === 'string') return side.text;
+  if (typeof side.note === 'string') return side.note || ui('（空备注）');
+  return JSON.stringify(side, null, 2);
+}
+
+async function openConflictModal() {
+  const overlay = $('syncConflictOverlay');
+  const list = $('syncConflictList');
+  if (!overlay || !list) return;
+  overlay.classList.remove('hidden');
+  const conflicts = window.EduCloudSync?.getState()?.conflicts || [];
+  list.replaceChildren();
+  if (!conflicts.length) {
+    const empty = document.createElement('p');
+    empty.className = 'llm-note';
+    empty.textContent = ui('当前没有待处理的离线冲突。');
+    list.appendChild(empty);
+    return;
+  }
+  for (const c of conflicts) {
+    const card = document.createElement('div');
+    card.className = 'conflict-item';
+    const head = document.createElement('div');
+    head.className = 'conflict-item-head';
+    head.innerHTML = `<span>${escapeHtml(c.entityType)} · ${escapeHtml(c.entityKey)}</span><span>${escapeHtml(c.reason || '')}</span>`;
+    const diff = document.createElement('div');
+    diff.className = 'conflict-diff';
+    const localBox = document.createElement('div');
+    localBox.className = 'conflict-side';
+    localBox.innerHTML = `<h4>${escapeHtml(ui('本地版本'))}</h4>`;
+    const localPre = document.createElement('pre');
+    localPre.textContent = conflictSummaryText(c.local);
+    localBox.appendChild(localPre);
+
+    const remoteBox = document.createElement('div');
+    remoteBox.className = 'conflict-side';
+    remoteBox.innerHTML = `<h4>${escapeHtml(ui('云端版本'))}</h4>`;
+    const remotePre = document.createElement('pre');
+    remotePre.textContent = conflictSummaryText(c.remote);
+    remoteBox.appendChild(remotePre);
+
+    diff.append(localBox, remoteBox);
+    const actions = document.createElement('div');
+    actions.className = 'conflict-actions';
+    for (const [strategy, label] of [['keep_local', ui('保留本地')], ['keep_remote', ui('采用云端')], ['merge_both', ui('合并双方')]]) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = strategy === 'merge_both' ? 'btn-primary tiny' : 'btn-ghost tiny';
+      b.textContent = label;
+      b.addEventListener('click', async () => {
+        b.disabled = true;
+        const r = await window.EduCloudSync?.resolveConflict(c.id, strategy);
+        if (r?.ok) {
+          await openConflictModal();
+          await window.refreshSyncSettingsPanel?.();
+        } else {
+          alert(r?.error || ui('解决冲突失败'));
+          b.disabled = false;
+        }
+      });
+      actions.appendChild(b);
+    }
+    card.append(head, diff, actions);
+    const customWrap = document.createElement('div');
+    customWrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;margin-top:4px;';
+    const customInput = document.createElement('textarea');
+    customInput.className = 'llm-input';
+    customInput.rows = 3;
+    customInput.style.cssText = 'width:100%;font-size:12px;padding:7px 9px;';
+    customInput.value = conflictSummaryText(c.combinedPreview || c.local);
+    const customBtn = document.createElement('button');
+    customBtn.type = 'button';
+    customBtn.className = 'btn-ghost tiny';
+    customBtn.style.alignSelf = 'flex-start';
+    customBtn.textContent = ui('保存自定义合并');
+    customBtn.addEventListener('click', async () => {
+      customBtn.disabled = true;
+      const baseObj = (c.remote && typeof c.remote === 'object') ? c.remote : ((c.local && typeof c.local === 'object') ? c.local : {});
+      const customPayload = c.entityType === 'knowledge_link'
+        ? { ...baseObj, note: customInput.value, updatedAt: Date.now() }
+        : { ...baseObj, text: customInput.value, updatedAt: Date.now() };
+      const r = await window.EduCloudSync?.resolveConflict(c.id, 'custom', customPayload);
+      if (r?.ok) {
+        await openConflictModal();
+        await window.refreshSyncSettingsPanel?.();
+      } else {
+        alert(r?.error || ui('保存自定义合并失败'));
+        customBtn.disabled = false;
+      }
+    });
+    customWrap.append(customInput, customBtn);
+    card.appendChild(customWrap);
+    list.appendChild(card);
+  }
+}
+
+$('conflictCloseBtn')?.addEventListener('click', () => $('syncConflictOverlay')?.classList.add('hidden'));
+$('syncConflictOverlay')?.addEventListener('click', (e) => {
+  if (e.target.id === 'syncConflictOverlay') $('syncConflictOverlay')?.classList.add('hidden');
+});
+
+async function refreshSyncSettingsPanel() {
+  const guestPanel = $('syncGuestPrompt');
+  const authedPanel = $('syncAuthedPanel');
+  if (!guestPanel || !authedPanel) return;
+  const st = window.EduCloudSync?.getState() || { enabled: false };
+  guestPanel.classList.toggle('hidden', !!st.enabled);
+  authedPanel.classList.toggle('hidden', !st.enabled);
+  if (!st.enabled) return;
+
+  await window.EduCloudSync?.refreshStatusMeta().catch(() => {});
+  const cur = window.EduCloudSync?.getState() || st;
+  $('syncMetricCursor').textContent = String(cur.cursor || 0);
+  $('syncMetricPending').textContent = String(cur.pendingCount || 0);
+  $('syncMetricEntities').textContent = String(cur.entityCount || 0);
+  $('syncMetricQuota').textContent = `${formatBytes(cur.usedBytes)} / 15 MB`;
+  $('syncOverviewMeta').textContent = cur.lastSyncedAt
+    ? `${ui('上次同步：')}${new Date(cur.lastSyncedAt).toLocaleString()} · ${ui('设备：')}${window.EduCloudSync.getDeviceName()}`
+    : ui('尚未完成首次云同步');
+
+  const conflicts = cur.conflicts || [];
+  $('syncConflictAlert')?.classList.toggle('hidden', conflicts.length === 0);
+  if (conflicts.length) {
+    $('syncConflictBannerText').textContent = `${ui('检测到')} ${conflicts.length} ${ui('处离线编辑冲突，需确认保留版本。')}`;
+  }
+
+  try {
+    const sec = await window.EduCloudSync.loadSecurityOverview();
+    const devList = $('securityDevicesList');
+    if (devList) {
+      devList.replaceChildren();
+      for (const s of sec.sessions || []) {
+        const row = document.createElement('div');
+        row.className = 'security-device-row';
+        const meta = document.createElement('div');
+        meta.className = 'security-device-meta';
+        meta.innerHTML = `<strong>${escapeHtml(s.deviceName)}${s.isCurrent ? ` (${escapeHtml(ui('当前设备'))})` : ''}</strong>`
+          + `<span>${escapeHtml(s.ipMasked || 'Local')} · ${escapeHtml(new Date(s.lastSeenAt).toLocaleString())}</span>`;
+        row.appendChild(meta);
+        if (!s.isCurrent) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn-ghost tiny';
+          btn.textContent = ui('下线');
+          btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            await window.EduCloudSync.revokeSession({ sessionId: s.sessionId }).catch(() => {});
+            await refreshSyncSettingsPanel();
+          });
+          row.appendChild(btn);
+        }
+        devList.appendChild(row);
+      }
+    }
+    const auditList = $('securityAuditList');
+    if (auditList) {
+      auditList.replaceChildren();
+      for (const log of (sec.auditLogs || []).slice(0, 12)) {
+        const item = document.createElement('div');
+        item.className = 'security-audit-item';
+        const left = document.createElement('span');
+        left.textContent = `${log.action}${log.detail ? ' · ' + log.detail : ''}`;
+        const right = document.createElement('span');
+        right.textContent = `${log.ipMasked || ''} ${new Date(log.createdAt).toLocaleString()}`.trim();
+        item.append(left, right);
+        auditList.appendChild(item);
+      }
+    }
+  } catch (_) {}
+}
+window.refreshSyncSettingsPanel = refreshSyncSettingsPanel;
+
+$('syncNowBtn')?.addEventListener('click', async () => {
+  const btn = $('syncNowBtn');
+  if (btn) btn.disabled = true;
+  await window.EduCloudSync?.syncNow();
+  await refreshSyncSettingsPanel();
+  if (btn) btn.disabled = false;
+});
+$('openConflictsBtn')?.addEventListener('click', openConflictModal);
+$('syncExportBtn')?.addEventListener('click', async () => {
+  const statusEl = $('syncBackupStatus');
+  try {
+    const bundle = await window.EduCloudSync.exportBackup();
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `edupilot-cloud-sync-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (statusEl) statusEl.textContent = `${ui('已导出')} ${bundle.entityCount} ${ui('条校验同步备份。')}`;
+  } catch (e) {
+    if (statusEl) statusEl.textContent = e.message || ui('导出失败');
+  }
+});
+$('syncImportBtn')?.addEventListener('click', () => $('syncImportFile')?.click());
+$('syncImportFile')?.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  const statusEl = $('syncBackupStatus');
+  try {
+    const text = await file.text();
+    const bundle = JSON.parse(text);
+    const res = await window.EduCloudSync.importBackup(bundle, 'merge');
+    if (statusEl) statusEl.textContent = `${ui('已导入合并')} ${res.imported}/${res.total} ${ui('条记录。')}`;
+    await refreshSyncSettingsPanel();
+  } catch (err) {
+    if (statusEl) statusEl.textContent = err.message || ui('导入失败');
+  }
+});
+$('revokeOtherSessionsBtn')?.addEventListener('click', async () => {
+  const btn = $('revokeOtherSessionsBtn');
+  if (btn) btn.disabled = true;
+  await window.EduCloudSync?.revokeSession({ allOthers: true }).catch(() => {});
+  await refreshSyncSettingsPanel();
+  if (btn) btn.disabled = false;
+});
+$('changePasswordForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msgEl = $('changePasswordMsg');
+  const btn = $('changePasswordBtn');
+  if (btn) btn.disabled = true;
+  try {
+    await window.EduCloudSync.changePassword($('curPasswordInput').value, $('newPasswordInput').value);
+    $('curPasswordInput').value = '';
+    $('newPasswordInput').value = '';
+    if (msgEl) {
+      msgEl.textContent = ui('密码已更新，其他已登录设备已自动下线。');
+      msgEl.classList.remove('hidden');
+    }
+    await refreshSyncSettingsPanel();
+  } catch (err) {
+    if (msgEl) {
+      msgEl.textContent = err.message || ui('更新密码失败');
+      msgEl.classList.remove('hidden');
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 });
 $('topUploadLink')?.addEventListener('click', closeRailPopovers);
 $('courseMenuBtn')?.addEventListener('click', (e) => {

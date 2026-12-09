@@ -99,6 +99,52 @@
     $('homeNativeShare').disabled = true;
     $('homeShareStatus').textContent = '';
   }
+  async function buildGuestHomeData() {
+    const res = await (window.eduFetch || fetch)('/api/guest/catalog?lang=' + language());
+    if (!res.ok) throw Object.assign(new Error('guest_failed'), { status: res.status });
+    const cat = await res.json();
+    let guestState = {};
+    try { guestState = JSON.parse(localStorage.getItem('edupilot_guest_state_v1') || '{}') || {}; } catch (_) {}
+    const course = cat.course;
+    const kps = [];
+    for (const ch of course?.chapters || []) {
+      for (const kp of ch.knowledgePoints || []) kps.push(kp);
+    }
+    const localKps = guestState.courseLearning?.[course.id]?.kps || {};
+    let studiedTopics = 0;
+    let masteredTopics = 0;
+    let firstUnfinished = null;
+    for (const kp of kps) {
+      const rec = localKps[kp.id];
+      if (rec && rec.phase && rec.phase !== 'not_started') studiedTopics += 1;
+      if (rec && rec.phase === 'mastered') masteredTopics += 1;
+      else if (!firstUnfinished) firstUnfinished = kp;
+    }
+    const courseCard = {
+      id: course.id,
+      title: course.title,
+      description: course.description,
+      source: 'builtin',
+      chapterCount: (course.chapters || []).length,
+      totalTopics: kps.length,
+      studiedTopics,
+      masteredTopics,
+      dueCount: 0,
+      status: masteredTopics === kps.length && kps.length ? 'completed' : (studiedTopics > 0 ? 'learning' : 'not_started'),
+      nextTopic: firstUnfinished
+        ? { title: firstUnfinished.title, href: '/?course=' + encodeURIComponent(course.id) + '&kp=' + encodeURIComponent(firstUnfinished.id) }
+        : (kps[0] ? { title: kps[0].title, href: '/?course=' + encodeURIComponent(course.id) + '&kp=' + encodeURIComponent(kps[0].id) } : null),
+      href: '/?course=' + encodeURIComponent(course.id),
+    };
+    return {
+      ok: true,
+      guestMode: true,
+      profile: guestState.profile || { nickname: language() === 'en' ? 'Guest' : '体验用户', avatar: 'mist', bio: '' },
+      summary: { activeCourses: studiedTopics > 0 ? 1 : 0, studiedTopics, masteredTopics, completedCourses: courseCard.status === 'completed' ? 1 : 0 },
+      courses: [courseCard],
+      domains: [],
+    };
+  }
   async function load() {
     if (!state.active) return;
     const revision = ++state.revision;
@@ -115,8 +161,13 @@
       let data;
       try { data = await request(url, { signal: controller.signal }); }
       catch (error) {
-        if (error.status !== 409 || controller.signal.aborted) throw error;
-        data = await request(url, { signal: controller.signal });
+        if (error.status === 401) {
+          data = await buildGuestHomeData();
+        } else if (error.status !== 409 || controller.signal.aborted) {
+          throw error;
+        } else {
+          data = await request(url, { signal: controller.signal });
+        }
       }
       if (revision !== state.revision || !state.active) return;
       state.data = data;

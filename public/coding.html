@@ -224,9 +224,20 @@ function showPracticeEmpty(html) {
   if (t) t.textContent = (courseData && courseData.title) || ui("做题区");
 }
 
+let guestMode = false;
+let guestCatalog = null;
+
 async function loadCourse() {
   const res = await eduFetch('/api/course?sessionId=' + encodeURIComponent(SESSION_ID));
-  const d = res.ok ? await res.json() : null;
+  let d = res.ok ? await res.json() : null;
+  if (res.status === 401) {
+    const gRes = await eduFetch('/api/guest/catalog?lang=' + (window.eduLanguage?.() || 'zh'));
+    if (gRes.ok) {
+      guestCatalog = await gRes.json();
+      guestMode = true;
+      d = { course: guestCatalog.course, dynamic: false };
+    }
+  }
   if (!d || !d.course) {
     showPracticeEmpty(ui("⚠️ 课程加载失败：") + escapeHtmlSafe((d && d.error) || ui("服务异常，请刷新重试")));
     return;
@@ -270,7 +281,9 @@ async function selectUnit(kp) {
   document.querySelectorAll('.kp-item').forEach((el) => el.classList.toggle('active', el.dataset.kpId === kp.id));
   $('unitLabel').textContent = ui("当前单元：") + kp.title;
   // 加载该单元编程题（P2）
-  const d = await (await eduFetch('/api/coding/problems?kpId=' + kp.id)).json();
+  const d = guestMode
+    ? { problems: guestCatalog?.codingProblems?.[kp.id] || [] }
+    : await (await eduFetch('/api/coding/problems?kpId=' + kp.id)).json();
   const probs = d.problems || [];
   if (probs.length) {
     currentProblem = probs[0];
@@ -350,6 +363,14 @@ $('langSelect')?.addEventListener('change', () => {
 });
 
 async function runCode() {
+  if (guestMode) {
+    $('runOutput').classList.remove('hidden');
+    $('stdoutBox').classList.add('hidden');
+    $('stderrBox').innerHTML = `${escapeHtmlSafe(ui("当前处于免登录体验模式，云端代码沙箱运行需登录后使用。"))} <a href="/login.html" style="color:var(--primary);text-decoration:underline;">${escapeHtmlSafe(ui("前往登录"))}</a>`;
+    $('stderrBox').classList.remove('hidden');
+    $('runStatus').textContent = ui("需登录");
+    return;
+  }
   const code = $('codeEditor').value;
   if (!code.trim()) { $('runStatus').textContent = ui("代码不能为空"); return; }
   $('runStatus').textContent = ui("正在运行…");
@@ -399,6 +420,14 @@ async function runCode() {
 loadSupportedLanguages();
 
 async function submitCode() {
+  if (guestMode) {
+    $('runOutput').classList.remove('hidden');
+    $('stdoutBox').classList.add('hidden');
+    $('stderrBox').innerHTML = `${escapeHtmlSafe(ui("当前处于免登录体验模式，提交代码判分与进度同步需登录后使用。"))} <a href="/login.html" style="color:var(--primary);text-decoration:underline;">${escapeHtmlSafe(ui("前往登录"))}</a>`;
+    $('stderrBox').classList.remove('hidden');
+    $('runStatus').textContent = ui("需登录");
+    return;
+  }
   if (!currentProblem) { $('runStatus').textContent = ui("⚠️ 当前单元没有可提交的题目"); return; }
   const code = $('codeEditor').value;
   if (!code.trim()) { $('runStatus').textContent = ui("⚠️ 代码不能为空"); return; }

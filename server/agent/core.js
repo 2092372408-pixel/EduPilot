@@ -68,9 +68,9 @@ function prepareAttachments(sessionId, userMessage, attachmentIds) {
     ids = session.documentAttachments.ids;
   }
   if (!ids.length) return { refs: [], userContent: null, attachmentContext: '' };
-  if (ids.length > 8) throw new Error('单条消息最多附加 8 个文件');
+  if (ids.length > 8) throw Object.assign(new Error('单条消息最多附加 8 个文件'), { status: 400, code: 'attachment_limit' });
   const rows = attachmentStore.getForSession(sessionId, ids);
-  if (explicit && rows.length !== new Set(ids).size) throw new Error('附件不存在或不属于当前会话，请重新上传');
+  if (explicit && rows.length !== new Set(ids).size) throw Object.assign(new Error('附件不存在或不属于当前会话，请重新上传'), { status: 403, code: 'attachment_forbidden' });
   const images = rows.filter((row) => row.kind === 'image');
   if (images.length && (llm.detectMode() !== 'api' || !llm.supportsVision())) {
     const cap = llm.visionCapability();
@@ -83,7 +83,7 @@ function prepareAttachments(sessionId, userMessage, attachmentIds) {
   }
   const refs = rows.map((row) => attachmentStore.metadata(row));
   const imageParts = images.map((row) => attachmentStore.toContentPart(row));
-  if (imageParts.some((part) => !part)) throw new Error('图片文件已丢失，请重新上传');
+  if (imageParts.some((part) => !part)) throw Object.assign(new Error('图片文件已丢失，请重新上传'), { status: 400, code: 'attachment_missing' });
   attachmentStore.releaseEphemeralImages(sessionId, images.map((row) => row.id));
   const documents = rows.filter((row) => row.kind === 'document');
   if (explicit) session.documentAttachments = { courseId: session.activeCourseId, ids: documents.map(row => row.id) };

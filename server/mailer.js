@@ -275,7 +275,7 @@ async function sendViaSmtp({ from, to, subject, text, html }) {
     let ehlo = await smtp.command(`EHLO ${heloHost}`, [250]);
 
     const advertisesStartTls = ehlo.lines.some((l) => /\bSTARTTLS\b/i.test(l));
-    const requireStartTls = String(process.env.SMTP_REQUIRE_TLS || '') === '1';
+    const requireStartTls = !!user || String(process.env.SMTP_REQUIRE_TLS || '') === '1';
     if (!implicitTls && (advertisesStartTls || requireStartTls)) {
       await smtp.command('STARTTLS', [220]);
       const tlsSock = await new Promise((resolve, reject) => {
@@ -338,13 +338,20 @@ function escapeHtml(s) {
     .replace(/>/g, '&gt;');
 }
 
-async function sendVerificationEmail({ to, code, ttlMinutes = 10 } = {}) {
+async function sendVerificationEmail({ to, code, ttlMinutes = 10, purpose = 'register' } = {}) {
   const cleanCode = String(code || '').trim();
-  const subject = `EduPilot 注册验证码：${cleanCode}`;
+  const isReset = purpose === 'reset_password';
+  const subject = isReset ? `EduPilot 重置密码验证码：${cleanCode}` : `EduPilot 注册验证码：${cleanCode}`;
+  const actionLine = isReset
+    ? `你正在重置 EduPilot 账号密码，邮箱验证码为：${cleanCode}`
+    : `你正在注册 EduPilot 学习账号，邮箱验证码为：${cleanCode}`;
+  const htmlActionLine = isReset
+    ? '你正在重置 EduPilot 账号密码，请填写以下 6 位邮箱验证码：'
+    : '你正在注册 EduPilot 学习账号，请填写以下 6 位邮箱验证码：';
   const text = [
     '你好，',
     '',
-    `你正在注册 EduPilot 学习账号，邮箱验证码为：${cleanCode}`,
+    actionLine,
     `该验证码将在 ${ttlMinutes} 分钟后失效，请勿向他人泄露。`,
     '',
     '如果这不是你本人的操作，请直接忽略本邮件。',
@@ -352,9 +359,9 @@ async function sendVerificationEmail({ to, code, ttlMinutes = 10 } = {}) {
   const html = `
 <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif;max-width:480px;margin:24px auto;padding:24px;border:1px solid #e4e4e7;border-radius:6px;background:#ffffff;color:#111111;">
   <div style="font-size:14px;font-weight:650;letter-spacing:-0.2px;margin-bottom:14px;">EduPilot</div>
-  <p style="font-size:14px;line-height:1.6;color:#27272a;margin:0 0 16px;">你正在注册 EduPilot 学习账号，请填写以下 6 位邮箱验证码：</p>
+  <p style="font-size:14px;line-height:1.6;color:#27272a;margin:0 0 16px;">${htmlActionLine}</p>
   <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:28px;font-weight:700;letter-spacing:6px;padding:14px 18px;background:#fafafa;border:1px solid #e4e4e7;border-radius:4px;text-align:center;color:#111111;margin:0 0 16px;">${escapeHtml(cleanCode)}</div>
-  <p style="font-size:12.5px;line-height:1.6;color:#71717a;margin:0;">验证码 ${Number(ttlMinutes) || 10} 分钟内有效，仅限本次注册使用。如非本人操作，请忽略此邮件。</p>
+  <p style="font-size:12.5px;line-height:1.6;color:#71717a;margin:0;">验证码 ${Number(ttlMinutes) || 10} 分钟内有效，仅限本次操作使用。如非本人操作，请忽略此邮件。</p>
 </div>`.trim();
 
   const status = getMailStatus();

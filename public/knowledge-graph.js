@@ -8,7 +8,7 @@
   const courseId = params.get('course') || localStorage.getItem('eduowl_course') || 'python-intro';
   const sessionId = uid + '@' + courseId;
   const lang = () => window.eduLanguage?.() === 'en' ? 'en' : 'zh';
-  const state = { graph: null, selected: params.get('node'), view: 'graph', zoom: 1, busy: false, loading: false, revision: 0, controller: null, active: true, noteDrafts: new Map() };
+  const state = { graph: null, guestMode: false, selected: params.get('node'), view: 'graph', zoom: 1, busy: false, loading: false, revision: 0, controller: null, active: true, noteDrafts: new Map() };
   const words = {
     zh: {
       brand: '连接知识，找到下一步', back: '返回对话', eyebrow: 'YOUR LEARNING MAP', title: '个人知识图谱',
@@ -84,9 +84,40 @@
     try { result = await response.json(); } catch (_) { throw new Error(tr('operationError')); }
     if (!response.ok || result.ok === false) {
       const code = result.code || result.error;
-      throw new Error(words[lang()][code] || tr('operationError'));
+      const err = new Error(words[lang()][code] || tr('operationError'));
+      err.status = response.status;
+      throw err;
     }
     return result;
+  }
+  function loadGuestState() {
+    try { return JSON.parse(localStorage.getItem('edupilot_guest_state_v1') || '{}') || {}; } catch (_) { return {}; }
+  }
+  function saveGuestState(st) {
+    st.updatedAt = new Date().toISOString();
+    localStorage.setItem('edupilot_guest_state_v1', JSON.stringify(st));
+  }
+  async function loadGuestGraph() {
+    const res = await (window.eduFetch || fetch)('/api/guest/catalog?lang=' + lang());
+    if (!res.ok) throw new Error(tr('loadError'));
+    const cat = await res.json();
+    const guest = loadGuestState();
+    const g = cat.graph;
+    for (const n of g.nodes || []) {
+      if (n.kind !== 'concept') continue;
+      n.href = '/?course=' + encodeURIComponent(n.courseId) + '&kp=' + encodeURIComponent(n.kpId);
+      n.practiceHref = '/learning-lab.html?course=' + encodeURIComponent(n.courseId);
+      n.note = guest.notes?.[n.id]?.text || '';
+      n.progress = {
+        status: 'not_started', quizTotal: 0, quizCorrect: 0, codingAttempts: 0, codingCorrect: 0,
+        independentChecks: 0, reviewPassed: false, evidenceRuleVersions: [],
+      };
+    }
+    for (const l of guest.links || []) {
+      g.edges.push({ ...l, editable: true, confirmed: true, provenance: 'personal' });
+    }
+    g.summary.personalLinks = (guest.links || []).length;
+    return g;
   }
   async function load() {
     if (state.busy) return;
@@ -99,7 +130,18 @@
     showError('');
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
-      const graph = await request('/api/knowledge-graph?sessionId=' + encodeURIComponent(sessionId) + '&lang=' + lang(), { signal: controller.signal });
+      let graph;
+      try {
+        graph = await request('/api/knowledge-graph?sessionId=' + encodeURIComponent(sessionId) + '&lang=' + lang(), { signal: controller.signal });
+        state.guestMode = false;
+      } catch (err) {
+        if (err.status === 401) {
+          graph = await loadGuestGraph();
+          state.guestMode = true;
+        } else {
+          throw err;
+        }
+      }
       if (revision !== state.revision) return;
       state.graph = graph;
       if (!selected()) state.selected = null;
@@ -327,6 +369,29 @@
     state.busy = true; showError(''); announce(tr('saving'));
     document.querySelectorAll('.kg-form button,.kg-connection button,#kgRefresh').forEach(b => { b.disabled = true; });
     try {
+      if (state.guestMode) {
+        const guest = loadGuestState();
+        if (!guest.notes) guest.notes = {};
+        if (!Array.isArray(guest.links)) guest.links = [];
+        if (url === '/api/knowledge-graph/notes') {
+          guest.notes[body.nodeId] = { nodeId: body.nodeId, courseId: String(body.nodeId).split(':')[0], text: String(body.text || ''), updatedAt: Date.now() };
+          saveGuestState(guest);
+          state.noteDrafts.delete(body.nodeId);
+        } else if (url === '/api/knowledge-graph/links' && method === 'POST') {
+          if (body.source === body.target || !body.target) throw new Error(tr('invalid_relation'));
+          const id = `guest-${body.source}->${body.target}:${body.relation || 'related'}`;
+          const entry = { id, source: body.source, target: body.target, relation: body.relation || 'related', note: String(body.note || ''), updatedAt: Date.now() };
+          const idx = guest.links.findIndex(l => l.id === id);
+          if (idx >= 0) guest.links[idx] = entry; else guest.links.push(entry);
+          saveGuestState(guest);
+        } else if (url.startsWith('/api/knowledge-graph/links/') && method === 'DELETE') {
+          const id = decodeURIComponent(url.slice('/api/knowledge-graph/links/'.length));
+          guest.links = guest.links.filter(l => l.id !== id);
+          saveGuestState(guest);
+        }
+        announce(tr(message)); state.busy = false; await load();
+        return;
+      }
       await request(url, { method, body: JSON.stringify({ sessionId, ...body }) });
       if (message === 'savedNote') state.noteDrafts.delete(body.nodeId);
       announce(tr(message)); state.busy = false; await load();

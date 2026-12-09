@@ -264,7 +264,9 @@ function selectSettingsTab(tabName) {
   document.querySelectorAll('[data-settings-pane]').forEach(pane => {
     pane.classList.toggle('hidden', pane.dataset.settingsPane !== tabName);
   });
+  if (tabName === 'sync') window.refreshSyncSettingsPanel?.();
 }
+window.selectSettingsTab = selectSettingsTab;
 
 function syncSettingsControls() {
   const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
@@ -337,6 +339,7 @@ function openEduSettings(refresh = true) {
     window.loadProfile?.();
     window.loadWebConfig?.();
     window.loadLlmConfig?.();
+    window.refreshSyncSettingsPanel?.();
   }
   overlay.querySelector('[data-settings-tab][aria-selected="true"]')?.focus();
 }
@@ -348,6 +351,31 @@ function closeEduSettings() {
   document.querySelector('.app').inert = false;
   document.getElementById('settingsBtn')?.focus();
   window.EduOnboarding?.resume();
+}
+
+function currentPrefsSnapshot(changedKey = '') {
+  const now = Date.now();
+  let fieldTs = {};
+  try { fieldTs = JSON.parse(localStorage.getItem('edupilot_pref_ts') || '{}') || {}; } catch (_) {}
+  if (changedKey) {
+    fieldTs[changedKey] = now;
+    try { localStorage.setItem('edupilot_pref_ts', JSON.stringify(fieldTs)); } catch (_) {}
+  }
+  return {
+    fontSize: localStorage.getItem('eduowl_font_size') || 'medium',
+    density: localStorage.getItem('eduowl_density') || 'comfortable',
+    layoutWidth: localStorage.getItem('eduowl_layout_width') || 'standard',
+    startPage: localStorage.getItem('eduowl_start_page') || 'home',
+    sendKey: localStorage.getItem('eduowl_send_key') || 'enter',
+    showQuickChips: localStorage.getItem('eduowl_show_quick_chips') !== '0',
+    lang: window.eduLanguage?.() || 'zh',
+    fieldUpdatedAt: fieldTs,
+    updatedAt: new Date(now).toISOString(),
+  };
+}
+
+function enqueuePrefsSync(changedKey) {
+  window.EduCloudSync?.enqueueMutation?.('preferences', 'ui', currentPrefsSnapshot(changedKey)).catch(() => {});
 }
 
 window.openEduSettings = openEduSettings;
@@ -363,23 +391,28 @@ document.addEventListener('DOMContentLoaded', () => {
     button.addEventListener('click', () => selectSettingsTab(button.dataset.settingsTab));
   });
   document.querySelectorAll('[data-language]').forEach(button => {
-    button.addEventListener('click', () => setEduLanguage(button.dataset.language));
+    button.addEventListener('click', () => {
+      setEduLanguage(button.dataset.language);
+      enqueuePrefsSync('lang');
+    });
   });
-  const bindSelect = (id, key) => {
+  const bindSelect = (id, key, field) => {
     document.getElementById(id)?.addEventListener('change', event => {
       localStorage.setItem(key, event.target.value);
       applySettings();
       window.EduNavigation?.refreshLanguage?.();
+      enqueuePrefsSync(field);
     });
   };
-  bindSelect('fontSizeSelect', 'eduowl_font_size');
-  bindSelect('densitySelect', 'eduowl_density');
-  bindSelect('layoutWidthSelect', 'eduowl_layout_width');
-  bindSelect('startPageSelect', 'eduowl_start_page');
-  bindSelect('sendKeySelect', 'eduowl_send_key');
+  bindSelect('fontSizeSelect', 'eduowl_font_size', 'fontSize');
+  bindSelect('densitySelect', 'eduowl_density', 'density');
+  bindSelect('layoutWidthSelect', 'eduowl_layout_width', 'layoutWidth');
+  bindSelect('startPageSelect', 'eduowl_start_page', 'startPage');
+  bindSelect('sendKeySelect', 'eduowl_send_key', 'sendKey');
   document.getElementById('showQuickChipsToggle')?.addEventListener('change', event => {
     localStorage.setItem('eduowl_show_quick_chips', event.target.checked ? '1' : '0');
     applySettings();
+    enqueuePrefsSync('showQuickChips');
   });
   document.getElementById('exportDataBtn')?.addEventListener('click', exportLearningBackup);
   document.getElementById('resetPrefsBtn')?.addEventListener('click', () => {
@@ -389,6 +422,7 @@ document.addEventListener('DOMContentLoaded', () => {
     syncSettingsControls();
     applySettings();
     window.EduNavigation?.refreshLanguage?.();
+    enqueuePrefsSync('reset');
   });
   document.addEventListener('keydown', event => {
     if (event.key !== 'Tab') return;

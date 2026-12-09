@@ -119,10 +119,29 @@
     .gate-card h2 { font-size: 16.5px; font-weight: 620; margin-bottom: 6px; }
     .gate-card p { font-size: 12.5px; color: var(--text-2); line-height: 1.55; margin-bottom: 14px; }
     .gate-card input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 4px; font: inherit; margin-bottom: 10px; }
+    .resource-panel { margin-bottom: 18px; }
+    .resource-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+    .resource-head h2 { font-size: 14px; margin-right: auto; }
+    .sample-status { font-size: 12px; color: var(--text-2); }
+    .sample-status.is-error { color: var(--err); }
+    .resource-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+    .resource-value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; margin: 6px 0; }
+    .resource-grid progress { display: block; width: 100%; height: 8px; accent-color: #15803d; margin: 10px 0; }
+    .resource-grid progress.is-high { accent-color: var(--err); }
+    .runtime-line { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-2); line-height: 1.8; }
+    .diag-head .badge { white-space: nowrap; }
+    button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #15803d; outline-offset: 3px; }
     @media (max-width: 900px) {
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
       .kpi + .kpi { border-left: 0; border-top: 1px solid var(--border); }
       .split { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .topbar { height: auto; min-height: 52px; padding: 10px 12px; flex-wrap: wrap; }
+      .shell { padding: 16px 12px; }
+      .resource-grid { grid-template-columns: 1fr; gap: 16px; }
+      .tabs { overflow-x: auto; }
+      .tab { white-space: nowrap; }
     }
   </style>
 </head>
@@ -152,6 +171,15 @@
 
   <main id="adminMain" class="shell hidden">
     <section class="kpi-grid" id="kpiGrid"></section>
+    <section class="card resource-panel" aria-labelledby="resourceTitle">
+      <div class="resource-head">
+        <h2 id="resourceTitle">服务器实时资源</h2>
+        <span id="sampleStatus" class="sample-status" role="status">等待首次采样</span>
+        <label class="sample-status"><input id="autoRefresh" type="checkbox" checked /> 每 5 秒刷新</label>
+      </div>
+      <div id="resourceGrid" class="resource-grid"></div>
+      <div id="runtimeLine" class="runtime-line"></div>
+    </section>
 
     <nav class="tabs" role="tablist">
       <button class="tab" data-pane="paneAlerts" aria-selected="true" type="button">告警与健康</button>
@@ -230,6 +258,9 @@
     let currentSessionId = null;
     let activePane = 'paneAlerts';
     let lastOverview = null;
+    let refreshing = false;
+    let metricsLoading = false;
+    let lastSampleAt = null;
 
     const CAT_LABELS = {
       web_search: '联网问题', llm: '模型接口', network: '网络异常',
@@ -260,7 +291,7 @@
     });
 
     async function apiJson(url, options) {
-      const res = await fetch(url, { credentials: 'same-origin', ...options });
+      const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(12000), ...options });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 || res.status === 403) {
         $('adminMain').classList.add('hidden');
@@ -271,6 +302,51 @@
       return data;
     }
 
+    function fmtBytes(value) {
+      if (!Number.isFinite(value)) return '—';
+      const unit = value >= 1073741824 ? 1073741824 : 1048576;
+      return (value / unit).toFixed(1) + (unit === 1073741824 ? ' GB' : ' MB');
+    }
+
+    async function loadMetrics() {
+      if (metricsLoading || $('adminMain').classList.contains('hidden')) return;
+      metricsLoading = true;
+      try {
+        const m = await apiJson('/api/admin/metrics');
+        lastSampleAt = m.sampledAt;
+        const host = m.host;
+        const diskPercent = host.disk?.totalBytes ? host.disk.usedBytes / host.disk.totalBytes * 100 : null;
+        const items = [
+          { label: '宿主机 CPU', value: host.cpuPercent, detail: `${host.cpuCount} 核 · ${host.platform} · 已运行 ${fmtUptime(host.uptimeSec)}` },
+          { label: '宿主机内存', value: host.memory.usedBytes / host.memory.totalBytes * 100, detail: `${fmtBytes(host.memory.usedBytes)} / ${fmtBytes(host.memory.totalBytes)} · 可用 ${fmtBytes(host.memory.availableBytes)}` },
+          { label: '数据所在磁盘', value: diskPercent, detail: host.disk ? `${fmtBytes(host.disk.usedBytes)} / ${fmtBytes(host.disk.totalBytes)} · 可用 ${fmtBytes(host.disk.availableBytes)}` : '当前环境无法读取磁盘指标' },
+        ];
+        $('resourceGrid').innerHTML = items.map(item => `<div>
+          <div class="kpi-label">${esc(item.label)}</div>
+          <div class="resource-value">${Number.isFinite(item.value) ? item.value.toFixed(1) + '%' : '采样中'}</div>
+          <progress max="100" ${Number.isFinite(item.value) ? `value="${Math.min(100, Math.max(0, item.value))}"` : ''} class="${item.value >= 85 ? 'is-high' : ''}" aria-label="${esc(item.label)}"></progress>
+          <div class="diag-detail">${esc(item.detail)}</div>
+        </div>`).join('');
+        const app = m.application;
+        $('runtimeLine').innerHTML = [
+          `应用运行 ${fmtUptime(app.uptimeSec)} · ${app.nodeVersion}`,
+          `应用内存 ${fmtBytes(app.memory.rss)}`,
+          app.containerMemory ? `容器内存 ${fmtBytes(app.containerMemory.usedBytes)} / ${fmtBytes(app.containerMemory.limitBytes)}` : '',
+          `API 请求 ${m.http.total} · 处理中 ${m.http.inFlight} · 错误/中断 ${m.http.errors}`,
+          `采样期间 ${Number(m.http.requestsPerSec || 0).toFixed(1)} 请求/秒`,
+          `平均响应 ${m.http.averageDurationMs == null ? '—' : m.http.averageDurationMs.toFixed(0) + ' ms'}`,
+          '请求、错误、模型用量自本次服务启动累计',
+        ].filter(Boolean).map(text => `<span>${esc(text)}</span>`).join('');
+        $('sampleStatus').className = 'sample-status';
+        $('sampleStatus').textContent = `采样于 ${fmtTime(lastSampleAt)}`;
+      } catch (e) {
+        if (!e.auth) {
+          $('sampleStatus').className = 'sample-status is-error';
+          $('sampleStatus').textContent = `实时数据已过期，连接失败${lastSampleAt ? '；上次采样 ' + fmtTime(lastSampleAt) : ''}`;
+        }
+      } finally { metricsLoading = false; }
+    }
+
     async function loadOverview() {
       const ov = await apiJson('/api/admin/overview');
       lastOverview = ov;
@@ -279,17 +355,18 @@
       if (ov.diagnostics?.deployment?.authMode === 'cloud') $('adminLogoutBtn').classList.remove('hidden');
 
       const pill = $('healthPill');
-      pill.className = 'health-pill ' + (ov.diagnostics.ok ? 'is-ok' : 'is-err');
-      pill.lastElementChild.textContent = ov.diagnostics.ok ? '系统运行正常' : '存在异常依赖';
+      const hasWarnings = (ov.diagnostics.checks || []).some(c => c.status === 'warn');
+      pill.className = 'health-pill ' + (ov.diagnostics.ok ? (hasWarnings ? '' : 'is-ok') : 'is-err');
+      pill.lastElementChild.textContent = ov.diagnostics.ok ? (hasWarnings ? '服务在线，部分功能待配置' : '系统运行正常') : '存在异常依赖';
 
       const al = ov.diagnostics.alerts || {};
       const mem = ov.diagnostics.memoryMB || {};
       const kpis = [
         { label: '服务状态与运行时长', val: ov.diagnostics.ok ? '在线' : '需关注', sub: `运行 ${fmtUptime(ov.diagnostics.uptimeSec)} · 内存 ${mem.rss || 0}MB` },
         { label: '模型与引擎', val: ov.runtime.model || '未配置', sub: `${ov.runtime.provider || '-'} · ${ov.runtime.engine}` },
-        { label: '测试账号 / 活跃会话', val: `${ov.users.active || 0} / ${ov.sessionsCount || 0}`, sub: `共注册 ${ov.users.total || 0} 个账号` },
+        { label: '注册用户 / 已保存会话', val: `${ov.users.total || 0} / ${ov.sessionsCount || 0}`, sub: `正常 ${ov.users.active || 0} · 停用 ${ov.users.disabled || 0} · 24h 新增 ${ov.users.new24h || 0} / 登录 ${ov.users.loggedIn24h || 0}` },
         { label: '24h 告警（错 / 警）', val: `${al.errors || 0} / ${al.warnings || 0}`, sub: `限流拦截累计 ${ov.diagnostics.rateLimit?.totalBlocked || 0} 次` },
-        { label: '累计 Token 消耗', val: String(ov.usage?.totalTokens || 0), sub: `${ov.usage?.calls || 0} 次模型调用` },
+        { label: '本次启动 Token 消耗', val: String(ov.usage?.total || 0), sub: `${ov.usage?.calls || 0} 次模型调用` },
       ];
       $('kpiGrid').innerHTML = kpis.map(k => `<div class="kpi"><div class="kpi-label">${esc(k.label)}</div><div class="kpi-val">${esc(k.val)}</div><div class="kpi-sub">${esc(k.sub)}</div></div>`).join('');
 
@@ -448,14 +525,19 @@
     }
 
     async function refreshAll() {
+      if (refreshing) return;
+      refreshing = true;
+      $('refreshBtn').disabled = true;
       try {
         await loadOverview();
+        await loadMetrics();
         await loadAlerts();
         if (activePane === 'paneUsers') { await loadUsers(); await loadSessions(); }
         if (activePane === 'paneLogs') await loadLogs();
       } catch (e) {
-        if (!e.auth) console.error(e);
-      }
+        $('healthPill').className = 'health-pill is-err';
+        $('healthPill').lastElementChild.textContent = e.auth ? '需要管理员认证' : '连接失败，数据可能已过期';
+      } finally { refreshing = false; $('refreshBtn').disabled = false; }
     }
 
     $('gateForm').addEventListener('submit', async (e) => {
@@ -473,6 +555,7 @@
           $('gateErr').classList.remove('hidden');
           return;
         }
+        $('gateTokenInput').value = '';
         await refreshAll();
       } catch (_) {
         $('gateErr').textContent = '网络异常：无法连接服务器';
@@ -492,7 +575,12 @@
     $('refreshBtn').addEventListener('click', refreshAll);
 
     refreshAll();
-    setInterval(refreshAll, 15000);
+    setInterval(() => { if (!document.hidden && $('autoRefresh').checked && !$('adminMain').classList.contains('hidden')) loadMetrics(); }, 5000);
+    setInterval(() => { if (!document.hidden && $('autoRefresh').checked && !$('adminMain').classList.contains('hidden')) refreshAll(); }, 30000);
+    $('autoRefresh').addEventListener('change', () => {
+      if ($('autoRefresh').checked) refreshAll();
+      else $('sampleStatus').textContent = `已暂停刷新${lastSampleAt ? '；采样于 ' + fmtTime(lastSampleAt) : ''}`;
+    });
   </script>
 </body>
 </html>

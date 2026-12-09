@@ -66,12 +66,14 @@ function sessionSecret(installId = '') {
   return ephemeralSecret;
 }
 
-function signSession(user, installId = '') {
+function signSession(user, installId = '', { sid = '', tokenVersion = null } = {}) {
   const payload = {
     uid: user.uid,
     username: user.username,
     displayName: user.displayName || user.username,
     role: user.role === 'admin' ? 'admin' : 'learner',
+    ...(sid ? { sid: String(sid) } : {}),
+    ...(tokenVersion != null ? { tv: Number(tokenVersion) } : (user.tokenVersion != null ? { tv: Number(user.tokenVersion) } : {})),
     exp: Date.now() + SESSION_TTL_MS,
   };
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
@@ -108,9 +110,27 @@ function verifySessionCookie(req, installId = '') {
       const userStore = require('./store/userStore');
       const live = userStore.getUserByUid(payload.uid);
       if (!live || live.disabled) return null;
-      return { uid: live.uid, username: live.username, displayName: live.displayName, role: live.role };
+      if (payload.tv != null && Number(payload.tv) !== Number(live.tokenVersion || 1)) return null;
+      if (payload.sid) {
+        const sess = userStore.getUserSession(payload.sid);
+        if (!sess || sess.uid !== live.uid || sess.revokedAt || Date.now() > sess.expiresAt) return null;
+        userStore.touchUserSession(payload.sid);
+      }
+      return {
+        uid: live.uid,
+        username: live.username,
+        displayName: live.displayName,
+        role: live.role,
+        sessionId: payload.sid || null,
+      };
     }
-    return { uid: payload.uid, username: payload.username, displayName: payload.displayName, role: 'admin' };
+    return {
+      uid: payload.uid,
+      username: payload.username,
+      displayName: payload.displayName,
+      role: 'admin',
+      sessionId: payload.sid || null,
+    };
   } catch (_) {
     return null;
   }
@@ -163,7 +183,14 @@ function authenticate(req, { installId = '', host = process.env.HOST || '127.0.0
   const cloud = isCloudAuthEnabled(host);
   const sessionUser = verifySessionCookie(req, installId);
   if (sessionUser) {
-    return { ok: true, enabled: cloud, via: 'cookie', role: sessionUser.role, user: sessionUser };
+    return {
+      ok: true,
+      enabled: cloud,
+      via: 'cookie',
+      role: sessionUser.role,
+      sessionId: sessionUser.sessionId || null,
+      user: sessionUser,
+    };
   }
   const tok = requestToken(req);
   if (tok && (verifyAdminToken(tok) || (configuredToken() && equalSecret(tok, configuredToken())))) {

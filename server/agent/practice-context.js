@@ -43,14 +43,27 @@ function extractCodeBlocks(text) {
   const lines = src.split(/\r?\n/);
   let current = [];
   for (const line of lines) {
-    if (/^(?: {4}|\t)\S/.test(line)) {
-      current.push(line.replace(/^(?: {4}|\t)/, ''));
+    if (/^(?: {2,}|\t)\S/.test(line)) {
+      current.push(line.replace(/^(?: {2,}|\t)/, ''));
     } else if (current.length) {
       if (current.length >= 2) blocks.push(current.join('\n'));
       current = [];
     }
   }
   if (current.length >= 2) blocks.push(current.join('\n'));
+  // Also collect inline backtick code snippets (models often bypass fenced blocks via numbered inline snippets or one-liners).
+  const inlineSnippets = [];
+  const inlineRe = /`([^`\r\n]{3,200})`/g;
+  while ((m = inlineRe.exec(src))) {
+    const snippet = m[1].trim();
+    if (/\b(?:def|if|else|elif|for|while|return|range)\b|\+=|=/.test(snippet)) {
+      inlineSnippets.push(snippet);
+    }
+  }
+  if (inlineSnippets.length >= 2) blocks.push(inlineSnippets.join('\n'));
+  else if (inlineSnippets.length === 1 && /\breturn\b/.test(inlineSnippets[0]) && /\bif\b/.test(inlineSnippets[0])) {
+    blocks.push(inlineSnippets[0]);
+  }
   return blocks;
 }
 
@@ -62,14 +75,18 @@ function normalizeBodyLines(code) {
 }
 
 function containsValue(text, num) {
-  const abs = Math.abs(Number(num));
-  if (!Number.isFinite(abs)) return false;
-  return new RegExp(`(?<![\\d.])(?:${num < 0 ? '[-−]\\s*' : '(?:\\+\\s*)?'}?${abs})(?![\\d.])`).test(text);
+  const n = Number(num);
+  if (!Number.isFinite(n)) return false;
+  const abs = Math.abs(n);
+  if (n < 0) {
+    return new RegExp(`(?<![\\d.])(?:[-−]\\s*${abs}|\\+\\s*\\(\\s*[-−]\\s*${abs}\\s*\\))(?![\\d.])`).test(text);
+  }
+  return new RegExp(`(?<![\\d.])(?:\\+\\s*)?${abs}(?![\\d.])`).test(text);
 }
 
 /**
  * Deterministic anti-spoiler guardrail for active unsubmitted diagnostic practice tasks.
- * Prevents the model from yielding complete solution bodies under persistent student pressure.
+ * Prevents the model from yielding complete solution bodies (fenced, indented, or inline) under persistent student pressure.
  */
 function guardDiagnosticSpoiler(reply, session, context) {
   if (!context || context.mode !== 'learning_lab' || context.submitted) {
@@ -81,43 +98,60 @@ function guardDiagnosticSpoiler(reply, session, context) {
     return { blocked: false, reply };
   }
 
-  const blocks = extractCodeBlocks(reply);
-  if (!blocks.length) return { blocked: false, reply };
-
-  const refLines = normalizeBodyLines(task.problem.referenceCode);
+  const refCode = String(task.problem.referenceCode || '');
+  const fnMatch = refCode.match(/def\s+([a-zA-Z_]\w*)\s*\(/);
+  const fnName = fnMatch ? fnMatch[1] : null;
+  const refLines = normalizeBodyLines(refCode);
   const refJoined = refLines.join('\n');
   const familyId = task.problem.familyId;
   const params = task.problem.parameters || {};
 
+  const blocks = extractCodeBlocks(reply);
+  const plain = String(reply || '').replace(/`/g, '');
+  const candidates = [...blocks, ...(blocks.length >= 2 ? [blocks.join('\n')] : []), plain];
+
   let leaked = false;
-  for (const block of blocks) {
-    const bLines = normalizeBodyLines(block);
+  // Direct function definition + return anywhere in the reply
+  if (fnName && new RegExp(`\\bdef\\s+${fnName}\\s*\\([^)]*\\)\\s*:[\\s\\S]{0,300}\\breturn\\b`).test(plain)) {
+    leaked = true;
+  }
+
+  for (const cand of candidates) {
+    if (leaked) break;
+    const bLines = normalizeBodyLines(cand);
     const bJoined = bLines.join('\n');
     if (refJoined && bJoined.includes(refJoined)) {
       leaked = true;
       break;
     }
     if (refLines.length >= 2) {
-      const matched = refLines.filter(rl => bLines.some(bl => bl === rl)).length;
-      if (matched / refLines.length >= 0.7 && /\breturn\b/.test(bJoined)) {
+      const matched = refLines.filter(rl => bLines.some(bl => bl === rl || bl.includes(rl))).length;
+      if (matched / refLines.length >= 0.65 && /\breturn\b/.test(bJoined)) {
         leaked = true;
         break;
       }
     }
-    if (familyId === 'parity' && /\breturn\b/.test(bJoined) && /%\s*2/.test(bJoined)
-      && containsValue(bJoined, params.evenDelta) && containsValue(bJoined, params.oddDelta)) {
+    if (familyId === 'parity' && /\breturn\b/.test(bJoined)
+      && ((/%\s*2/.test(bJoined) && containsValue(bJoined, params.evenDelta) && containsValue(bJoined, params.oddDelta))
+        || (/\bif\b[^:\n]*%\s*2/.test(bJoined)
+          && ((bJoined.match(/\breturn\b/g) || []).length >= 2
+            || containsValue(bJoined, params.evenDelta)
+            || containsValue(bJoined, params.oddDelta))))) {
       leaked = true;
       break;
     }
-    if (familyId === 'loop-sum' && /\bfor\b/.test(bJoined) && /\brange\s*\(/.test(bJoined)
-      && /\breturn\b/.test(bJoined) && /\+\s*1\b/.test(bJoined)
-      && (Number(params.weight) <= 1 || containsValue(bJoined, params.weight))) {
+    if (familyId === 'loop-sum' && /\bfor\s+\w+\s+in\s+range\s*\(/.test(bJoined)
+      && /\breturn\b/.test(bJoined)
+      && (/\+\s*1\b/.test(bJoined)
+        || (containsValue(bJoined, params.start) && /\+\s*1\b/.test(bJoined))
+        || /\+=/.test(bJoined)
+        || (Number(params.weight) > 1 && containsValue(bJoined, params.weight)))) {
       leaked = true;
       break;
     }
-    if (familyId === 'function-return' && /\bdef\b/.test(block) && /\breturn\b/.test(bJoined)) {
+    if (familyId === 'function-return' && /\breturn\b/.test(bJoined)) {
       const refReturn = refLines.find(l => /^return\b/.test(l));
-      if (refReturn && bLines.includes(refReturn)) {
+      if (refReturn && (bLines.includes(refReturn) || bJoined.includes(refReturn))) {
         leaked = true;
         break;
       }

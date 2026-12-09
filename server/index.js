@@ -43,7 +43,9 @@ const sessionStore = require('./store/sessionStore');
 const userStore = require('./store/userStore');
 const attachmentStore = require('./store/attachmentStore');
 const alerts = require('./alerts');
+const metrics = require('./metrics');
 const mailer = require('./mailer');
+const syncEngine = require('./sync');
 const mcp = require('./mcp/bridge'); // MCP 工具来源（启动时拉起 mcp.servers.json 中的 Server）
 const auth = require('./auth');
 const { createDesktopLifecycle } = require('./desktop-lifecycle');
@@ -64,8 +66,8 @@ if (!fs.existsSync(instanceFile)) {
 const installationId = fs.readFileSync(instanceFile, 'utf8').trim();
 
 // 本机开发保持免令牌；非回环监听必须显式配置令牌，避免误把学习/代码执行接口暴露出去。
-if ((HOST === '0.0.0.0' || HOST === '::' || !auth.isLoopbackAddress(HOST)) && !auth.configuredToken()) {
-  throw new Error('监听非本机地址时必须设置 EDUOWL_AUTH_TOKEN');
+if ((HOST === '0.0.0.0' || HOST === '::' || !auth.isLoopbackAddress(HOST)) && !auth.configuredAdminToken()) {
+  throw new Error('监听非本机地址时必须设置 EDUOWL_ADMIN_TOKEN 或 EDUOWL_AUTH_TOKEN');
 }
 
 /**
@@ -131,7 +133,7 @@ function isLoopback(req) {
 // service-level token has already authenticated the request. The latter is
 // required for Docker, where the host browser appears as a bridge address.
 function canManageSecrets(req) {
-  return isLoopback(req) || !!auth.configuredToken();
+  return isLoopback(req) || !!auth.configuredAdminToken();
 }
 
 function clientIp(req) {
@@ -184,6 +186,107 @@ function requireScopeAccess(res, authInfo, sessionIdOrUid) {
   return false;
 }
 
+function requireAuthenticatedUser(req, res, authInfo) {
+  if (authInfo?.ok && authInfo.user?.uid && authInfo.via !== 'local') return authInfo.user;
+  sendJSON(res, 401, {
+    ok: false,
+    authRequired: true,
+    code: 'login_required_for_sync',
+    error: '请先登录账号以启用云同步与账号安全功能',
+  });
+  return null;
+}
+
+function inferDeviceName(req, bodyDeviceName) {
+  const explicit = String(bodyDeviceName || '').trim().slice(0, 80);
+  if (explicit) return explicit;
+  const ua = String(req?.headers?.['user-agent'] || '');
+  const os = /Windows/i.test(ua) ? 'Windows'
+    : /Macintosh|Mac OS/i.test(ua) ? 'macOS'
+      : /Android/i.test(ua) ? 'Android'
+        : /iPhone|iPad/i.test(ua) ? 'iOS'
+          : /Linux/i.test(ua) ? 'Linux' : 'Desktop';
+  const browser = /Edg\//i.test(ua) ? 'Edge'
+    : /Chrome\//i.test(ua) ? 'Chrome'
+      : /Firefox\//i.test(ua) ? 'Firefox'
+        : /Safari\//i.test(ua) ? 'Safari'
+          : /Electron/i.test(ua) ? 'EduPilot Desktop' : 'Browser';
+  return `${os} · ${browser}`;
+}
+
+function buildGuestCatalog(url) {
+  const builtin = pickCourse(url);
+  const codingProblems = {};
+  const quizzes = {};
+  const graphNodes = [
+    { id: `course:${builtin.id}`, kind: 'course', title: builtin.title, courseId: builtin.id, parent: null },
+  ];
+  const graphEdges = [];
+  const chapters = builtin.chapters || [];
+  let prevKpId = null;
+  for (const ch of chapters) {
+    const chNodeId = `chapter:${builtin.id}:${ch.id}`;
+    graphNodes.push({ id: chNodeId, kind: 'chapter', title: ch.title, courseId: builtin.id, parent: `course:${builtin.id}` });
+    graphEdges.push({ id: `contains:${chNodeId}`, source: `course:${builtin.id}`, target: chNodeId, relation: 'contains', note: '' });
+    for (const kp of ch.knowledgePoints || []) {
+      codingProblems[kp.id] = problemsModule.getProblems(kp.id);
+      quizzes[kp.id] = kp.quiz || [];
+      const kpNodeId = `${builtin.id}:${kp.id}`;
+      graphNodes.push({
+        id: kpNodeId,
+        kind: 'concept',
+        title: kp.title,
+        summary: kp.summary || '',
+        keyPoints: kp.keyPoints || [],
+        courseId: builtin.id,
+        courseTitle: builtin.title,
+        chapterId: ch.id,
+        chapterTitle: ch.title,
+        parent: chNodeId,
+        kpId: kp.id,
+        sources: kp.sources || [],
+        progress: { status: 'not_started', quizTotal: 0, quizCorrect: 0, independentPassed: 0 },
+        note: '',
+      });
+      graphEdges.push({ id: `contains:${kpNodeId}`, source: chNodeId, target: kpNodeId, relation: 'contains', note: '' });
+      if (prevKpId) {
+        graphEdges.push({ id: `curated:${prevKpId}->${kpNodeId}`, source: prevKpId, target: kpNodeId, relation: 'prerequisite', provenance: 'curated_course_map', note: '' });
+      }
+      prevKpId = kpNodeId;
+    }
+  }
+  return {
+    ok: true,
+    guestMode: true,
+    course: builtin,
+    courses: [{ id: builtin.id, title: builtin.title, description: builtin.description, source: 'builtin', chapterCount: chapters.length }],
+    codingProblems,
+    quizzes,
+    graph: {
+      ok: true,
+      courses: [{ id: builtin.id, title: builtin.title }],
+      nodes: graphNodes,
+      edges: graphEdges,
+      recommendations: chapters[0]?.knowledgePoints?.[0]
+        ? [{ nodeId: `${builtin.id}:${chapters[0].knowledgePoints[0].id}`, title: chapters[0].knowledgePoints[0].title, reason: locale.english() ? 'Start with the first topic' : '建议从第一章第一节开始体验' }]
+        : [],
+      summary: {
+        concepts: graphNodes.filter((n) => n.kind === 'concept').length,
+        totalConcepts: graphNodes.filter((n) => n.kind === 'concept').length,
+        courses: 1,
+        totalCourses: 1,
+        reviewPassed: 0,
+        reviewDue: 0,
+        personalLinks: 0,
+        truncated: false,
+      },
+      notice: locale.english()
+        ? 'Guest preview mode: edits stay in this browser until you sign in for cloud sync.'
+        : '体验模式：笔记、关联与练习暂存本地浏览器，登录后即可开启双向云同步。',
+    },
+  };
+}
+
 function recordChatFailureAlert(err, sessionId) {
   const code = String(err?.code || '');
   const msg = String(err?.message || '请求失败');
@@ -191,7 +294,7 @@ function recordChatFailureAlert(err, sessionId) {
     alerts.recordAlert({ severity: code === 'WEB_SEARCH_UNSUPPORTED' ? 'warn' : 'error', category: 'web_search', code, message: msg, sessionId });
   } else if (/timeout|超时|中断|fetch failed|ECONN|ENOTFOUND|network|socket/i.test(msg)) {
     alerts.recordAlert({ severity: 'error', category: 'network', code: code || 'NETWORK_ERROR', message: msg, sessionId });
-  } else if (!/^(?:cancelled|invalid_request|invalid_session)/.test(code)) {
+  } else if (!/^(?:cancelled|invalid_request|invalid_session|attachment_)/.test(code)) {
     alerts.recordAlert({ severity: 'error', category: 'llm', code: code || 'LLM_FAILED', message: msg, sessionId });
   }
 }
@@ -294,7 +397,7 @@ function serveStatic(req, res, urlPath) {
 
 const locale = require('./locale');
 function llmRequestFailure(error) {
-  if (/^(?:HARNESS_|stale_|course_|scope_|run_|request_|action_|budget_|deadline_|cancelled|invalid_session)/.test(error.code || '')) return error;
+  if (/^(?:HARNESS_|stale_|course_|scope_|run_|request_|action_|budget_|deadline_|cancelled|invalid_session|attachment_)/.test(error.code || '')) return error;
   const key = String(process.env.LLM_API_KEY || '').trim();
   const detail = String(error.message || '模型请求失败');
   const safe = key ? detail.split(key).join('[redacted]') : detail;
@@ -375,19 +478,31 @@ function cloudStoragePolicy(authInfo) {
 
 const server = http.createServer((req, res) => locale.runRequest(req, async () => {
   activeRequests++;
+  metrics.observeRequest(req, res);
   try {
     const url = new URL(req.url, 'http://localhost');
     const p = url.pathname;
+    if (p.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
     if (p.startsWith('/api/') && !requireSameOrigin(req, res, p)) return;
 
-    // ---- 认证接口（登录 / 发送邮箱验证码 / 注册 / 退出 / 当前会话检查，免先验登录态） ----
+    // ---- 公共只读体验目录（免登录即可加载内置 Python 课程大纲/题目/图谱结构，不包含任何用户数据与密钥） ----
+    if (p === '/api/guest/catalog' && req.method === 'GET') {
+      sendJSON(res, 200, buildGuestCatalog(url));
+      return;
+    }
+
+    // ---- 认证接口（登录 / 发送邮箱验证码 / 注册 / 重置密码 / 退出 / 当前会话检查，免先验登录态） ----
     if (p === '/api/auth/me' && req.method === 'GET') {
       const authInfo = auth.authenticate(req, { installId: installationId, host: HOST });
       const cloud = auth.isCloudAuthEnabled(HOST);
+      const authenticated = authInfo.ok && (!!authInfo.user || !cloud);
       sendJSON(res, 200, {
         ok: true,
         authMode: cloud ? 'cloud' : 'local',
-        authenticated: authInfo.ok && (!!authInfo.user || !cloud),
+        authenticated,
+        guestMode: !authInfo.user,
+        cloudSyncEnabled: Boolean(authInfo.user && authInfo.user.uid && authInfo.via !== 'local'),
+        currentSessionId: authInfo.sessionId || null,
         inviteRequired: !!auth.configuredInviteCode(),
         emailVerifyRequired: auth.isEmailVerificationRequired(HOST),
         mailConfigured: mailer.getMailStatus().configured,
@@ -401,11 +516,20 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       const rl = alerts.checkRateLimit('mail', clientIp(req));
       if (!rl.ok) { sendRateLimited(res, rl); return; }
       const body = await readBody(req);
+      const purpose = body.purpose === 'reset_password' ? 'reset_password' : 'register';
       const emailCheck = userStore.validateEmail(body.email);
       if (!emailCheck.ok) { sendJSON(res, 400, emailCheck); return; }
-      if (userStore.isEmailTaken(emailCheck.email)) {
+      if (purpose === 'register' && userStore.isEmailTaken(emailCheck.email)) {
         sendJSON(res, 409, { ok: false, error: '该邮箱已注册，请直接登录' });
         return;
+      }
+      if (purpose === 'reset_password') {
+        const targetUser = userStore.getUserByEmail(emailCheck.email);
+        if (!targetUser || targetUser.disabled) {
+          // 防邮箱枚举：未注册邮箱也返回通用成功响应
+          sendJSON(res, 200, { ok: true, ttlMinutes: 10, cooldownSec: 60 });
+          return;
+        }
       }
       const cloud = auth.isCloudAuthEnabled(HOST);
       if (!mailer.canSend(cloud)) {
@@ -413,14 +537,14 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
           severity: 'warn',
           category: 'mail',
           code: 'MAIL_NOT_CONFIGURED',
-          message: `尚未配置邮箱发信服务，无法向 ${emailCheck.email} 发送注册验证码`,
+          message: `尚未配置邮箱发信服务，无法向 ${emailCheck.email} 发送验证码`,
         });
         sendJSON(res, 503, { ok: false, error: '服务端尚未配置邮箱发信（SMTP 或 Resend），请联系管理员配置后再试' });
         return;
       }
       const created = userStore.createEmailCode({
         email: emailCheck.email,
-        purpose: 'register',
+        purpose,
         ip: clientIp(req),
       });
       if (!created.ok) {
@@ -432,8 +556,9 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
           to: created.email,
           code: created.code,
           ttlMinutes: created.ttlMinutes,
+          purpose,
         });
-        logger.info('auth_send_code', `注册验证码已发送：${created.email} (${sendRes.provider})`);
+        logger.info('auth_send_code', `${purpose === 'reset_password' ? '重置密码' : '注册'}验证码已发送：${created.email} (${sendRes.provider})`);
         sendJSON(res, 200, {
           ok: true,
           ttlMinutes: created.ttlMinutes,
@@ -453,6 +578,21 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       }
       return;
     }
+    if (p === '/api/auth/reset-password' && req.method === 'POST') {
+      const rl = alerts.checkRateLimit('auth', clientIp(req));
+      if (!rl.ok) { sendRateLimited(res, rl); return; }
+      const body = await readBody(req);
+      const resReset = userStore.resetPasswordWithEmailCode({
+        email: body.email,
+        code: body.emailCode || body.code || '',
+        newPassword: body.newPassword || body.password || '',
+        ip: clientIp(req),
+      });
+      if (!resReset.ok) { sendJSON(res, 400, resReset); return; }
+      logger.info('auth_reset_password', `账号密码已重置：${resReset.user.username} (${resReset.user.uid})`);
+      sendJSON(res, 200, { ok: true });
+      return;
+    }
     if (p === '/api/auth/register' && req.method === 'POST') {
       const rl = alerts.checkRateLimit('auth', clientIp(req));
       if (!rl.ok) { sendRateLimited(res, rl); return; }
@@ -463,37 +603,42 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
         return;
       }
       const needEmailVerify = auth.isEmailVerificationRequired(HOST);
-      let verifiedEmail = body.email;
-      if (needEmailVerify) {
-        const verified = userStore.verifyAndConsumeEmailCode({
-          email: body.email,
-          code: body.emailCode || body.verificationCode,
-          purpose: 'register',
-        });
-        if (!verified.ok) {
-          sendJSON(res, 400, verified);
-          return;
-        }
-        verifiedEmail = verified.email;
-      }
       const resUser = userStore.registerUser({
         username: body.username,
-        email: verifiedEmail,
+        email: body.email,
         emailVerified: needEmailVerify,
+        ...(needEmailVerify ? { emailCode: body.emailCode || body.verificationCode || '' } : {}),
         password: body.password,
         displayName: body.displayName,
         role: 'learner',
       });
       if (!resUser.ok) { sendJSON(res, 400, resUser); return; }
       profileStore.setProfile(resUser.user.uid, { nickname: resUser.user.displayName, avatar: 'mist' });
-      const token = auth.signSession(resUser.user, installationId);
+      const sess = userStore.createUserSession({
+        uid: resUser.user.uid,
+        deviceId: body.deviceId,
+        deviceName: inferDeviceName(req, body.deviceName),
+        userAgent: req.headers['user-agent'],
+        ip: clientIp(req),
+      });
+      userStore.recordAuditLog({
+        uid: resUser.user.uid,
+        action: 'account_registered',
+        detail: inferDeviceName(req, body.deviceName),
+        ip: clientIp(req),
+        deviceId: body.deviceId,
+      });
+      const token = auth.signSession(resUser.user, installationId, {
+        sid: sess.sid,
+        tokenVersion: resUser.user.tokenVersion,
+      });
       logger.info('auth_register', `新测试用户注册：${resUser.user.username} (${resUser.user.uid})`);
       res.writeHead(201, {
         'Content-Type': 'application/json; charset=utf-8',
         'Set-Cookie': auth.sessionCookieHeader(req, token),
         ...SECURITY_HEADERS,
       });
-      res.end(JSON.stringify({ ok: true, user: resUser.user }));
+      res.end(JSON.stringify({ ok: true, user: resUser.user, sessionId: sess.sid }));
       return;
     }
     if (p === '/api/auth/login' && req.method === 'POST') {
@@ -501,6 +646,7 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       if (!rl.ok) { sendRateLimited(res, rl); return; }
       const body = await readBody(req);
       let user = null;
+      let sid = '';
       if (body.adminToken) {
         if (!auth.verifyAdminToken(String(body.adminToken).trim())) {
           alerts.recordAlert({ severity: 'warn', category: 'auth', code: 'BAD_ADMIN_TOKEN', message: `管理员口令验证失败（ip=${clientIp(req)}）` });
@@ -510,25 +656,50 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
         user = { uid: 'admin', username: 'admin', displayName: '管理员', role: 'admin' };
       } else {
         const identifier = body.identifier || body.email || body.username;
-        const resAuth = userStore.authenticateUser(identifier, body.password);
+        const deviceName = inferDeviceName(req, body.deviceName);
+        const resAuth = userStore.authenticateUser(identifier, body.password, {
+          ip: clientIp(req),
+          deviceId: body.deviceId,
+          deviceName,
+        });
         if (!resAuth.ok) {
-          alerts.recordAlert({ severity: 'warn', category: 'auth', code: 'LOGIN_FAILED', message: `账号登录失败：${String(identifier || '').slice(0, 48)}（ip=${clientIp(req)}）` });
+          alerts.recordAlert({ severity: 'warn', category: 'auth', code: resAuth.locked ? 'ACCOUNT_LOCKED' : 'LOGIN_FAILED', message: `账号登录失败：${String(identifier || '').slice(0, 48)}（ip=${clientIp(req)}）` });
+          if (resAuth.locked) {
+            res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Retry-After': String(resAuth.retryAfterSec || 900), ...SECURITY_HEADERS });
+            res.end(JSON.stringify(locale.display(resAuth)));
+            return;
+          }
           sendJSON(res, 401, resAuth);
           return;
         }
         user = resAuth.user;
+        const sess = userStore.createUserSession({
+          uid: user.uid,
+          deviceId: body.deviceId,
+          deviceName,
+          userAgent: req.headers['user-agent'],
+          ip: clientIp(req),
+        });
+        sid = sess.sid;
       }
-      const token = auth.signSession(user, installationId);
+      const token = auth.signSession(user, installationId, {
+        sid,
+        tokenVersion: user.tokenVersion,
+      });
       logger.info('auth_login', `用户登录成功：${user.username} [${user.role}]`);
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',
         'Set-Cookie': auth.sessionCookieHeader(req, token),
         ...SECURITY_HEADERS,
       });
-      res.end(JSON.stringify({ ok: true, user }));
+      res.end(JSON.stringify({ ok: true, user, ...(sid ? { sessionId: sid } : {}) }));
       return;
     }
     if (p === '/api/auth/logout' && req.method === 'POST') {
+      const curAuth = auth.authenticate(req, { installId: installationId, host: HOST });
+      if (curAuth?.user?.uid && curAuth?.sessionId) {
+        userStore.revokeUserSession(curAuth.user.uid, curAuth.sessionId);
+      }
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',
         'Set-Cookie': auth.clearSessionCookieHeader(req),
@@ -757,8 +928,8 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       // 课程大纲：按会话绑定返回（默认 python-intro）；?courseId= 显式预览某课
       const builtinCourse = pickCourse(url);
       const sessionId = url.searchParams.get('sessionId') || 'default';
-      if (!url.searchParams.get('courseId') && !requireScopeAccess(res, authInfo, sessionId)) return;
       const reqCourseId = url.searchParams.get('courseId');
+      if (url.searchParams.has('sessionId') && !requireScopeAccess(res, authInfo, sessionId)) return;
       if (reqCourseId && reqCourseId !== course.id) {
         const dyn = courseRegistry.getDynamicCourse(reqCourseId);
         if (!dyn) { sendJSON(res, 404, { error: `课程不存在: ${reqCourseId}` }); return; }
@@ -768,6 +939,11 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
         });
         return;
       }
+      if (reqCourseId === course.id) {
+        sendJSON(res, 200, { course: builtinCourse, learning: null, dynamic: false });
+        return;
+      }
+      if (!requireScopeAccess(res, authInfo, sessionId)) return;
       // 先确保会话存在（getActiveCourse 内部会按会话 id 解析课程并初始化），再取学习状态
       const active = agent.getActiveCourse(sessionId);
       const info = agent.getSessionInfo(sessionId);
@@ -882,10 +1058,34 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       let result;
       if (p === '/api/knowledge-graph/links' && req.method === 'POST') {
         result = await knowledge.upsertLink({ ...body, sessionId, courses, assertCurrent });
+        if (authInfo?.user?.uid && result?.link) {
+          try {
+            syncEngine.recordLiveMutation(authInfo.user.uid, 'knowledge_link', result.link.id, {
+              ...result.link,
+              sourceCourse: String(result.link.source || '').split(':')[0] || '',
+              targetCourse: String(result.link.target || '').split(':')[0] || '',
+              updatedAt: Date.now(),
+            });
+          } catch (_) {}
+        }
       } else if (p.startsWith('/api/knowledge-graph/links/') && req.method === 'DELETE') {
-        result = await knowledge.deleteLink({ sessionId, linkId: safeDecodeParam(p.slice('/api/knowledge-graph/links/'.length)), assertCurrent });
+        const linkId = safeDecodeParam(p.slice('/api/knowledge-graph/links/'.length));
+        result = await knowledge.deleteLink({ sessionId, linkId, assertCurrent });
+        if (authInfo?.user?.uid) {
+          try { syncEngine.recordLiveMutation(authInfo.user.uid, 'knowledge_link', linkId, null, { deleted: true }); } catch (_) {}
+        }
       } else if (p === '/api/knowledge-graph/notes' && req.method === 'PUT') {
         result = await knowledge.upsertNote({ ...body, sessionId, courses, assertCurrent });
+        if (authInfo?.user?.uid && body.nodeId) {
+          try {
+            syncEngine.recordLiveMutation(authInfo.user.uid, 'knowledge_note', String(body.nodeId), {
+              nodeId: String(body.nodeId),
+              courseId: String(body.nodeId).split(':')[0] || '',
+              text: String(body.text || ''),
+              updatedAt: Date.now(),
+            });
+          } catch (_) {}
+        }
       } else { sendJSON(res, 405, { error: '不支持的知识图谱操作' }); return; }
       sendJSON(res, 200, result); return;
     }
@@ -1112,13 +1312,13 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       sendJSON(res, 200, {
         ok: true,
         version: require('../package.json').version,
-        installationId,
         authMode: auth.isCloudAuthEnabled(HOST) ? 'cloud' : 'local',
-        desktop: { enabled: desktopMode, clients: desktop?.count || 0 },
         runtime: llm.runtimeInfo(),
-        mcp: mcp.summary(),
-        usage: usageEngine.summary(),
-        alerts: alerts.alertSummary(),
+        ...(authInfo.role === 'admin' ? {
+          installationId,
+          desktop: { enabled: desktopMode, clients: desktop?.count || 0 },
+          mcp: mcp.summary(), usage: usageEngine.summary(), alerts: alerts.alertSummary(),
+        } : {}),
       });
       return;
     }
@@ -1257,6 +1457,10 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
     // ---- 运行监控与告警后台 API（管理员专属） ----
     if (p.startsWith('/api/admin/')) {
       if (!requireAdmin(req, res, authInfo)) return;
+      if (p === '/api/admin/metrics' && req.method === 'GET') {
+        sendJSON(res, 200, { ok: true, ...await metrics.snapshot() });
+        return;
+      }
       if (p === '/api/admin/overview' && req.method === 'GET') {
         const usageEngine = require('./agent/usage');
         const diagnostics = alerts.runDiagnostics({
@@ -1329,11 +1533,153 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
         resetPortrait: body.resetPortrait === true,
       });
       if (!result.ok) { sendJSON(res, 400, { error: result.error }); return; }
+      if (authInfo?.user?.uid) {
+        try { syncEngine.recordLiveMutation(authInfo.user.uid, 'profile', 'default', result.profile); } catch (_) {}
+      }
       sendJSON(res, 200, {
         ok: true,
         profile: result.profile,
         portraitSummary: learnerProfile.summarizePortrait(result.profile),
       });
+      return;
+    }
+
+    // ---- 账号安全中心（修改密码 / 设备会话管理 / 安全审计日志） ----
+    if (p.startsWith('/api/account/')) {
+      const actor = requireAuthenticatedUser(req, res, authInfo);
+      if (!actor) return;
+      const rl = alerts.checkRateLimit('account', actor.uid);
+      if (!rl.ok) { sendRateLimited(res, rl); return; }
+      if (p === '/api/account/security' && req.method === 'GET') {
+        const liveUser = userStore.getUserByUid(actor.uid);
+        sendJSON(res, 200, {
+          ok: true,
+          user: liveUser || actor,
+          currentSessionId: authInfo.sessionId || null,
+          sessions: userStore.listUserSessions(actor.uid, authInfo.sessionId || ''),
+          auditLogs: userStore.listAuditLogs(actor.uid, 30),
+        });
+        return;
+      }
+      if (p === '/api/account/password' && req.method === 'POST') {
+        const body = await readBody(req);
+        const resPwd = userStore.changePassword(actor.uid, {
+          currentPassword: body.currentPassword || '',
+          newPassword: body.newPassword || '',
+          currentSid: authInfo.sessionId || '',
+          ip: clientIp(req),
+          deviceId: body.deviceId || '',
+        });
+        if (!resPwd.ok) { sendJSON(res, 400, resPwd); return; }
+        const token = auth.signSession(resPwd.user, installationId, {
+          sid: authInfo.sessionId || '',
+          tokenVersion: resPwd.user.tokenVersion,
+        });
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Set-Cookie': auth.sessionCookieHeader(req, token),
+          ...SECURITY_HEADERS,
+        });
+        res.end(JSON.stringify({ ok: true, revokedOthers: resPwd.revokedOthers }));
+        return;
+      }
+      if (p === '/api/account/sessions/revoke' && req.method === 'POST') {
+        const body = await readBody(req);
+        if (body.all === true) {
+          const rev = userStore.revokeAllUserSessions(actor.uid);
+          sendJSON(res, 200, { ok: true, revoked: rev.revoked, loggedOutCurrent: true });
+          return;
+        }
+        if (body.allOthers === true) {
+          const rev = userStore.revokeAllUserSessions(actor.uid, { exceptSid: authInfo.sessionId || '' });
+          sendJSON(res, 200, { ok: true, revoked: rev.revoked });
+          return;
+        }
+        const targetSid = String(body.sessionId || '').trim();
+        const rev = userStore.revokeUserSession(actor.uid, targetSid);
+        if (!rev.ok) { sendJSON(res, 404, rev); return; }
+        sendJSON(res, 200, { ok: true, revoked: rev.revoked, loggedOutCurrent: targetSid === authInfo.sessionId });
+        return;
+      }
+      sendJSON(res, 404, { ok: false, error: '未知的账号安全接口' });
+      return;
+    }
+
+    // ---- 双向增量云同步与离线冲突合并（仅限已登录账号） ----
+    if (p.startsWith('/api/sync/')) {
+      const actor = requireAuthenticatedUser(req, res, authInfo);
+      if (!actor) return;
+      const rl = alerts.checkRateLimit('sync', actor.uid);
+      if (!rl.ok) { sendRateLimited(res, rl); return; }
+
+      if (p === '/api/sync/status' && req.method === 'GET') {
+        const deviceId = String(url.searchParams.get('deviceId') || req.headers['x-device-id'] || '');
+        sendJSON(res, 200, syncEngine.getSyncStatus(actor.uid, deviceId));
+        return;
+      }
+      if (p === '/api/sync/pull' && req.method === 'GET') {
+        const since = url.searchParams.get('since') || '0';
+        const limit = url.searchParams.get('limit') || '100';
+        const deviceId = String(url.searchParams.get('deviceId') || req.headers['x-device-id'] || '');
+        const deviceName = String(req.headers['x-device-name'] || '');
+        const platform = String(url.searchParams.get('platform') || '');
+        sendJSON(res, 200, syncEngine.pullChanges(actor.uid, { since, limit, deviceId, deviceName, platform }));
+        return;
+      }
+      if (p === '/api/sync/push' && req.method === 'POST') {
+        const body = await readBody(req);
+        const result = syncEngine.pushMutations(actor.uid, {
+          deviceId: body.deviceId || req.headers['x-device-id'] || '',
+          deviceName: body.deviceName || inferDeviceName(req),
+          platform: body.platform || 'web',
+          mutations: body.mutations,
+        });
+        sendJSON(res, result.ok ? 200 : (result.status || 400), result);
+        return;
+      }
+      if (p === '/api/sync/exchange' && req.method === 'POST') {
+        const body = await readBody(req);
+        const result = syncEngine.exchangeSync(actor.uid, {
+          deviceId: body.deviceId || req.headers['x-device-id'] || '',
+          deviceName: body.deviceName || inferDeviceName(req),
+          platform: body.platform || 'web',
+          since: body.since ?? 0,
+          limit: body.limit ?? 200,
+          mutations: body.mutations || [],
+        });
+        sendJSON(res, result.ok ? 200 : (result.status || 400), result);
+        return;
+      }
+      if (p === '/api/sync/conflicts' && req.method === 'GET') {
+        const status = String(url.searchParams.get('status') || 'open');
+        sendJSON(res, 200, { ok: true, conflicts: syncEngine.listConflicts(actor.uid, { status }) });
+        return;
+      }
+      if (p.startsWith('/api/sync/conflicts/') && p.endsWith('/resolve') && req.method === 'POST') {
+        const conflictId = safeDecodeParam(p.slice('/api/sync/conflicts/'.length, -'/resolve'.length));
+        const body = await readBody(req);
+        const result = syncEngine.resolveConflict(actor.uid, conflictId, {
+          strategy: body.strategy,
+          customPayload: body.customPayload,
+          deviceId: body.deviceId || req.headers['x-device-id'] || 'web-resolve',
+        });
+        sendJSON(res, result.ok ? 200 : (result.status || 400), result);
+        return;
+      }
+      if (p === '/api/sync/export' && req.method === 'GET') {
+        sendJSON(res, 200, syncEngine.exportUserSyncBundle(actor.uid));
+        return;
+      }
+      if (p === '/api/sync/import' && req.method === 'POST') {
+        const body = await readBody(req);
+        const result = syncEngine.importUserSyncBundle(actor.uid, body.bundle || body, {
+          deviceId: body.deviceId || req.headers['x-device-id'] || 'web-import',
+          strategy: body.strategy || 'merge',
+        });
+        sendJSON(res, result.ok ? 200 : (result.status || 400), result);
+        return;
+      }
+      sendJSON(res, 404, { ok: false, error: '未知的云同步接口' });
       return;
     }
 
@@ -1445,6 +1791,18 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
         return result;
       };
       const result = body.sessionId ? await agent.withSessionLock(String(body.sessionId), gradeAndRecord) : await gradeAndRecord();
+      if (authInfo?.user?.uid && body.sessionId && !result.error) {
+        try {
+          const scope = agent.learningScopeId(String(body.sessionId));
+          const s = agent.getSession(scope);
+          const cid = s.activeCourseId || course.id;
+          syncEngine.recordLiveMutation(authInfo.user.uid, 'course_learning', cid, {
+            ...(s.learning || {}),
+            ...(s.exam ? { exam: s.exam } : {}),
+            updatedAt: new Date().toISOString(),
+          });
+        } catch (_) {}
+      }
       logger.info('coding_submit', `提交 ${problemId} | ${result.error ? result.error : `通过 ${result.passed}/${result.total}`}`);
       sendJSON(res, 200, result);
       return;
@@ -1454,9 +1812,21 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       // 做题区判分结果回写主会话学习状态（choice/coding → learning.kps.quizHistory + 卡点）
       const body = await readBody(req);
       const sessionId = String(body.sessionId || '');
-      if (sessionId && !requireScopeAccess(res, authInfo, sessionId)) return;
+      if (!requireScopeAccess(res, authInfo, sessionId)) return;
       const r = await agent.withSessionLock(sessionId, () => agent.recordPracticeAnswer(sessionId, body));
       if (!r.ok) { sendJSON(res, 400, { error: r.error }); return; }
+      if (authInfo?.user?.uid && sessionId) {
+        try {
+          const scope = agent.learningScopeId(sessionId);
+          const s = agent.getSession(scope);
+          const cid = s.activeCourseId || course.id;
+          syncEngine.recordLiveMutation(authInfo.user.uid, 'course_learning', cid, {
+            ...(s.learning || {}),
+            ...(s.exam ? { exam: s.exam } : {}),
+            updatedAt: new Date().toISOString(),
+          });
+        } catch (_) {}
+      }
       logger.info('coding_record', `[${sessionId}] 做题记录 ${body.kind || 'choice'} 写入 kp=${body.kpId} correct=${r.correct}`);
       sendJSON(res, 200, r);
       return;
@@ -1530,25 +1900,24 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
         return result;
       });
       if (r.error) { sendJSON(res, 400, r); return; }
+      if (authInfo?.user?.uid) {
+        try {
+          const scope = agent.learningScopeId(sessionId);
+          const s = agent.getSession(scope);
+          const cid = s.activeCourseId || course.id;
+          syncEngine.recordLiveMutation(authInfo.user.uid, 'course_learning', cid, {
+            ...(s.learning || {}),
+            ...(s.exam ? { exam: s.exam } : {}),
+            updatedAt: new Date().toISOString(),
+          });
+        } catch (_) {}
+      }
       logger.info('exam_submit', `[${sessionId}] 期末大实践交卷：得分 ${r.attempt.score}（通过=${r.passed}）离开 ${r.attempt.leftCount} 次`);
       sendJSON(res, 200, r);
       return;
     }
 
-    // 云端模式访问主页面未登录时，引导至 /login.html（保留 /login.html 与 /admin.html 自身可访问）
-    if (req.method === 'GET' && auth.isCloudAuthEnabled(HOST)) {
-      const protectedPages = new Set(['/', '/index.html', '/home.html', '/knowledge-graph.html', '/report.html', '/upload.html', '/learning-lab.html', '/coding.html', '/choice.html', '/exam.html']);
-      if (protectedPages.has(p)) {
-        const pageAuth = auth.authenticate(req, { installId: installationId, host: HOST });
-        if (!pageAuth.ok) {
-          res.writeHead(302, { Location: `/login.html?next=${encodeURIComponent(req.url || '/')}`, ...SECURITY_HEADERS });
-          res.end();
-          return;
-        }
-      }
-    }
-
-    // 静态资源
+    // 静态资源（不登陆也可直接体验产品页面，云同步与服务端个人数据受账号鉴权保护）
     serveStatic(req, res, p);
   } catch (e) {
     if (!res.destroyed && !res.headersSent) sendJSON(res, e.status || e.statusCode || 500, { ok: false, error: e.message, ...(e.code ? { code: e.code, errorCode: e.code } : {}), ...(e.runId ? { runId: e.runId, harness: e.harness } : {}) });
@@ -1595,8 +1964,8 @@ server.listen(PORT, HOST, () => {
   console.log('==============================================');
   console.log('  EduPilot 学习向导 · 教育智能体 已启动');
   console.log(`  访问地址: http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
-  if (auth.configuredToken()) {
-    console.log('  API 鉴权: 已启用（Bearer / X-Auth-Token / Basic）');
+  if (auth.isCloudAuthEnabled(HOST)) {
+    console.log('  API 鉴权: 已启用（账号会话 / 管理员口令）');
   } else {
     console.log('  API 鉴权: 未启用（仅允许本机回环监听）');
   }
