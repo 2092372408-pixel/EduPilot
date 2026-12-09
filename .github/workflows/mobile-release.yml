@@ -1,0 +1,186 @@
+name: Mobile builds
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - mobile/**
+      - server/auth.js
+      - server/index.js
+      - server/sync/**
+      - .github/workflows/mobile-release.yml
+  workflow_dispatch:
+
+jobs:
+  verify-mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install root dependencies
+        run: |
+          npm ci --ignore-scripts
+          node -e "new (require('better-sqlite3'))(':memory:').close()"
+      - name: Check publication boundary
+        run: npm run check:publication
+      - name: Prepare and verify mobile web bundle
+        run: |
+          node mobile/scripts/prepare-web.cjs
+          node mobile/scripts/check-mobile.cjs
+      - name: Verify mobile CORS and Bearer session auth against cloud server
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const os = require('node:os');
+          const path = require('node:path');
+          const fs = require('node:fs');
+          const { spawn } = require('node:child_process');
+          const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'edupilot-mob-ci-'));
+          const envFile = path.join(tmp, '.env');
+          fs.writeFileSync(envFile, '');
+          const bootstrap = `
+            const mailer = require('./server/mailer');
+            mailer.sendVerificationEmail = async ({ to, code }) => {
+              process.send({ to, code });
+              return { ok: true, provider: 'resend' };
+            };
+            require('./server/index');
+          `;
+          const child = spawn(process.execPath, ['-e', bootstrap], {
+            stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+            env: {
+              ...process.env, HOST: '127.0.0.1', PORT: '18920',
+              EDUOWL_CLOUD_AUTH: '1', EDUOWL_EMAIL_VERIFY: '1', EDUOWL_DISABLE_RATE_LIMIT: '1',
+              EDUOWL_SESSION_SECRET: 'mob-ci-secret', EDUOWL_ADMIN_TOKEN: 'mob-ci-admin',
+              EDUOWL_DB: path.join(tmp, 'mob.db'), EDUOWL_PROFILE_FILE: path.join(tmp, 'profiles.json'),
+              EDUOWL_ENV_FILE: envFile, MAIL_PROVIDER: 'resend', RESEND_API_KEY: 'test-key',
+              MAIL_FROM: 'EduPilot <sender@example.invalid>', EDUPILOT_TEST_MODE: '0',
+            },
+          });
+          const codes = new Map();
+          child.on('message', m => codes.set(m.to, m.code));
+          (async () => {
+            try {
+              const base = 'http://127.0.0.1:18920';
+              for (let i = 0; i < 80; i++) {
+                try { if ((await fetch(base + '/api/auth/me')).ok) break; } catch {}
+                await new Promise(r => setTimeout(r, 100));
+              }
+              const preflight = await fetch(base + '/api/auth/login', {
+                method: 'OPTIONS',
+                headers: { Origin: 'capacitor://localhost' },
+              });
+              assert.equal(preflight.status, 204);
+              assert.equal(preflight.headers.get('access-control-allow-origin'), 'capacitor://localhost');
+              assert.equal(preflight.headers.get('access-control-allow-credentials'), null);
+
+              const evil = await fetch(base + '/api/auth/login', {
+                method: 'OPTIONS',
+                headers: { Origin: 'https://evil.example' },
+              });
+              assert.equal(evil.status, 403);
+
+              const email = 'mobile-ci@example.invalid';
+              assert.equal((await fetch(base + '/api/auth/send-code', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Origin: 'capacitor://localhost', 'X-EduPilot-Client': 'mobile' },
+                body: JSON.stringify({ email, purpose: 'register' }),
+              })).status, 200);
+              for (let i = 0; !codes.has(email) && i < 40; i++) await new Promise(r => setTimeout(r, 20));
+              const regRes = await fetch(base + '/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Origin: 'capacitor://localhost', 'X-EduPilot-Client': 'mobile' },
+                body: JSON.stringify({ email, emailCode: codes.get(email), password: 'Password123!' }),
+              });
+              assert.equal(regRes.status, 201);
+              const regData = await regRes.json();
+              assert.ok(regData.sessionToken, 'Mobile register must return sessionToken');
+
+              const me = await fetch(base + '/api/auth/me', {
+                headers: { Origin: 'capacitor://localhost', 'X-EduPilot-Client': 'mobile', Authorization: 'Bearer ' + regData.sessionToken },
+              }).then(r => r.json());
+              assert.equal(me.cloudSyncEnabled, true);
+
+              const syncRes = await fetch(base + '/api/sync/exchange', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Origin: 'https://localhost', 'X-EduPilot-Client': 'mobile', Authorization: 'Bearer ' + regData.sessionToken },
+                body: JSON.stringify({ deviceId: 'mob-ci-1', platform: 'android', since: 0, mutations: [] }),
+              });
+              assert.equal(syncRes.status, 200);
+
+              const webLogin = await fetch(base + '/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password: 'Password123!' }),
+              }).then(r => r.json());
+              assert.equal(webLogin.ok, true);
+              assert.equal(webLogin.sessionToken, undefined, 'Web login must NOT expose sessionToken');
+
+              await fetch(base + '/api/auth/logout', {
+                method: 'POST',
+                headers: { Origin: 'capacitor://localhost', 'X-EduPilot-Client': 'mobile', Authorization: 'Bearer ' + regData.sessionToken },
+              });
+              const afterLogout = await fetch(base + '/api/sync/status', {
+                headers: { Origin: 'capacitor://localhost', 'X-EduPilot-Client': 'mobile', Authorization: 'Bearer ' + regData.sessionToken },
+              });
+              assert.equal(afterLogout.status, 401);
+              console.log('Mobile CORS and Bearer session verification passed.');
+            } finally {
+              child.kill();
+              fs.rmSync(tmp, { recursive: true, force: true });
+            }
+          })().catch(e => { console.error(e); process.exitCode = 1; });
+          NODE
+
+  android:
+    needs: verify-mobile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install mobile dependencies and sync Android project
+        run: |
+          npm --prefix mobile install
+          node mobile/scripts/prepare-web.cjs
+          npx --prefix mobile cap add android
+          npx --prefix mobile cap sync android
+      - name: Build Android Debug APK
+        working-directory: mobile/android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EduPilot-Android-debug-apk
+          path: mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  ios:
+    needs: verify-mobile
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install mobile dependencies and sync iOS project
+        run: |
+          npm --prefix mobile install
+          node mobile/scripts/prepare-web.cjs
+          npx --prefix mobile cap add ios
+          npx --prefix mobile cap sync ios
+      - name: Verify iOS Simulator build
+        working-directory: mobile/ios/App
+        run: |
+          if [ -d App.xcworkspace ]; then
+            xcodebuild -workspace App.xcworkspace -scheme App -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
+          else
+            xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
+          fi

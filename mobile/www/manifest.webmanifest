@@ -1,0 +1,16 @@
+{
+  "name": "EduPilot",
+  "short_name": "EduPilot",
+  "description": "AI 学习工作台（Android & iOS 移动端）",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f7fb",
+  "theme_color": "#1f2937",
+  "icons": [
+    {
+      "src": "./assets/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

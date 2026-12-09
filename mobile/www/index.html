@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>EduPilot · 移动学习工作台</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./assets/logo.png" />
+  <link rel="stylesheet" href="./css/mobile.css" />
+</head>
+<body>
+  <div id="appShell" class="mobile-shell">
+    <!-- Top safe-area bar -->
+    <header class="m-header">
+      <div class="m-header-left">
+        <img class="m-logo" src="./assets/logo.png" alt="EduPilot" width="28" height="28" />
+        <div class="m-title-wrap">
+          <strong id="mHeaderTitle">EduPilot</strong>
+          <span id="mCourseBadge" class="m-course-badge">Python 编程入门</span>
+        </div>
+      </div>
+      <div class="m-header-right">
+        <button id="mSyncPill" class="m-sync-pill is-guest" type="button" aria-label="同步状态">
+          <span class="m-sync-dot"></span>
+          <span id="mSyncText">未登录</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="mToast" class="m-toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Main scrollable views -->
+    <main class="m-main">
+      <!-- 1. Home -->
+      <section class="m-view is-active" data-view="home">
+        <div class="m-hero-card">
+          <div class="m-hero-top">
+            <div>
+              <p class="m-eyebrow" data-i18n="homeEyebrow">PERSONAL LEARNING HOME</p>
+              <h1 id="mGreeting" class="m-hero-title">继续你的学习</h1>
+            </div>
+            <button id="mOpenServerBtn" class="m-chip-btn" type="button" data-i18n="serverBtn">服务器</button>
+          </div>
+          <div class="m-stats-grid">
+            <div class="m-stat">
+              <span id="mStatCourses" class="m-stat-val">1</span>
+              <span class="m-stat-lbl" data-i18n="statCourses">课程</span>
+            </div>
+            <div class="m-stat">
+              <span id="mStatStudied" class="m-stat-val">0</span>
+              <span class="m-stat-lbl" data-i18n="statStudied">已学知识点</span>
+            </div>
+            <div class="m-stat">
+              <span id="mStatMastered" class="m-stat-val">0</span>
+              <span class="m-stat-lbl" data-i18n="statMastered">已掌握</span>
+            </div>
+          </div>
+          <div class="m-hero-actions">
+            <button id="mContinueChatBtn" class="m-btn m-btn-primary" type="button" data-i18n="continueChat">进入 AI 对话</button>
+            <button id="mContinuePracticeBtn" class="m-btn m-btn-secondary" type="button" data-i18n="continuePractice">做题检验</button>
+          </div>
+        </div>
+
+        <div class="m-section-head">
+          <h2 data-i18n="courseListTitle">我的课程</h2>
+          <span id="mModeHint" class="m-muted"></span>
+        </div>
+        <div id="mCourseList" class="m-card-stack"></div>
+      </section>
+
+      <!-- 2. Chat -->
+      <section class="m-view m-view-chat" data-view="chat">
+        <div class="m-chat-toolbar">
+          <select id="mChatCourseSelect" class="m-select" aria-label="选择课程"></select>
+          <button id="mWebToggleBtn" class="m-chip-btn" type="button" data-web="auto">联网: 自动</button>
+          <button id="mNewChatBtn" class="m-chip-btn" type="button" data-i18n="newChat">新对话</button>
+        </div>
+
+        <div id="mChatQuickPrompts" class="m-chip-scroll">
+          <button class="m-prompt-chip" type="button" data-prompt="请用通俗例子带我入门当前章节的核心概念">通俗讲解当前章节</button>
+          <button class="m-prompt-chip" type="button" data-prompt="给我出两道概念理解自测题并逐题点评">出题自测</button>
+          <button class="m-prompt-chip" type="button" data-prompt="帮我梳理容易混淆的易错点">梳理易错点</button>
+        </div>
+
+        <div id="mChatMessages" class="m-chat-messages"></div>
+
+        <form id="mChatForm" class="m-chat-composer">
+          <textarea id="mChatInput" rows="1" placeholder="输入你的学习问题…" data-i18n-ph="chatPlaceholder"></textarea>
+          <button id="mChatSendBtn" class="m-send-btn" type="submit" aria-label="发送">
+            <svg class="m-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </form>
+      </section>
+
+      <!-- 3. Practice -->
+      <section class="m-view" data-view="practice">
+        <div class="m-toolbar-row">
+          <select id="mPracticeKpSelect" class="m-select" aria-label="选择知识点"></select>
+          <button id="mNextQuizBtn" class="m-chip-btn" type="button" data-i18n="nextQuiz">下一题</button>
+        </div>
+        <div id="mQuizCard" class="m-card"></div>
+        <div id="mDiagnosticCard" class="m-card m-diagnostic-card"></div>
+      </section>
+
+      <!-- 4. Knowledge Graph -->
+      <section class="m-view" data-view="graph">
+        <div class="m-toolbar-row">
+          <input id="mGraphSearch" class="m-input" type="search" placeholder="搜索知识点或笔记…" data-i18n-ph="graphSearchPh" />
+        </div>
+        <div id="mGraphSummary" class="m-chip-scroll"></div>
+        <div id="mGraphList" class="m-card-stack"></div>
+      </section>
+
+      <!-- 5. Account & Sync -->
+      <section class="m-view" data-view="account">
+        <div class="m-card">
+          <div class="m-account-head">
+            <div class="m-avatar-circle" id="mAvatarCircle">E</div>
+            <div class="m-account-meta">
+              <strong id="mAccountName">未登录体验模式</strong>
+              <span id="mAccountSub" class="m-muted">连接云端服务器并登录后可跨设备同步</span>
+            </div>
+          </div>
+          <div class="m-btn-row">
+            <button id="mOpenAuthBtn" class="m-btn m-btn-primary" type="button" data-i18n="loginRegister">登录 / 注册</button>
+            <button id="mAccountLogoutBtn" class="m-btn m-btn-danger hidden" type="button" data-i18n="logout">退出登录</button>
+          </div>
+        </div>
+
+        <div class="m-card">
+          <h3 class="m-card-title" data-i18n="cloudSyncTitle">云端服务器与双向同步</h3>
+          <div class="m-kv-list">
+            <div class="m-kv"><span data-i18n="serverAddr">云端地址</span><strong id="mServerUrlVal">未设置</strong></div>
+            <div class="m-kv"><span data-i18n="syncStatus">同步状态</span><strong id="mSyncDetailVal">未开启</strong></div>
+            <div class="m-kv"><span data-i18n="pendingQueue">离线队列</span><strong id="mPendingVal">0 条</strong></div>
+            <div class="m-kv"><span data-i18n="lastSyncTime">最近同步</span><strong id="mLastSyncVal">—</strong></div>
+          </div>
+          <div class="m-btn-grid">
+            <button id="mConfigServerBtn" class="m-btn m-btn-secondary" type="button" data-i18n="configServer">配置服务器</button>
+            <button id="mSyncNowBtn" class="m-btn m-btn-primary" type="button" data-i18n="syncNow">立即同步</button>
+            <button id="mConflictBtn" class="m-btn m-btn-secondary hidden" type="button" data-i18n="resolveConflicts">处理冲突</button>
+            <button id="mDevicesBtn" class="m-btn m-btn-secondary hidden" type="button" data-i18n="manageDevices">设备与安全</button>
+            <button id="mExportBackupBtn" class="m-btn m-btn-secondary hidden" type="button" data-i18n="exportBackup">导出备份</button>
+          </div>
+        </div>
+
+        <div class="m-card">
+          <h3 class="m-card-title" data-i18n="appPrefsTitle">应用偏好与多端支持</h3>
+          <div class="m-kv-list">
+            <div class="m-kv"><span data-i18n="langLabel">界面语言</span><button id="mLangToggleBtn" class="m-chip-btn" type="button">中文 / EN</button></div>
+            <div class="m-kv"><span data-i18n="platformLabel">当前运行端</span><strong id="mPlatformVal">Mobile Web</strong></div>
+            <div class="m-kv"><span data-i18n="versionLabel">版本</span><strong>v2.3.0</strong></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="m-tabbar" aria-label="主导航">
+      <button class="m-tab is-active" type="button" data-tab="home">
+        <svg class="m-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+        <span data-i18n="tabHome">主页</span>
+      </button>
+      <button class="m-tab" type="button" data-tab="chat">
+        <svg class="m-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+        <span data-i18n="tabChat">对话</span>
+      </button>
+      <button class="m-tab" type="button" data-tab="practice">
+        <svg class="m-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-i18n="tabPractice">练习</span>
+      </button>
+      <button class="m-tab" type="button" data-tab="graph">
+        <svg class="m-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="18" cy="6" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.5 7.5L11 15.2M15.5 7.5L13 15.2M9 6h6" stroke="currentColor" stroke-width="1.8"/></svg>
+        <span data-i18n="tabGraph">图谱</span>
+      </button>
+      <button class="m-tab" type="button" data-tab="account">
+        <svg class="m-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M4 20c1.6-4 5-6 8-6s6.4 2 8 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+        <span data-i18n="tabAccount">我的</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Server Setup Sheet -->
+  <div id="serverSheet" class="m-sheet-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="m-sheet">
+      <div class="m-sheet-head">
+        <h3 data-i18n="serverSheetTitle">连接 EduPilot 云端服务器</h3>
+        <button class="m-close-btn" type="button" data-close-sheet="serverSheet">×</button>
+      </div>
+      <p class="m-muted" data-i18n="serverSheetNote">输入你的 EduPilot 云端部署地址（支持 https:// 域名或局域网 http:// 地址），连接后可注册登录并跨端同步。</p>
+      <input id="mServerInput" class="m-input" type="url" placeholder="https://edu.example.com" autocomplete="url" />
+      <p id="mServerError" class="m-error hidden"></p>
+      <div class="m-btn-row">
+        <button id="mSaveServerBtn" class="m-btn m-btn-primary" type="button" data-i18n="testAndSave">检测并连接</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auth Sheet (Login / Register / Reset) -->
+  <div id="authSheet" class="m-sheet-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="m-sheet">
+      <div class="m-sheet-head">
+        <h3 id="mAuthTitle">登录 EduPilot 云端账号</h3>
+        <button class="m-close-btn" type="button" data-close-sheet="authSheet">×</button>
+      </div>
+      <div class="m-segmented" role="tablist">
+        <button class="m-seg-btn is-active" type="button" data-auth-mode="login" data-i18n="authTabLogin">登录</button>
+        <button class="m-seg-btn" type="button" data-auth-mode="register" data-i18n="authTabRegister">注册</button>
+        <button class="m-seg-btn" type="button" data-auth-mode="reset" data-i18n="authTabReset">重置密码</button>
+      </div>
+      <form id="mAuthForm" class="m-form-stack">
+        <input id="mAuthIdentifier" class="m-input" type="text" placeholder="邮箱或用户名" autocomplete="username" />
+        <input id="mAuthEmail" class="m-input hidden" type="email" placeholder="注册邮箱" autocomplete="email" />
+        <div id="mAuthCodeRow" class="m-code-row hidden">
+          <input id="mAuthCode" class="m-input" type="text" inputmode="numeric" maxlength="6" placeholder="6 位邮箱验证码" />
+          <button id="mSendCodeBtn" class="m-btn m-btn-secondary" type="button">发送验证码</button>
+        </div>
+        <input id="mAuthDisplayName" class="m-input hidden" type="text" placeholder="昵称（可选）" />
+        <input id="mAuthInvite" class="m-input hidden" type="text" placeholder="邀请码（若服务端开启）" />
+        <input id="mAuthPassword" class="m-input" type="password" placeholder="密码（至少 8 位）" autocomplete="current-password" />
+        <p id="mAuthError" class="m-error hidden"></p>
+        <button id="mAuthSubmitBtn" class="m-btn m-btn-primary" type="submit">登录并开启同步</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sync Conflict Resolution Sheet -->
+  <div id="conflictSheet" class="m-sheet-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="m-sheet">
+      <div class="m-sheet-head">
+        <h3 data-i18n="conflictTitle">解决同步冲突</h3>
+        <button class="m-close-btn" type="button" data-close-sheet="conflictSheet">×</button>
+      </div>
+      <div id="mConflictList" class="m-card-stack"></div>
+    </div>
+  </div>
+
+  <!-- Security & Devices Sheet -->
+  <div id="securitySheet" class="m-sheet-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="m-sheet">
+      <div class="m-sheet-head">
+        <h3 data-i18n="securityTitle">在线设备与账号安全</h3>
+        <button class="m-close-btn" type="button" data-close-sheet="securitySheet">×</button>
+      </div>
+      <div id="mDeviceList" class="m-card-stack"></div>
+      <button id="mRevokeOthersBtn" class="m-btn m-btn-danger" type="button" data-i18n="revokeOthers">下线其他所有设备</button>
+    </div>
+  </div>
+
+  <script src="./assets/markdown.js"></script>
+  <script src="./js/api.js"></script>
+  <script src="./js/sync.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
