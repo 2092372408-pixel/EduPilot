@@ -6,7 +6,7 @@
 
 <p align="center"><strong>Turn materials into a course. Make your progress visible.</strong></p>
 
-<p align="center">Windows / macOS desktop app · English and Chinese · Your choice of AI model</p>
+<p align="center">Windows / macOS desktop app · Android / iOS mobile app · English and Chinese · Your choice of AI model</p>
 
 EduPilot brings **your materials, practice and progress** into one AI learning workspace. Study chapter by chapter, check your understanding through exercises and review, and connect ideas in your knowledge graph. Your personal learning home brings courses and skills together, so you can pick up where you left off and share what you have learned.
 
@@ -53,6 +53,14 @@ See progress across your courses, topics that have passed review and the skill a
 ### Course management
 
 Search, open, rename or delete an uploaded course, and add or update its materials. Keep your course collection in one workspace and return to earlier progress and conversations.
+
+### Mobile app (Android & iOS)
+
+EduPilot includes a dedicated Capacitor mobile app in [`mobile/`](mobile/package.json) with a touch-first five-tab workspace (**Home / Chat / Practice / Graph / Account**) that shares your cloud account and bidirectional incremental sync with the desktop app:
+
+- **Android (Android 8.0+)**: Runs in a native Android WebView (`https://localhost`) with keyboard resizing, offline mutation queue, and automatic sync on reconnect; buildable to APK/AAB via Android Studio or GitHub Actions.
+- **iOS (iOS 15.0+)**: Runs in a native WKWebView (`capacitor://localhost`) with safe-area inset handling and foreground resume auto-sync; buildable via Xcode for Simulator, device testing, or TestFlight.
+- **Cloud login & sync**: Connects to your EduPilot cloud server, supports email-verified registration/login/password reset, Bearer session token management, active device revocation, and conflict resolution. See the [mobile guide (Chinese)](docs/移动端安装与使用指南.md).
 
 <a id="quick-start"></a>
 
@@ -109,6 +117,7 @@ See the [development guide (Chinese)](docs/桌面启动与退出说明.md#源码
 
 - [Learning guide (Chinese)](docs/学生端说明书.md): navigation, practice, graphs and everyday use.
 - [Desktop guide (Chinese)](docs/桌面启动与退出说明.md): installation, launch and exit, backups and upgrades.
+- [Mobile guide — Android & iOS (Chinese)](docs/移动端安装与使用指南.md): touch workspace, cloud login/sync, and Android/iOS builds.
 - [Download and data-location guide (Chinese)](docs/安装与数据位置指南.md): choosing installers, installation location and safe data backups.
 - [v2.3.0 release notes](docs/releases/v2.3.0.md).
 - [GitHub Issues](https://github.com/2092372408-pixel/EduPilot/issues): report a problem or share an idea.

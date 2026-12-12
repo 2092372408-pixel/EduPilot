@@ -444,10 +444,44 @@ function graphInputs(sessionId, lang) {
     return { course: view, learning: saved?.learning ? { kps: structuredClone(saved.learning.kps), currentKpId: saved.learning.currentKpId } : null };
   });
 }
+function isAllowedMobileOrigin(origin) {
+  if (!origin) return false;
+  const norm = String(origin).trim().toLowerCase();
+  if (['capacitor://localhost', 'ionic://localhost', 'https://localhost', 'http://localhost'].includes(norm)) {
+    return true;
+  }
+  const extra = String(process.env.EDUOWL_MOBILE_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  return extra.includes(norm);
+}
+
+function isMobileClientRequest(req) {
+  return String(req?.headers?.['x-edupilot-client'] || '').toLowerCase() === 'mobile';
+}
+
+function applyMobileCorsHeaders(req, res) {
+  const origin = req?.headers?.origin;
+  if (!isAllowedMobileOrigin(origin)) return false;
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Authorization, X-Device-Id, X-Device-Name, X-EduPilot-Client, X-EduPilot-Lang'
+  );
+  res.setHeader('Access-Control-Max-Age', '86400');
+  return true;
+}
+
 function requireSameOrigin(req, res, pathname) {
   const isStateChanging = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
   const isSensitiveRead = pathname.startsWith('/api/llm/') || pathname.startsWith('/api/web/') || pathname === '/api/logs';
   if (!isStateChanging && !isSensitiveRead) return true;
+  if (isMobileClientRequest(req) && isAllowedMobileOrigin(req.headers.origin) && !req.headers.cookie) {
+    return true;
+  }
   const site = String(req.headers['sec-fetch-site'] || '').toLowerCase();
   if (site && site !== 'same-origin' && site !== 'none') {
     alerts.recordAlert({ severity: 'warn', category: 'auth', code: 'CSRF_BLOCKED', message: `拦截跨站请求 ${req.method} ${pathname} (sec-fetch-site=${site})` });
@@ -492,7 +526,19 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
   try {
     const url = new URL(req.url, 'http://localhost');
     const p = url.pathname;
-    if (p.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
+    if (p.startsWith('/api/')) {
+      res.setHeader('Cache-Control', 'no-store');
+      applyMobileCorsHeaders(req, res);
+      if (req.method === 'OPTIONS') {
+        if (isAllowedMobileOrigin(req.headers.origin)) {
+          res.writeHead(204, SECURITY_HEADERS);
+          res.end();
+        } else {
+          sendJSON(res, 403, { ok: false, error: locale.translate('已拒绝跨站来源请求（安全边界保护）'), code: 'cross_origin_forbidden' });
+        }
+        return;
+      }
+    }
     if (p.startsWith('/api/') && !requireSameOrigin(req, res, p)) return;
 
     // ---- 公共只读体验目录（免登录即可加载内置 Python 课程大纲/题目/图谱结构，不包含任何用户数据与密钥） ----
@@ -651,7 +697,12 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
         'Set-Cookie': auth.sessionCookieHeader(req, token),
         ...SECURITY_HEADERS,
       });
-      res.end(JSON.stringify({ ok: true, user: resUser.user, sessionId: sess.sid }));
+      res.end(JSON.stringify({
+        ok: true,
+        user: resUser.user,
+        sessionId: sess.sid,
+        ...(isMobileClientRequest(req) ? { sessionToken: token } : {}),
+      }));
       return;
     }
     if (p === '/api/auth/login' && req.method === 'POST') {
@@ -705,7 +756,12 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
         'Set-Cookie': auth.sessionCookieHeader(req, token),
         ...SECURITY_HEADERS,
       });
-      res.end(JSON.stringify({ ok: true, user, ...(sid ? { sessionId: sid } : {}) }));
+      res.end(JSON.stringify({
+        ok: true,
+        user,
+        ...(sid ? { sessionId: sid } : {}),
+        ...(isMobileClientRequest(req) ? { sessionToken: token } : {}),
+      }));
       return;
     }
     if (p === '/api/auth/logout' && req.method === 'POST') {
@@ -1593,7 +1649,11 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
           'Set-Cookie': auth.sessionCookieHeader(req, token),
           ...SECURITY_HEADERS,
         });
-        res.end(JSON.stringify({ ok: true, revokedOthers: resPwd.revokedOthers }));
+        res.end(JSON.stringify({
+          ok: true,
+          revokedOthers: resPwd.revokedOthers,
+          ...(isMobileClientRequest(req) ? { sessionToken: token } : {}),
+        }));
         return;
       }
       if (p === '/api/account/sessions/revoke' && req.method === 'POST') {

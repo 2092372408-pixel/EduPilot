@@ -8,6 +8,9 @@ scripts/test-render.js
 .desktop-build/
 dist/
 desktop/app/logo.png
+mobile/node_modules/
+mobile/android/
+mobile/ios/
 
 # 动态课程运行时产物（上传素材建课，不入库）
 data/courses/
@@ -91,6 +94,7 @@ docs/screenshots/home-mobile.png
 !/docs/learning-flow.jpg
 !/docs/学生端说明书.md
 !/docs/桌面启动与退出说明.md
+!/docs/移动端安装与使用指南.md
 !/docs/screenshots/
 !/docs/diagrams/
 !/docs/exam-shots/

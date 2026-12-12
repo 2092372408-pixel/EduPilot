@@ -95,10 +95,8 @@ function parseCookies(req) {
   return out;
 }
 
-function verifySessionCookie(req, installId = '') {
-  const cookies = parseCookies(req);
-  const raw = cookies[COOKIE_NAME];
-  if (!raw || !raw.includes('.')) return null;
+function verifySessionToken(raw, installId = '') {
+  if (!raw || typeof raw !== 'string' || !raw.includes('.')) return null;
   const [body, sig] = raw.split('.');
   if (!body || !sig) return null;
   const expected = crypto.createHmac('sha256', sessionSecret(installId)).update(body).digest('base64url');
@@ -134,6 +132,11 @@ function verifySessionCookie(req, installId = '') {
   } catch (_) {
     return null;
   }
+}
+
+function verifySessionCookie(req, installId = '') {
+  const cookies = parseCookies(req);
+  return verifySessionToken(cookies[COOKIE_NAME], installId);
 }
 
 function isHttpsRequest(req) {
@@ -203,6 +206,17 @@ function authenticate(req, { installId = '', host = process.env.HOST || '127.0.0
       user: { uid: isAdmin ? 'admin' : 'token-user', username: isAdmin ? 'admin' : 'beta', displayName: isAdmin ? '管理员' : '测试用户', role: isAdmin ? 'admin' : 'learner' },
     };
   }
+  const bearerSession = tok ? verifySessionToken(tok, installId) : null;
+  if (bearerSession) {
+    return {
+      ok: true,
+      enabled: cloud,
+      via: 'bearer-session',
+      role: bearerSession.role,
+      sessionId: bearerSession.sessionId || null,
+      user: bearerSession,
+    };
+  }
   if (!cloud) {
     return { ok: true, enabled: false, via: 'local', role: 'admin', user: null };
   }
@@ -234,6 +248,7 @@ module.exports = {
   isLoopbackAddress,
   isCloudAuthEnabled,
   signSession,
+  verifySessionToken,
   verifySessionCookie,
   sessionCookieHeader,
   clearSessionCookieHeader,

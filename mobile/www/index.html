@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#fafafa" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>EduPilot</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="stylesheet" href="css/mobile.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <main class="view-stack">
+      <!-- 1. 学习主页 (Coursera / Babbel / Quizlet inspired) -->
+      <section class="view active" id="view-home" data-view="home" aria-label="学习主页">
+        <header class="view-header">
+          <button class="identity-trigger" id="homeProfileBtn" type="button" aria-label="个人资料">
+            <span class="avatar-circle" id="homeAvatar">学</span>
+            <span class="identity-copy">
+              <strong id="homeGreeting">你好，学习者</strong>
+              <small id="homeStatusLine">未连接云端</small>
+            </span>
+          </button>
+          <div class="header-actions">
+            <button class="icon-pill-btn" id="homeReportBtn" type="button" aria-label="学习报告">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M9 15v-4m5 4V7m5 8v-6"/></svg>
+            </button>
+            <button class="sync-dot-btn" id="homeSyncChip" type="button" aria-label="云同步状态">
+              <span class="status-dot" id="homeSyncDot"></span>
+              <span id="homeSyncLabel">同步</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="scroll-body">
+          <div class="guest-strip" id="guestBanner" hidden>
+            <span id="guestBannerText">当前为免登录体验模式，进度仅保存在本机</span>
+            <button class="text-action-btn" id="guestSignInBtn" type="button">登录开启云同步</button>
+          </div>
+
+          <section class="stats-strip" aria-label="学习概览">
+            <div class="stat-cell">
+              <strong id="statCourses">0</strong>
+              <span data-i18n="statCourses">在学课程</span>
+            </div>
+            <div class="stat-cell">
+              <strong id="statStudied">0</strong>
+              <span data-i18n="statStudied">已学知识点</span>
+            </div>
+            <div class="stat-cell">
+              <strong id="statMastered">0</strong>
+              <span data-i18n="statMastered">复习通过</span>
+            </div>
+          </section>
+
+          <section class="hero-card" id="homeNextCard">
+            <div class="hero-eyebrow-row">
+              <span class="eyebrow" data-i18n="nextStep">继续学习</span>
+              <span class="hero-pct" id="homeNextPct">0%</span>
+            </div>
+            <h2 class="hero-title" id="homeNextTitle">Python 编程入门</h2>
+            <p class="hero-sub" id="homeNextSub">下一步 · 变量、数据类型与运算</p>
+            <div class="progress-track"><div class="progress-fill" id="homeNextBar" style="width: 0%"></div></div>
+            <div class="hero-footer">
+              <button class="btn-solid-sm" id="homeContinueBtn" type="button" data-i18n="continueLearning">继续学习</button>
+              <button class="btn-ghost-sm" id="homeOpenCourseDrawerBtn" type="button" data-i18n="chapters">章节大纲</button>
+            </div>
+          </section>
+
+          <section class="quick-grid" aria-label="快捷入口">
+            <button class="quick-card" id="quickDiagnosticBtn" type="button">
+              <span class="quick-title" data-i18n="quickPractice">Python 诊断编程</span>
+              <span class="quick-sub" data-i18n="quickPracticeSub">运行代码 · 定位错因</span>
+            </button>
+            <button class="quick-card" id="quickUploadBtn" type="button">
+              <span class="quick-title" data-i18n="quickUpload">导入教材 PDF</span>
+              <span class="quick-sub" data-i18n="quickUploadSub">从资料生成新课程</span>
+            </button>
+          </section>
+
+          <section class="section-block">
+            <div class="section-head">
+              <h2 data-i18n="myCourses">我的课程</h2>
+              <button class="text-action-btn" id="homeReportLinkBtn" type="button" data-i18n="viewReport">学习报告</button>
+            </div>
+            <div class="search-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+              <input id="homeCourseSearch" type="search" maxlength="120" placeholder="搜索课程" autocomplete="off" />
+            </div>
+            <div class="filter-pills" id="homeCourseFilters" role="group" aria-label="课程筛选">
+              <button class="pill active" type="button" data-filter="all" data-i18n="filterAll">全部</button>
+              <button class="pill" type="button" data-filter="learning" data-i18n="filterLearning">学习中</button>
+              <button class="pill" type="button" data-filter="completed" data-i18n="filterCompleted">已完成</button>
+            </div>
+            <div class="card-list" id="homeCourseList"></div>
+          </section>
+
+          <section class="section-block" id="homeSkillsSection" hidden>
+            <div class="section-head">
+              <h2 data-i18n="skillDomains">技能领域</h2>
+              <button class="text-action-btn" id="homeOpenGraphBtn" type="button" data-i18n="openGraph">知识图谱</button>
+            </div>
+            <div class="skills-grid" id="homeSkillsList"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- 2. AI 导师对话 (ChatGPT / Claude iOS inspired) -->
+      <section class="view" id="view-chat" data-view="chat" aria-label="AI 导师对话">
+        <header class="chat-topbar">
+          <button class="icon-pill-btn" id="chatDrawerBtn" type="button" aria-label="课程与会话">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h12M4 17h16"/></svg>
+          </button>
+          <button class="course-switcher-pill" id="chatCourseBtn" type="button">
+            <span id="chatCourseLabel">Python 编程入门</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+          </button>
+          <button class="icon-pill-btn" id="chatNewBtn" type="button" aria-label="新建对话">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </header>
+
+        <div class="chat-context-bar" id="chatContextBar">
+          <span class="context-kp" id="chatKpLabel">准备开始学习</span>
+          <div class="context-actions">
+            <span class="due-badge" id="chatDueBadge" hidden>0 待复习</span>
+            <button class="context-link" id="chatMistakesBtn" type="button" data-i18n="mistakes">错题本</button>
+          </div>
+        </div>
+
+        <div class="chat-stream" id="chatMessages">
+          <div class="chat-empty" id="chatEmpty">
+            <img class="chat-empty-logo" src="assets/logo.png" alt="EduPilot" />
+            <h3 id="chatEmptyTitle">EduPilot AI 导师</h3>
+            <p id="chatEmptySub">围绕当前章节提问、追问难点，或直接开始随堂检测。</p>
+            <div class="prompt-chips" id="chatStarterPrompts">
+              <button class="prompt-chip" type="button" data-prompt="请用生活里的例子帮我理解当前知识点">用生活例子讲解本节</button>
+              <button class="prompt-chip" type="button" data-prompt="出一道针对当前知识点的随堂小测题">出题检测我的理解</button>
+              <button class="prompt-chip" type="button" data-prompt="帮我梳理这一章的核心知识框架">梳理本章核心框架</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="composer-dock">
+          <div class="composer-box">
+            <textarea id="chatInput" rows="1" maxlength="4000" placeholder="向 AI 导师提问..." enterkeyhint="send"></textarea>
+            <div class="composer-toolbar">
+              <div class="composer-left">
+                <button class="tool-pill" id="chatWebModeBtn" type="button">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                  <span id="chatWebModeLabel">联网: 自动</span>
+                </button>
+                <button class="tool-pill" id="chatChapterQuickBtn" type="button">
+                  <span data-i18n="chapters">章节大纲</span>
+                </button>
+              </div>
+              <button class="send-circle-btn" id="chatSendBtn" type="button" aria-label="发送">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 练习中心 (Quizlet / Uxcel + Mimo / Coursera inspired) -->
+      <section class="view" id="view-practice" data-view="practice" aria-label="练习中心">
+        <header class="view-header compact">
+          <h1 class="page-title" data-i18n="practiceTitle">练习</h1>
+          <div class="segmented-bar" id="practiceModeBar" role="tablist">
+            <button class="seg-btn active" type="button" role="tab" data-practice-mode="choice" aria-selected="true" data-i18n="modeChoice">选择题</button>
+            <button class="seg-btn" type="button" role="tab" data-practice-mode="coding" aria-selected="false" data-i18n="modeCoding">诊断编程</button>
+            <button class="seg-btn" type="button" role="tab" data-practice-mode="mistakes" aria-selected="false" data-i18n="modeMistakes">错题本</button>
+          </div>
+        </header>
+
+        <div class="scroll-body">
+          <!-- Mode A: 选择题 -->
+          <div id="practiceChoicePanel">
+            <div class="picker-row">
+              <select class="select-pill" id="choiceKpSelect" aria-label="选择知识点"></select>
+              <span class="quiz-counter" id="choiceCounter">0 / 0</span>
+            </div>
+            <div class="progress-track thin"><div class="progress-fill" id="choiceProgressBar" style="width: 0%"></div></div>
+            <div class="quiz-stage" id="choiceStage"></div>
+          </div>
+
+          <!-- Mode B: 诊断编程 (/api/learning-lab) -->
+          <div id="practiceCodingPanel" hidden>
+            <div class="filter-pills" id="labFamilyPills">
+              <button class="pill active" type="button" data-family="parity">分支与奇偶</button>
+              <button class="pill" type="button" data-family="loop-sum">循环与求和</button>
+              <button class="pill" type="button" data-family="function-return">函数与返回</button>
+            </div>
+
+            <div class="lab-stepper" id="labStepper">
+              <span class="step-pill active" data-step="practice">1. 初练</span>
+              <span class="step-pill" data-step="diagnose">2. 定位卡点</span>
+              <span class="step-pill" data-step="transfer">3. 独立验证</span>
+            </div>
+
+            <div class="subtab-bar" id="labSubtabs">
+              <button class="subtab active" type="button" data-lab-tab="code" data-i18n="tabCode">题目与代码</button>
+              <button class="subtab" type="button" data-lab-tab="result" data-i18n="tabResult">诊断结果</button>
+            </div>
+
+            <div id="labCodePane">
+              <div class="problem-card">
+                <div class="problem-head">
+                  <strong id="labProblemTitle">Python 错因诊断练习</strong>
+                  <span class="tag-pill" id="labTaskBadge">准备中</span>
+                </div>
+                <p class="problem-desc" id="labProblemDesc">加载题目中，或点击下方开始一道新题。</p>
+                <div class="example-strip" id="labExamples" hidden></div>
+              </div>
+
+              <div class="code-card">
+                <div class="code-toolbar">
+                  <span>main.py</span>
+                  <div class="code-quick-keys" id="codeQuickKeys">
+                    <button type="button" data-insert="    ">Tab</button>
+                    <button type="button" data-insert=":">:</button>
+                    <button type="button" data-insert="()">()</button>
+                    <button type="button" data-insert="[]">[]</button>
+                    <button type="button" data-insert="return ">return</button>
+                  </div>
+                </div>
+                <textarea id="labCodeEditor" class="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="# 在这里编写你的 Python 代码"></textarea>
+              </div>
+
+              <div class="lab-actions-row">
+                <button class="btn-outline" id="labHintBtn" type="button" data-i18n="hintBtn">提示</button>
+                <button class="btn-outline" id="labNextBtn" type="button" data-i18n="newProblemBtn">换新题</button>
+                <button class="btn-solid" id="labSubmitBtn" type="button" data-i18n="submitCodeBtn">提交检查</button>
+              </div>
+
+              <div class="hints-card" id="labHintsCard" hidden>
+                <strong data-i18n="hintsTitle">分步提示</strong>
+                <ol id="labHintsList"></ol>
+              </div>
+            </div>
+
+            <div id="labResultPane" hidden>
+              <div id="labResultContent" class="result-stage">
+                <p class="muted-empty" data-i18n="noLabResultYet">提交代码后，这里会展示真实运行检查与反例定位。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode C: 错题本 -->
+          <div id="practiceMistakesPanel" hidden>
+            <div class="section-head">
+              <h2 data-i18n="mistakeTitle">错题记录</h2>
+              <button class="text-action-btn" id="mistakesRefreshBtn" type="button" data-i18n="refresh">刷新</button>
+            </div>
+            <div class="card-list" id="mistakesList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. 知识图谱与笔记 (Granola / Perplexity / Quizlet Progress inspired) -->
+      <section class="view" id="view-graph" data-view="graph" aria-label="知识图谱">
+        <header class="view-header compact">
+          <div class="header-title-row">
+            <h1 class="page-title" data-i18n="graphTitle">知识图谱</h1>
+            <button class="text-action-btn" id="graphReportBtn" type="button" data-i18n="viewReport">学习报告</button>
+          </div>
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+            <input id="graphSearchInput" type="search" maxlength="100" placeholder="搜索知识点或笔记" autocomplete="off" />
+          </div>
+        </header>
+
+        <div class="scroll-body">
+          <div class="mastery-summary-grid" id="graphSummaryGrid">
+            <button class="mastery-chip active" type="button" data-gfilter="all">
+              <strong id="graphCountAll">0</strong>
+              <span data-i18n="filterAll">全部</span>
+            </button>
+            <button class="mastery-chip" type="button" data-gfilter="mastered">
+              <strong id="graphCountMastered">0</strong>
+              <span data-i18n="mastered">已掌握</span>
+            </button>
+            <button class="mastery-chip" type="button" data-gfilter="learning">
+              <strong id="graphCountLearning">0</strong>
+              <span data-i18n="inProgress">学习中</span>
+            </button>
+          </div>
+
+          <div class="card-list" id="graphNodeList"></div>
+        </div>
+      </section>
+
+      <!-- 5. 我的 / 同步与安全 (ChatGPT Settings / Cal AI inspired) -->
+      <section class="view" id="view-account" data-view="account" aria-label="我的账号与设置">
+        <header class="view-header compact">
+          <h1 class="page-title" data-i18n="accountTitle">我的</h1>
+        </header>
+
+        <div class="scroll-body">
+          <section class="profile-hero">
+            <span class="avatar-circle lg" id="accountAvatar">学</span>
+            <h2 id="accountName">体验用户</h2>
+            <p class="profile-meta" id="accountMeta">未登录 · 本地单机模式</p>
+            <div class="profile-actions">
+              <button class="pill-btn" id="editProfileBtn" type="button" data-i18n="editProfile">编辑资料</button>
+              <button class="pill-btn dark" id="accountAuthBtn" type="button" data-i18n="signInSwitch">登录 / 切换账号</button>
+            </div>
+          </section>
+
+          <div class="settings-group-label" data-i18n="groupSync">云同步与数据</div>
+          <div class="settings-group">
+            <button class="settings-row" id="rowSyncNow" type="button">
+              <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>
+              <span class="row-title" data-i18n="syncNow">立即云同步</span>
+              <span class="row-value" id="syncTimeValue">未同步</span>
+              <svg class="row-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+            <button class="settings-row" id="rowConflicts" type="button">
+              <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+              <span class="row-title" data-i18n="syncConflicts">同步冲突处理</span>
+              <span class="row-value" id="syncConflictValue">0 项</span>
+              <svg class="row-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+            <button class="settings-row" id="rowReport" type="button">
+              <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M9 15v-4m5 4V7m5 8v-6"/></svg>
+              <span class="row-title" data-i18n="learningReport">学习报告</span>
+              <span class="row-value" id="reportSummaryValue">查看</span>
+              <svg class="row-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+            <button class="settings-row" id="rowExportBackup" type="button">
+              <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>
+              <span class="row-title" data-i18n="exportBackup">导出学习数据 (JSON)</span>
+              <svg class="row-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+            <button class="settings-row" id="rowImportBackup" type="button">
+              <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+              <span class="row-title" data-i18n="importBackup">从备份恢复</span>
+              <svg class="row-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+            <input id="backupFileInput" type="file" accept="application/json,.json" hidden />
+          </div>
+
+          <div class="settings-group-label" data-i18n="groupSecurity">账号与安全</div>
+          <div class="settings-group">
+            <button class="settings-row" id="rowSecurity" type="button">
+              <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6.5v5.5c0 4.8 3.4 9.1 8 10 4.6-.9 8-5.2 8-10V6.5L12 3Z"/></svg>
+              <span class="row-title" data-i18n="securityDevices">修改密码与登录设备</span>
+              <span class="row-value" id="devicesValue">查看</span>
+              <svg class="row-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+          </div>
+
+          <div class="settings-group-label" data-i18n="groupApp">应用设置</div>
+          <div class="settings-group">
+            <button class="settings-row" id="rowServer" type="button">
+              <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.1 8.5 4.2 4.2 0 0 0 7 18Z"/></svg>
+              <span class="row-title" data-i18n="serverConfig">云端服务器</span>
+              <span class="row-value" id="serverHostValue">未设置</span>
+              <svg class="row-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+            <button class="settings-row" id="rowLanguage" type="button">
+              <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+              <span class="row-title" data-i18n="languageLabel">显示语言</span>
+              <span class="row-value" id="languageValue">简体中文</span>
+              <svg class="row-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+          </div>
+
+          <div class="settings-group" id="logoutGroup" hidden>
+            <button class="settings-row danger" id="rowLogout" type="button">
+              <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9"/></svg>
+              <span class="row-title" data-i18n="logoutBtn">退出当前账号</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="tab-bar" id="bottomTabBar" aria-label="主导航">
+      <button class="tab-item active" type="button" data-tab="home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z"/></svg>
+        <span data-i18n="tabHome">学习</span>
+      </button>
+      <button class="tab-item" type="button" data-tab="chat">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 3V6a2 2 0 0 1 2-2Z"/></svg>
+        <span data-i18n="tabChat">对话</span>
+      </button>
+      <button class="tab-item" type="button" data-tab="practice">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/></svg>
+        <span data-i18n="tabPractice">练习</span>
+      </button>
+      <button class="tab-item" type="button" data-tab="graph">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="17" cy="18" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8.4 6.8 15.5 6.2M7.8 8.9l7.4 7.2M17.7 8.5l-.4 7M8.5 17.2l6 .6"/></svg>
+        <span data-i18n="tabGraph">图谱</span>
+      </button>
+      <button class="tab-item" type="button" data-tab="account">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+        <span data-i18n="tabAccount">我的</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Full-Screen Auth View (Fabric / Play / Strava / Canva inspired) -->
+  <section class="fullscreen-screen hidden" id="authSheet" aria-label="登录与注册">
+    <header class="auth-topbar">
+      <div class="auth-brand-row" id="authTopLeft">
+        <img src="assets/logo.png" alt="EduPilot" />
+        <span>EduPilot</span>
+      </div>
+      <button class="round-back-btn hidden" id="authBackBtn" type="button" aria-label="返回">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+      </button>
+      <div class="auth-top-actions">
+        <button class="mini-pill-btn" id="authServerPill" type="button">服务器</button>
+        <button class="mini-pill-btn" id="authLangPill" type="button">EN</button>
+      </div>
+    </header>
+
+    <div class="auth-body">
+      <div class="auth-heading-block">
+        <h1 id="authMainTitle">登录 EduPilot</h1>
+        <p id="authMainSub">登录后自动开启多端增量云同步与学习备份</p>
+      </div>
+
+      <div class="auth-alert hidden" id="authMsg" role="alert"></div>
+
+      <!-- View 1: Sign In -->
+      <form class="auth-stack" id="authLoginForm">
+        <div class="input-group">
+          <input class="field-input" id="authLoginUser" type="text" autocomplete="username" placeholder="邮箱或用户名" required />
+        </div>
+        <div class="input-group has-eye">
+          <input class="field-input" id="authLoginPass" type="password" autocomplete="current-password" placeholder="密码" required />
+          <button class="eye-btn" type="button" data-eye="authLoginPass" aria-label="显示密码"></button>
+        </div>
+        <div class="auth-inline-right">
+          <button class="link-btn" id="authToResetBtn" type="button">忘记密码？</button>
+        </div>
+        <button class="cta-primary" id="authLoginSubmit" type="submit">登录</button>
+        <p class="auth-switch-line">
+          <span>还没有账号？</span>
+          <button class="link-btn strong" id="authToRegisterBtn" type="button">立即注册</button>
+        </p>
+      </form>
+
+      <!-- View 2: Register Step 1 -->
+      <form class="auth-stack hidden" id="authRegisterForm">
+        <div class="input-group" id="authRegEmailGroup">
+          <input class="field-input" id="authRegEmail" type="email" autocomplete="email" placeholder="电子邮箱 (name@example.com)" />
+        </div>
+        <div class="input-group hidden" id="authRegUsernameGroup">
+          <input class="field-input" id="authRegUsername" type="text" autocomplete="username" placeholder="用户名 (2-32 位字符)" />
+        </div>
+        <div class="input-group">
+          <input class="field-input" id="authRegNick" type="text" maxlength="20" placeholder="昵称 (选填)" />
+        </div>
+        <div class="input-group has-eye">
+          <input class="field-input" id="authRegPass" type="password" autocomplete="new-password" minlength="8" placeholder="设置密码 (至少 8 位)" required />
+          <button class="eye-btn" type="button" data-eye="authRegPass" aria-label="显示密码"></button>
+        </div>
+        <div class="pw-strength hidden" id="authRegPwMeter" data-level="0">
+          <div class="pw-bars"><span></span><span></span><span></span></div>
+          <span class="pw-hint" id="authRegPwHint">需 8-100 位，包含字母、数字或符号中的至少两种</span>
+        </div>
+        <div class="input-group has-eye">
+          <input class="field-input" id="authRegPassConfirm" type="password" autocomplete="new-password" minlength="8" placeholder="确认密码" required />
+          <button class="eye-btn" type="button" data-eye="authRegPassConfirm" aria-label="显示密码"></button>
+        </div>
+        <div class="input-group hidden" id="authRegInviteGroup">
+          <input class="field-input" id="authRegInvite" type="text" autocomplete="off" placeholder="内测邀请码" />
+        </div>
+        <button class="cta-primary" id="authRegContinueBtn" type="submit">下一步 · 验证邮箱</button>
+        <p class="auth-switch-line">
+          <span>已有账号？</span>
+          <button class="link-btn strong" id="authBackLoginFromRegBtn" type="button">返回登录</button>
+        </p>
+      </form>
+
+      <!-- View 3: 6-Digit Email OTP Verification (Strava / Canva inspired) -->
+      <form class="auth-stack hidden" id="authOtpForm">
+        <p class="otp-recipient" id="authOtpRecipient">验证码已发送至 name@example.com</p>
+        <div class="otp-grid" id="authOtpGrid" role="group" aria-label="6 位邮箱验证码">
+          <input class="otp-box" type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="验证码第 1 位" />
+          <input class="otp-box" type="text" inputmode="numeric" maxlength="1" aria-label="验证码第 2 位" />
+          <input class="otp-box" type="text" inputmode="numeric" maxlength="1" aria-label="验证码第 3 位" />
+          <input class="otp-box" type="text" inputmode="numeric" maxlength="1" aria-label="验证码第 4 位" />
+          <input class="otp-box" type="text" inputmode="numeric" maxlength="1" aria-label="验证码第 5 位" />
+          <input class="otp-box" type="text" inputmode="numeric" maxlength="1" aria-label="验证码第 6 位" />
+        </div>
+        <div class="otp-resend-row">
+          <button class="resend-pill-btn" id="authResendOtpBtn" type="button">重新发送</button>
+          <span class="otp-timer-text" id="authOtpCountdown"></span>
+        </div>
+        <button class="cta-primary" id="authOtpVerifyBtn" type="submit">验证并完成注册</button>
+      </form>
+
+      <!-- View 4: Reset Password -->
+      <form class="auth-stack hidden" id="authResetForm">
+        <div class="input-group">
+          <input class="field-input" id="authResetEmail" type="email" autocomplete="email" placeholder="输入注册邮箱" required />
+        </div>
+        <div class="otp-inline-row">
+          <input class="field-input" id="authResetCode" type="text" inputmode="numeric" maxlength="6" placeholder="6 位邮箱验证码" required />
+          <button class="resend-pill-btn" id="authSendResetCodeBtn" type="button">获取验证码</button>
+        </div>
+        <div class="input-group has-eye">
+          <input class="field-input" id="authResetPass" type="password" autocomplete="new-password" minlength="8" placeholder="新密码 (至少 8 位)" required />
+          <button class="eye-btn" type="button" data-eye="authResetPass" aria-label="显示密码"></button>
+        </div>
+        <div class="input-group has-eye">
+          <input class="field-input" id="authResetPassConfirm" type="password" autocomplete="new-password" minlength="8" placeholder="确认新密码" required />
+          <button class="eye-btn" type="button" data-eye="authResetPassConfirm" aria-label="显示密码"></button>
+        </div>
+        <button class="cta-primary" id="authResetSubmit" type="submit">重置密码</button>
+      </form>
+    </div>
+
+    <footer class="auth-footer">
+      <button class="guest-link-btn" id="authGuestBtn" type="button">免登录先体验 →</button>
+      <p class="auth-footnote">未登录可体验内置课程与本地笔记，登录后自动开启多端增量云同步</p>
+    </footer>
+  </section>
+
+  <!-- Supporting Sheets -->
+  <div class="sheet-backdrop hidden" id="courseDrawerSheet" role="dialog" aria-modal="true">
+    <div class="sheet-panel tall">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-header">
+        <h3 data-i18n="coursesAndSessions">课程与章节</h3>
+        <button class="sheet-close" type="button" data-close-sheet="courseDrawerSheet">关闭</button>
+      </div>
+      <div class="sheet-scroll" id="courseDrawerBody"></div>
+    </div>
+  </div>
+
+  <div class="sheet-backdrop hidden" id="conceptSheet" role="dialog" aria-modal="true">
+    <div class="sheet-panel tall">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-header">
+        <h3 id="conceptSheetTitle">知识点详情</h3>
+        <button class="sheet-close" type="button" data-close-sheet="conceptSheet">关闭</button>
+      </div>
+      <div class="sheet-scroll" id="conceptSheetBody"></div>
+    </div>
+  </div>
+
+  <div class="sheet-backdrop hidden" id="reportSheet" role="dialog" aria-modal="true">
+    <div class="sheet-panel tall">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-header">
+        <h3 data-i18n="learningReport">学习报告</h3>
+        <button class="sheet-close" type="button" data-close-sheet="reportSheet">关闭</button>
+      </div>
+      <div class="sheet-scroll" id="reportSheetBody"></div>
+    </div>
+  </div>
+
+  <div class="sheet-backdrop hidden" id="profileSheet" role="dialog" aria-modal="true">
+    <div class="sheet-panel">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-header">
+        <h3 data-i18n="editProfile">编辑个人资料</h3>
+        <button class="sheet-close" type="button" data-close-sheet="profileSheet">关闭</button>
+      </div>
+      <div class="sheet-scroll">
+        <div class="sheet-form">
+          <label class="field-label" for="profileNickInput">昵称</label>
+          <input class="field-input" id="profileNickInput" maxlength="20" placeholder="怎么称呼你？" />
+          <label class="field-label" for="profileBioInput">学习签名</label>
+          <input class="field-input" id="profileBioInput" maxlength="80" placeholder="一句话记录你的学习目标" />
+          <button class="cta-primary" id="profileSaveBtn" type="button">保存资料</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet-backdrop hidden" id="uploadSheet" role="dialog" aria-modal="true">
+    <div class="sheet-panel">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-header">
+        <h3 data-i18n="uploadTitle">导入教材生成课程</h3>
+        <button class="sheet-close" type="button" data-close-sheet="uploadSheet">关闭</button>
+      </div>
+      <div class="sheet-scroll">
+        <div class="sheet-form">
+          <p class="sheet-note" id="uploadPolicyNote">支持 PDF / Markdown / TXT / DOCX，将自动拆解为结构化章节课程。</p>
+          <label class="field-label" for="uploadCourseTitle">课程名称 (可选)</label>
+          <input class="field-input" id="uploadCourseTitle" maxlength="60" placeholder="留空则使用文件名" />
+          <input class="file-input-box" id="uploadFileInput" type="file" accept=".pdf,.md,.txt,.docx" />
+          <button class="cta-primary" id="uploadSubmitBtn" type="button">上传并生成课程</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet-backdrop hidden" id="serverSheet" role="dialog" aria-modal="true">
+    <div class="sheet-panel">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-header">
+        <h3 data-i18n="serverConfig">云端服务器</h3>
+        <button class="sheet-close" type="button" data-close-sheet="serverSheet">关闭</button>
+      </div>
+      <div class="sheet-scroll">
+        <div class="sheet-form">
+          <p class="sheet-note">输入你部署的 EduPilot 后端地址 (支持 http/https 与局域网 IP)。</p>
+          <input class="field-input" id="serverUrlInput" type="url" placeholder="https://your-edupilot-server.com" />
+          <div class="probe-status hidden" id="serverProbeStatus"></div>
+          <button class="cta-primary" id="serverSaveBtn" type="button">检测并连接</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet-backdrop hidden" id="conflictSheet" role="dialog" aria-modal="true">
+    <div class="sheet-panel tall">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-header">
+        <h3 data-i18n="syncConflicts">同步冲突处理</h3>
+        <button class="sheet-close" type="button" data-close-sheet="conflictSheet">关闭</button>
+      </div>
+      <div class="sheet-scroll" id="conflictListBody"></div>
+    </div>
+  </div>
+
+  <div class="sheet-backdrop hidden" id="securitySheet" role="dialog" aria-modal="true">
+    <div class="sheet-panel tall">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-header">
+        <h3 data-i18n="securityDevices">账号与安全</h3>
+        <button class="sheet-close" type="button" data-close-sheet="securitySheet">关闭</button>
+      </div>
+      <div class="sheet-scroll">
+        <div class="sheet-form">
+          <h4 class="sub-heading">修改密码</h4>
+          <input class="field-input" id="secCurrentPass" type="password" placeholder="当前密码" />
+          <input class="field-input" id="secNewPass" type="password" placeholder="新密码 (至少 8 位)" />
+          <button class="cta-primary" id="secChangePassBtn" type="button">更新密码</button>
+        </div>
+        <div class="divider-line"></div>
+        <h4 class="sub-heading">已登录设备</h4>
+        <div id="secSessionsList" class="card-list"></div>
+        <div class="divider-line"></div>
+        <h4 class="sub-heading">安全日志</h4>
+        <div id="secAuditList" class="card-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/markdown.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
