@@ -155,6 +155,33 @@
     }
   }
 
+  async function uploadRaw(route, binaryBody, { filename = 'material.pdf', headers = {}, timeoutMs = 120000 } = {}) {
+    await init();
+    if (!state.serverUrl) return { ok: false, status: 0, error: '未配置云端服务器地址' };
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch(state.serverUrl + route, {
+        method: 'POST',
+        headers: buildHeaders({ 'X-Filename': encodeURIComponent(filename), ...headers }),
+        body: binaryBody,
+        ...(ctrl ? { signal: ctrl.signal } : {}),
+      });
+      const text = await res.text();
+      let data = null;
+      try { data = JSON.parse(text); } catch (_) { data = { error: text }; }
+      if (res.status === 401 && state.sessionToken) {
+        await setSessionToken('');
+        window.dispatchEvent(new CustomEvent('edupilot-mobile-auth-expired'));
+      }
+      return { ok: res.ok, status: res.status, data };
+    } catch (e) {
+      return { ok: false, status: 0, error: e?.name === 'AbortError' ? '上传超时' : (e?.message || '网络不可达') };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   async function streamChat(payload, onEvent) {
     await init();
     if (!state.serverUrl) throw new Error('未配置云端服务器地址');
@@ -226,6 +253,7 @@
     setLang,
     probeServer,
     request,
+    uploadRaw,
     streamChat,
   };
 })();

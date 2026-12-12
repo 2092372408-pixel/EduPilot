@@ -48,8 +48,12 @@ for (const tab of ['home', 'chat', 'practice', 'graph', 'account']) {
   assert.ok(html.includes(`data-tab="${tab}"`), `Missing bottom tab: ${tab}`);
   assert.ok(html.includes(`data-view="${tab}"`), `Missing mobile view: ${tab}`);
 }
-for (const id of ['serverSheet', 'authSheet', 'conflictSheet', 'securitySheet']) {
-  assert.ok(html.includes(`id="${id}"`), `Missing mobile sheet: ${id}`);
+for (const id of ['serverSheet', 'authSheet', 'conflictSheet', 'securitySheet', 'reportSheet', 'conceptSheet', 'profileSheet', 'uploadSheet', 'courseDrawerSheet']) {
+  assert.ok(html.includes(`id="${id}"`), `Missing mobile sheet/screen: ${id}`);
+}
+assert.ok(html.includes('class="otp-grid"') && html.includes('class="otp-box"'), 'Missing 6-digit OTP grid');
+for (const mode of ['choice', 'coding', 'mistakes']) {
+  assert.ok(html.includes(`data-practice-mode="${mode}"`), `Missing practice mode: ${mode}`);
 }
 
 function walkJs(dir) {

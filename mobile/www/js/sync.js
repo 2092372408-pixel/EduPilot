@@ -264,6 +264,18 @@
     return res.data;
   }
 
+  async function importBackup(bundle, strategy = 'merge') {
+    const apiState = window.EduMobileApi.getState();
+    const res = await window.EduMobileApi.request('/api/sync/import', {
+      method: 'POST',
+      body: { bundle, strategy, deviceId: apiState.deviceId },
+      timeoutMs: 30000,
+    });
+    if (!res.ok || !res.data?.ok) throw new Error(res.data?.error || '恢复备份失败');
+    await syncNow({ silent: true });
+    return res.data;
+  }
+
   window.EduMobileSync = {
     configure,
     enqueue,
@@ -271,6 +283,7 @@
     refreshStatusMeta,
     resolveConflict,
     exportBackup,
+    importBackup,
     getState: () => ({ ...syncState }),
     getEntities: () => ({ ...(store.entities || {}) }),
   };
