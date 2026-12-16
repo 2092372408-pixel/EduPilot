@@ -4,9 +4,13 @@
 
 **Turn your notes into a course, practice a few questions and pick up where you left off on your phone.** Start with the built-in Python course or bring your own reading material.
 
-**[Open on desktop](https://edupilot.online/?lang=en)　·　[Open on mobile](https://edupilot.online/mobile/?lang=en)　·　[Watch the 46-second demo](https://github.com/2092372408-pixel/EduPilot/raw/refs/heads/master/docs/screenshots/web/edupilot-en.mp4)**
+**[Open on desktop](https://edupilot.online/?lang=en)　·　[Open on mobile](https://edupilot.online/mobile/?lang=en)**
 
 EduPilot is free to use in your browser. No installation or EduPilot subscription is required. **AI tutoring is optional.** Bring your own API key to chat. Your provider may charge for key verification and AI requests.
+
+**[Watch with narration and captions · 1 min 12 s](https://edupilot.online/edupilot-en.mp4) · [中文配音](https://edupilot.online/edupilot-zh.mp4)**
+
+[![Choose a model, turn notes into a course, practice, resume on mobile and check in](docs/demos/learning-journey-en.gif)](https://edupilot.online/edupilot-en.mp4)
 
 <p align="center">
   <a href="https://edupilot.online/?lang=en"><img src="docs/screenshots/web/desktop-home-en.png" width="76%" alt="Desktop Web with the current course, next topic and study calendar"></a>
@@ -21,17 +25,6 @@ EduPilot is free to use in your browser. No installation or EduPilot subscriptio
 4. **Switch devices.** Sign in with the same provider and account. Microsoft and Google accounts stay separate even if they share an email address.
 
 > Want to study your own notes? On your computer, open **My courses → Choose files**. Review the sections and choose **Create and sync**. Finish the first section, then open **My courses** on your phone. The next section is ready there.
-
-## See it in action
-
-[Watch or download the captioned MP4](https://github.com/2092372408-pixel/EduPilot/raw/refs/heads/master/docs/screenshots/web/edupilot-en.mp4) · [Chinese demo](docs/screenshots/web/edupilot-zh.mp4)
-
-<details>
-<summary>Play the short walkthrough here</summary>
-
-![From setting up AI and importing notes to reviewing a question and resuming on mobile](docs/demos/learning-journey-en.gif)
-
-</details>
 
 ### Desktop Web · [edupilot.online](https://edupilot.online/?lang=en)
 
@@ -58,13 +51,17 @@ Open a synced course on the go. The bottom tabs take you to Home, Chat, Practice
 | --- | --- | --- | --- | --- |
 | ![Synced course](docs/screenshots/web/phone-sync-en.png) | ![Section two on mobile](docs/screenshots/web/phone-reader-en.png) | ![Mobile tutor](docs/screenshots/web/phone-chat-en.png) | ![Answer feedback](docs/screenshots/web/phone-quiz-en.png) | ![Calendar and profile](docs/screenshots/web/phone-profile-en.png) |
 
+Add a study block from Home. Check in to light up today on the calendar and see your streak.
+
 The walkthrough uses a sample account and two browser layouts. The imported notes demonstrate reading and sync. The graded exercises and prerequisite map shown are from the built-in Python course.
 
 ## Connect AI when you need it
 
 Open **Manage API keys** from the desktop account menu or mobile Account tab. Select the service that issued your developer key. A consumer chat subscription does not replace an API key.
 
-| Provider | Web preset | Get a key |
+Each provider starts with a recommended model. Pick another from the list or choose **Custom model ID** and enter the exact chat model ID from the provider. To switch models later, select **Edit model or key**. Leave the key field blank to reuse the saved key for that provider and storage location.
+
+| Provider | Recommended by default | Get a key |
 | --- | --- | --- |
 | Google Gemini | `gemini-3.1-flash-lite` | [Google AI Studio](https://aistudio.google.com/apikey) |
 | Anthropic Claude | `claude-haiku-5-5` | [Claude Console](https://platform.claude.com/settings/keys) |

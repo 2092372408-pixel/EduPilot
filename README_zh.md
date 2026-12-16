@@ -4,9 +4,13 @@
 
 **把手里的资料整理成课，做几道题检查理解，换到手机接着学。** 可以先从内置 Python 课程开始，也可以直接导入自己的讲义。
 
-**[打开电脑网页版](https://edupilot.online/?lang=zh)　·　[打开手机网页版](https://edupilot.online/mobile/?lang=zh)　·　[观看 44 秒操作演示](https://github.com/2092372408-pixel/EduPilot/raw/refs/heads/master/docs/screenshots/web/edupilot-zh.mp4)**
+**[打开电脑网页版](https://edupilot.online/?lang=zh)　·　[打开手机网页版](https://edupilot.online/mobile/?lang=zh)**
 
 打开浏览器即可使用，无需下载安装，EduPilot 不收取使用费。**AI 辅导按需开启**，需要自己的 API Key。验证密钥与后续调用可能产生模型服务商的费用。
+
+**[播放中文版 · 含旁白和字幕 · 1 分 11 秒](https://edupilot.online/edupilot-zh.mp4)　·　[English narration](https://edupilot.online/edupilot-en.mp4)**
+
+[![选模型、导入讲义、练习、换到手机续学、创建计划和打卡](docs/demos/learning-journey-zh.gif)](https://edupilot.online/edupilot-zh.mp4)
 
 <p align="center">
   <a href="https://edupilot.online/?lang=zh"><img src="docs/screenshots/web/desktop-home-zh.png" width="76%" alt="电脑网页版学习主页，显示课程、下一步和学习日历"></a>
@@ -16,22 +20,11 @@
 ## 第一次使用
 
 1. **用 Microsoft 或 Google 登录。** 首次授权会自动创建学习账号。也可以先浏览只读示例，登录后再练习和保存进度。
-2. **选择是否开启 AI。** 可以跳过配置，先体验课程。要用 AI 时，选择服务商，再选「仅保存在本机」或「加密保存到云端」，粘贴密钥并验证。使用引导可以跳过，也能从账号菜单重新打开。
+2. **选择是否开启 AI。** 可以跳过配置，先体验课程。要用 AI 时，选择服务商和模型，再选「仅保存在本机」或「加密保存到云端」，粘贴密钥并验证。使用引导可以跳过，也能从账号菜单重新打开。
 3. **试一道 Python 选择题。** 打开「练习」，选完答案看解析。不理解某个概念，可以去图谱看看它依赖哪些基础，再从学习报告里找出需要复习的内容。
 4. **在另一台设备继续。** 用同一登录平台和账号进入。即使邮箱地址相同，Microsoft 和 Google 账号也不会自动合并。
 
 > 想用自己的资料？在电脑上打开「我的课件 → 选择学习资料」，核对章节后点「创建并同步」。读完第一节，点「完成本节，继续」。在手机上打开「我的课件」，就能从第二节接着读。
-
-## 跟着演示走一遍
-
-[播放或下载带字幕的 MP4](https://github.com/2092372408-pixel/EduPilot/raw/refs/heads/master/docs/screenshots/web/edupilot-zh.mp4) · [英文演示](docs/screenshots/web/edupilot-en.mp4)
-
-<details>
-<summary>展开查看操作动图</summary>
-
-![连接 AI、导入讲义、完成练习，再换到手机续学](docs/demos/learning-journey-zh.gif)
-
-</details>
 
 ### 电脑网页版 · [edupilot.online](https://edupilot.online/?lang=zh)
 
@@ -58,13 +51,17 @@
 | --- | --- | --- | --- | --- |
 | ![云端课件](docs/screenshots/web/phone-sync-zh.png) | ![第二节讲义](docs/screenshots/web/phone-reader-zh.png) | ![手机 AI 对话](docs/screenshots/web/phone-chat-zh.png) | ![答题与解析](docs/screenshots/web/phone-quiz-zh.png) | ![打卡日历与个人中心](docs/screenshots/web/phone-profile-zh.png) |
 
+在首页选好日期，添加一条学习计划。完成后勾选任务，或点「今日打卡」，就能在日历上看到今天的记录。
+
 演示使用示例账号和两种浏览器布局。导入的讲义展示阅读与跨端续学，自动判分的题目和先修关系图来自内置 Python 课程。
 
 ## 按需接入 AI
 
 电脑端从左下角账号菜单进入「API 密钥管理」，手机端在「我的」里打开。请选择签发密钥的开发者平台。聊天产品的会员订阅不能直接代替 API Key。
 
-| 服务商 | 网页版预设模型 | 申请密钥 |
+每家服务商都将推荐模型排在首位并默认选中。你可以改选列表里的其他模型，或选「自定义模型 ID」，输入服务商提供的对话模型 ID。以后点「切换模型或密钥」，同一服务商、同一保存位置下，密钥栏留空就可以沿用之前的密钥。
+
+| 服务商 | 默认推荐模型 | 申请密钥 |
 | --- | --- | --- |
 | Google Gemini | `gemini-3.1-flash-lite` | [Google AI Studio](https://aistudio.google.com/apikey) |
 | Anthropic Claude | `claude-haiku-5-5` | [Claude 控制台](https://platform.claude.com/settings/keys) |
