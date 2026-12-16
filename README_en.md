@@ -8,9 +8,9 @@
 
 EduPilot is free to use in your browser. No installation or EduPilot subscription is required. **AI tutoring is optional.** Bring your own API key to chat. Your provider may charge for key verification and AI requests.
 
-**[Watch with narration and captions · 1 min 12 s](https://edupilot.online/edupilot-en.mp4) · [中文配音](https://edupilot.online/edupilot-zh.mp4)**
+**[Play the 48-second demo with music and captions](https://edupilot.online/edupilot-en.mp4?v=2) · [中文版](https://edupilot.online/edupilot-zh.mp4?v=2)**
 
-[![Choose a model, turn notes into a course, practice, resume on mobile and check in](docs/demos/learning-journey-en.gif)](https://edupilot.online/edupilot-en.mp4)
+[![Turn notes into a course, practice, review your progress and resume on mobile](docs/demos/learning-journey-en.gif)](https://edupilot.online/edupilot-en.mp4?v=2)
 
 <p align="center">
   <a href="https://edupilot.online/?lang=en"><img src="docs/screenshots/web/desktop-home-en.png" width="76%" alt="Desktop Web with the current course, next topic and study calendar"></a>

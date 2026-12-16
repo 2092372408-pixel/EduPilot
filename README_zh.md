@@ -8,9 +8,9 @@
 
 打开浏览器即可使用，无需下载安装，EduPilot 不收取使用费。**AI 辅导按需开启**，需要自己的 API Key。验证密钥与后续调用可能产生模型服务商的费用。
 
-**[播放中文版 · 含旁白和字幕 · 1 分 11 秒](https://edupilot.online/edupilot-zh.mp4)　·　[English narration](https://edupilot.online/edupilot-en.mp4)**
+**[播放中文版 · 音乐与字幕 · 48 秒](https://edupilot.online/edupilot-zh.mp4?v=2)　·　[English demo](https://edupilot.online/edupilot-en.mp4?v=2)**
 
-[![选模型、导入讲义、练习、换到手机续学、创建计划和打卡](docs/demos/learning-journey-zh.gif)](https://edupilot.online/edupilot-zh.mp4)
+[![导入讲义、同步课程、练习和复习，换到手机续学、创建计划和打卡](docs/demos/learning-journey-zh.gif)](https://edupilot.online/edupilot-zh.mp4?v=2)
 
 <p align="center">
   <a href="https://edupilot.online/?lang=zh"><img src="docs/screenshots/web/desktop-home-zh.png" width="76%" alt="电脑网页版学习主页，显示课程、下一步和学习日历"></a>
