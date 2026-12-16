@@ -1,122 +1,128 @@
-<p align="right"><strong>简体中文</strong> | <a href="README.md">English</a></p>
+<p align="right"><a href="README.md">English</a> · <strong>简体中文</strong></p>
 
-<p align="center"><img src="docs/banner.png" alt="EduPilot · AI 学习向导" width="100%" /></p>
+# EduPilot
 
-<h1 align="center">EduPilot · AI 学习向导</h1>
+**把手里的资料整理成课，做几道题检查理解，换到手机接着学。** 可以先从内置 Python 课程开始，也可以直接导入自己的讲义。
 
-<p align="center"><strong>把教材变成课程，把学习积累成看得见的进步。</strong></p>
+**[打开电脑网页版](https://edupilot.online/?lang=zh)　·　[打开手机网页版](https://edupilot.online/mobile/?lang=zh)　·　[观看 44 秒操作演示](https://github.com/2092372408-pixel/EduPilot/raw/refs/heads/master/docs/screenshots/web/edupilot-zh.mp4)**
 
-<p align="center">Windows / macOS 桌面应用 · 中英文界面 · 自选 AI 模型</p>
+打开浏览器即可使用，无需下载安装，EduPilot 不收取使用费。**AI 辅导按需开启**，需要自己的 API Key。验证密钥与后续调用可能产生模型服务商的费用。
 
-EduPilot 把 **教材、练习和学习进度** 放在同一个 AI 工作台：导入资料，按章节学习；通过练习和复习检验理解，再用知识图谱连接所学。个人学习主页汇总每门课的进度与技能积累，下次打开接着学，也能把成果分享给朋友。
+<p align="center">
+  <a href="https://edupilot.online/?lang=zh"><img src="docs/screenshots/web/desktop-home-zh.png" width="76%" alt="电脑网页版学习主页，显示课程、下一步和学习日历"></a>
+  <a href="https://edupilot.online/mobile/?lang=zh"><img src="docs/screenshots/web/phone-home-zh.png" width="21.85%" alt="手机网页版首页，可继续练习或打开我的课件"></a>
+</p>
 
-**[先试一道内置 Python 诊断题，再带上自己的教材开始。](#quick-start)**
+## 第一次使用
 
-<p align="center"><a href="#download">下载安装</a> · <a href="#features">核心能力</a> · <a href="#quick-start">三步上手</a> · <a href="#workspace">学习演示</a> · <a href="#docs">文档</a></p>
+1. **用 Microsoft 或 Google 登录。** 首次授权会自动创建学习账号。也可以先浏览只读示例，登录后再练习和保存进度。
+2. **选择是否开启 AI。** 可以跳过配置，先体验课程。要用 AI 时，选择服务商，再选「仅保存在本机」或「加密保存到云端」，粘贴密钥并验证。使用引导可以跳过，也能从账号菜单重新打开。
+3. **试一道 Python 选择题。** 打开「练习」，选完答案看解析。不理解某个概念，可以去图谱看看它依赖哪些基础，再从学习报告里找出需要复习的内容。
+4. **在另一台设备继续。** 用同一登录平台和账号进入。即使邮箱地址相同，Microsoft 和 Google 账号也不会自动合并。
 
-<a id="download"></a>
+> 想用自己的资料？在电脑上打开「我的课件 → 选择学习资料」，核对章节后点「创建并同步」。读完第一节，点「完成本节，继续」。在手机上打开「我的课件」，就能从第二节接着读。
 
-## 下载 v2.3.0
+## 跟着演示走一遍
 
-| 平台 | 安装包 |
-| --- | --- |
-| Windows x64 | [下载 Setup.exe](https://github.com/2092372408-pixel/EduPilot/releases/download/v2.3.0/EduPilot-2.3.0-Windows-x64-Setup.exe) |
-| macOS · Apple Silicon（M 系列） | [下载 Apple Silicon DMG](https://github.com/2092372408-pixel/EduPilot/releases/download/v2.3.0/EduPilot-2.3.0-macOS-arm64.dmg) |
-| macOS · Intel | [下载 Intel DMG](https://github.com/2092372408-pixel/EduPilot/releases/download/v2.3.0/EduPilot-2.3.0-macOS-x64.dmg) |
-
-安装包自带应用运行环境、Python 和文档解析依赖。安装与升级说明见 [桌面指南](docs/桌面启动与退出说明.md)，更多下载见 [Release 页面](https://github.com/2092372408-pixel/EduPilot/releases/tag/v2.3.0)。
-
-<a id="features"></a>
-
-## 核心能力
-
-### 教材变课程
-
-导入中英文 PDF、Word、PowerPoint、Markdown、TXT 或 JSON，按章节组织学习内容。围绕原文查看讲解、追问细节、完成配套选择题，让学习沿着自己的教材展开。
-
-### 预习 → 学习 → 复习
-
-多角色学伴配合规划、讲解与练习，每个知识点都有自己的学习进度。错题本、复习安排和学习报告帮助你找到下一步，学习目标与偏好也能延续到后续对话。
-
-### Python 诊断练习
-
-围绕内置 Python 课程的分支判断、循环求和、函数返回三个主题，运行代码并查看失败输入、预期结果与实际输出。按需获取分级提示，订正后再试一道新变式，分别记录订正和新题首次作答的结果。
-
-### 个人知识图谱
-
-连接课程、章节和知识点，查看内容来源与学习记录。搜索感兴趣的主题，添加笔记、确认跨课程关联，把分散的内容整理成自己的知识网络。
-
-### 个人学习主页
-
-集中查看各门课的进度、已通过复习的知识点和正在积累的技能领域。回到课程继续学习，或选取想展示的课程，生成带项目地址与二维码的学习名片，保存图片或分享给朋友。[查看学习名片 →](docs/screenshots/learning-card-zh.png)
-
-### 课程管理
-
-搜索、打开、改名或单独删除上传课程，也可以追加和更新资料。在一个工作台维护自己的课程库，随时回到之前的学习进度与对话。
-
-<a id="quick-start"></a>
-
-## 三步上手
-
-1. **安装并打开**：Windows 运行 `Setup.exe`；macOS 打开 DMG，将 EduPilot 拖入 Applications。
-2. **先做一道题**：打开 **诊断练习**，从内置 Python 课程的分支、循环或函数开始，提交代码、查看反馈，再挑战一道新变式。这一步无需 API Key。
-3. **学自己的课程**：在 **设置 → LLM 模型** 中接入 DeepSeek、Qwen、OpenAI、GLM、Kimi 等服务或兼容接口，测试连接后保存；从主页点击 **导入教材**，按章节开始学习。
-
-图谱整理与内置诊断练习的发题、判分、分级提示可以直接使用。AI 对话和教材内容生成使用所选模型服务；相关问题、教材片段或附件会发送给该服务商。
-
-点击顶部 **教程** 可随时查看界面引导。完整操作说明见 [学习指南](docs/学生端说明书.md)。
-
-<a id="workspace"></a>
-
-## 你的学习主页
-
-打开即可看到课程进度，从上次的位置继续。想分享时，生成一张自己的学习名片。
-
-<img src="docs/screenshots/learning-home-zh.png" alt="个人学习主页：课程进度、继续学习、技能领域与分享入口" width="100%" />
+[播放或下载带字幕的 MP4](https://github.com/2092372408-pixel/EduPilot/raw/refs/heads/master/docs/screenshots/web/edupilot-zh.mp4) · [英文演示](docs/screenshots/web/edupilot-en.mp4)
 
 <details>
-<summary>观看教材学习演示</summary>
+<summary>展开查看操作动图</summary>
 
-导入资料 → 生成课程 → 预习检测 → 学习与练习 → 查看报告。
-
-<img src="docs/demos/learning-journey-zh.gif" alt="教材学习演示：导入、章节课程、练习反馈与学习报告" width="100%" />
+![连接 AI、导入讲义、完成练习，再换到手机续学](docs/demos/learning-journey-zh.gif)
 
 </details>
 
-<a id="source"></a>
+### 电脑网页版 · [edupilot.online](https://edupilot.online/?lang=zh)
+
+| 把资料整理成课 | 对照讲义学习 |
+| --- | --- |
+| ![确认课件名称、章节和保存方式](docs/screenshots/web/desktop-review-zh.png) | ![在阅读器打开第一节](docs/screenshots/web/desktop-reader-zh.png) |
+| 先核对课程名和拆分出的章节，再决定仅存本机还是加密同步。 | 左侧选章节，右侧看原文。「用本节提问」会先生成草稿，确认发送后才把摘录交给模型服务商。 |
+
+| AI 对话 | 随堂练习 |
+| --- | --- |
+| ![围绕当前知识点提问的 AI 导师页面](docs/screenshots/web/desktop-chat-zh.png) | ![Python 选择题与即时反馈](docs/screenshots/web/desktop-quiz-zh.png) |
+| 试着问「请用生活中的例子解释变量赋值，再出一道题让我试试」。 | 内置 Python 选择题和答题解析无需配置密钥。 |
+
+| 看懂知识之间的联系 | 决定下一步复习什么 |
+| --- | --- |
+| ![Python 知识图谱及选中节点的前置关系](docs/screenshots/web/desktop-map-zh.png) | ![学习报告中的课程覆盖情况与答题记录](docs/screenshots/web/desktop-report-zh.png) |
+| 沿箭头查看 Python 知识点的先修关系。导入的课件可以查看章节结构。 | 对照知识点覆盖情况、错题和复习建议，选择下一项任务。 |
+
+### 手机网页版 · [edupilot.online/mobile/](https://edupilot.online/mobile/?lang=zh)
+
+在首页接着读已同步的课件，用底部导航切换对话和练习。「我的」里可以查看打卡日历和学习报告、切换语言、管理 API Key。
+
+| 我的课件 | 接着读第二节 | AI 对话 | 随堂练习 | 个人中心 |
+| --- | --- | --- | --- | --- |
+| ![云端课件](docs/screenshots/web/phone-sync-zh.png) | ![第二节讲义](docs/screenshots/web/phone-reader-zh.png) | ![手机 AI 对话](docs/screenshots/web/phone-chat-zh.png) | ![答题与解析](docs/screenshots/web/phone-quiz-zh.png) | ![打卡日历与个人中心](docs/screenshots/web/phone-profile-zh.png) |
+
+演示使用示例账号和两种浏览器布局。导入的讲义展示阅读与跨端续学，自动判分的题目和先修关系图来自内置 Python 课程。
+
+## 按需接入 AI
+
+电脑端从左下角账号菜单进入「API 密钥管理」，手机端在「我的」里打开。请选择签发密钥的开发者平台。聊天产品的会员订阅不能直接代替 API Key。
+
+| 服务商 | 网页版预设模型 | 申请密钥 |
+| --- | --- | --- |
+| Google Gemini | `gemini-3.1-flash-lite` | [Google AI Studio](https://aistudio.google.com/apikey) |
+| Anthropic Claude | `claude-haiku-5-5` | [Claude 控制台](https://platform.claude.com/settings/keys) |
+| Kimi 国内版 | `kimi-k3` | [Kimi 开放平台](https://platform.kimi.com/console/api-keys) |
+| 智谱 GLM 国内版 | `glm-4.7` | [智谱开放平台](https://open.bigmodel.cn/usercenter/apikeys) |
+| DeepSeek | `deepseek-v4-flash` | [DeepSeek 开放平台](https://platform.deepseek.com/api_keys) |
+| 通义千问国内版 | `qwen-plus` | [阿里云百炼](https://bailian.console.aliyun.com/) |
+| OpenAI | `gpt-4.1-mini` | [OpenAI 开发者平台](https://platform.openai.com/api-keys) |
+
+保存前会发送一次简短的验证请求。若验证失败，请检查平台及地区、账号能否调用该模型、余额或额度是否足够。请勿在聊天或 GitHub Issue 中粘贴密钥。
 
 <details>
-<summary>开发者：从源码启动</summary>
+<summary>查看本机和云端两种保存方式</summary>
 
-准备 Node.js 22+ 和 Python 3，在终端执行：
+![API Key 配置页，密钥输入框为空](docs/screenshots/web/desktop-keys-zh.png)
 
-```bash
-git clone https://github.com/2092372408-pixel/EduPilot.git
-cd EduPilot
-npm ci --omit=dev
-npm start
+同一浏览器优先使用本机密钥。移除本机密钥后，如果账号保存了云端密钥，就会恢复使用它。验证与调用模型时，EduPilot 服务器会处理密钥。要彻底撤销密钥，请在签发平台停用。
+
+</details>
+
+## 资料与隐私
+
+- **文件导入**支持 PDF、DOCX、PPTX、Markdown、TXT 和 JSON。每次最多 8 个文件，单个不超过 10 MiB，合计不超过 20 MiB。扫描件请先做文字识别。
+- **仅存本机**的课件保留在当前浏览器。两种保存方式都在设备上解析文件，原文件不上传。清除浏览器数据前请备份原件。
+- **创建并同步**会加密上传课程名、章节标题和提取的讲义。讲义可能包含原件的全部可提取文字。每个账号有 5 MiB 云课件空间，阅读需要联网登录。
+- **学习进度**在两种方式下都会同步。账号还会同步学习计划、练习记录和每段对话最近 10 条消息。更早的消息和笔记留在原设备。
+
+[隐私政策](https://edupilot.online/privacy.html?lang=zh) · [服务条款](https://edupilot.online/terms.html?lang=zh) · [反馈问题](https://github.com/2092372408-pixel/EduPilot/issues)
+
+## 技术实现
+
+EduPilot 目前主要通过 Web 提供服务。本页介绍线上版本，仓库中的源码快照和历史安装包可能与线上功能不同。
+
+| 层次 | 实现 |
+| --- | --- |
+| 浏览器 | 电脑与手机分别布局，JavaScript、本地文档解析、IndexedDB 和 Web Crypto |
+| 服务端 | Node.js、SQLite、按账号隔离的存储，以及 Google 和 Microsoft 身份认证 |
+| AI 辅导 | LangGraph 与文本 ReAct 循环、课程资料检索、按服务商适配的 Chat Completions 请求 |
+| 部署 | AWS EC2 和 Docker，管理端单独限制访问 |
+
+[参与贡献](CONTRIBUTING.md) · [安全说明](SECURITY.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
+
+## 版权与引用
+
+Copyright © 2026 Qiu Yanzihan。项目采用 [EduPilot Noncommercial Source License 1.0](LICENSE)，允许在许可证规定的条件下用于个人及非商业用途。再分发时请保留许可证和相关声明，并注明修改。第三方内容遵循各自许可。
+
+引用网页版时可使用以下格式。
+
+> Qiu, Y. (2026). *EduPilot* [Web 应用]. https://edupilot.online/
+
+```bibtex
+@misc{qiu2026edupilot,
+  author = {Qiu, Yanzihan},
+  title  = {{EduPilot}},
+  year   = {2026},
+  url    = {https://edupilot.online/},
+  note   = {Web application. Source repository: https://github.com/2092372408-pixel/EduPilot}
+}
 ```
 
-打开 [http://127.0.0.1:8787](http://127.0.0.1:8787)，在设置中接入模型。教材解析和本地语义检索还需安装 [Python 依赖](requirements-docker.txt)。
-
-原生桌面开发与打包步骤见 [开发说明](docs/桌面启动与退出说明.md#源码与桌面开发)。
-
-</details>
-
-<a id="docs"></a>
-
-## 文档与交流
-
-- [学习指南](docs/学生端说明书.md)：功能入口、练习、图谱与日常使用。
-- [桌面指南](docs/桌面启动与退出说明.md)：安装、启动退出、数据备份与升级。
-- [下载与存储指引](docs/安装与数据位置指南.md)：选择安装包、程序安装位置、学习数据位置与迁移注意事项。
-- [v2.3.0 更新说明](docs/releases/v2.3.0.md)。
-- [GitHub Issues](https://github.com/2092372408-pixel/EduPilot/issues)：反馈问题与建议。
-- [贡献指南](CONTRIBUTING.md)：开发环境、协作流程与 PR 说明。
-- [开发路线图](ROADMAP.md)：了解当前方向并参与功能讨论。
-- [获取帮助](SUPPORT.md)：安装、使用与问题反馈。
-- [社区行为准则](CODE_OF_CONDUCT.md) 与 [安全问题报告](SECURITY.md)。
-
-> 学自己想学的，做自己想做的。
-
-© 2026 **Qiu Yanzihan** · 个人与非商业使用请参阅 [使用许可](LICENSE) · [第三方许可说明](THIRD_PARTY_NOTICES.md)
+如需复现实验，请注明访问日期或所用的具体提交版本。

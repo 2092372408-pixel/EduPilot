@@ -1,122 +1,128 @@
-<p align="right"><a href="README_zh.md">简体中文</a> | <strong>English</strong></p>
+<p align="right"><strong>English</strong> · <a href="README_zh.md">简体中文</a></p>
 
-<p align="center"><img src="docs/banner.png" alt="EduPilot · Your AI Learning Companion" width="100%" /></p>
+# EduPilot
 
-<h1 align="center">EduPilot · Your AI Learning Companion</h1>
+**Turn your notes into a course, practice a few questions and pick up where you left off on your phone.** Start with the built-in Python course or bring your own reading material.
 
-<p align="center"><strong>Turn materials into a course. Make your progress visible.</strong></p>
+**[Open on desktop](https://edupilot.online/?lang=en)　·　[Open on mobile](https://edupilot.online/mobile/?lang=en)　·　[Watch the 46-second demo](https://github.com/2092372408-pixel/EduPilot/raw/refs/heads/master/docs/screenshots/web/edupilot-en.mp4)**
 
-<p align="center">Windows / macOS desktop app · English and Chinese · Your choice of AI model</p>
+EduPilot is free to use in your browser. No installation or EduPilot subscription is required. **AI tutoring is optional.** Bring your own API key to chat. Your provider may charge for key verification and AI requests.
 
-EduPilot brings **your materials, practice and progress** into one AI learning workspace. Study chapter by chapter, check your understanding through exercises and review, and connect ideas in your knowledge graph. Your personal learning home brings courses and skills together, so you can pick up where you left off and share what you have learned.
+<p align="center">
+  <a href="https://edupilot.online/?lang=en"><img src="docs/screenshots/web/desktop-home-en.png" width="76%" alt="Desktop Web with the current course, next topic and study calendar"></a>
+  <a href="https://edupilot.online/mobile/?lang=en"><img src="docs/screenshots/web/phone-home-en.png" width="21.85%" alt="Mobile Web with Resume practice and My courses"></a>
+</p>
 
-**[Try a built-in Python diagnostic exercise, then bring your own materials.](#quick-start)**
+## Try your first lesson
 
-<p align="center"><a href="#download">Download</a> · <a href="#features">Features</a> · <a href="#quick-start">Get started</a> · <a href="#workspace">Demo</a> · <a href="#docs">Docs</a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="ROADMAP.md">Roadmap</a></p>
+1. **Sign in with Microsoft or Google.** Your first sign-in creates a learner account. To look around first, open the read-only preview. Practice and saved progress require sign-in.
+2. **Skip AI setup or connect a provider.** Choose *This device only* or *Encrypted cloud* before verifying your key. You can return to **Manage API keys** from your profile. The quick tour is skippable and can be replayed.
+3. **Try Python Intro.** Open Practice, answer a question and read the explanation. Use the concept map to find a prerequisite or the report to decide what to review next.
+4. **Switch devices.** Sign in with the same provider and account. Microsoft and Google accounts stay separate even if they share an email address.
 
-<a id="download"></a>
+> Want to study your own notes? On your computer, open **My courses → Choose files**. Review the sections and choose **Create and sync**. Finish the first section, then open **My courses** on your phone. The next section is ready there.
 
-## Download v2.3.0
+## See it in action
 
-| Platform | Installer |
-| --- | --- |
-| Windows x64 | [Download Setup.exe](https://github.com/2092372408-pixel/EduPilot/releases/download/v2.3.0/EduPilot-2.3.0-Windows-x64-Setup.exe) |
-| macOS · Apple Silicon (M-series) | [Download Apple Silicon DMG](https://github.com/2092372408-pixel/EduPilot/releases/download/v2.3.0/EduPilot-2.3.0-macOS-arm64.dmg) |
-| macOS · Intel | [Download Intel DMG](https://github.com/2092372408-pixel/EduPilot/releases/download/v2.3.0/EduPilot-2.3.0-macOS-x64.dmg) |
-
-Installers include the application runtime, Python and document conversion dependencies. See the [desktop guide (Chinese)](docs/桌面启动与退出说明.md) for installation and upgrades, or the [Release page](https://github.com/2092372408-pixel/EduPilot/releases/tag/v2.3.0) for more downloads.
-
-<a id="features"></a>
-
-## Core features
-
-### Turn materials into a course
-
-Import Chinese or English PDF, Word, PowerPoint, Markdown, TXT or JSON files and organise them into chapters. Explore explanations, ask follow-up questions and answer practice questions grounded in the original materials.
-
-### Preview → Learn → Review
-
-Specialist learning companions support planning, explanations and practice, with progress tracked for each topic. Your mistake notebook, review schedule and learning report help you choose the next step, while goals and preferences carry into later conversations.
-
-### Python diagnostic practice
-
-Practise branch conditions, loop bounds and sums, and function returns in the built-in Python course. Run code and compare failing inputs, expected results and actual output. Request tiered hints, correct your solution, then try a fresh variant, with corrections and first attempts on new tasks recorded separately.
-
-### Personal knowledge graph
-
-Connect courses, chapters and concepts, and inspect their sources and learning records. Search for a topic, add notes and confirm links across courses to build your own knowledge network.
-
-### Your personal learning home
-
-See progress across your courses, topics that have passed review and the skill areas you are building. Continue a course, or choose courses for a learning card with the project address and QR code. Save the image or share it with friends. [Preview a learning card →](docs/screenshots/learning-card-en.png)
-
-### Course management
-
-Search, open, rename or delete an uploaded course, and add or update its materials. Keep your course collection in one workspace and return to earlier progress and conversations.
-
-<a id="quick-start"></a>
-
-## Get started in three steps
-
-1. **Install and open**: run `Setup.exe` on Windows. On macOS, open the DMG and drag EduPilot into Applications.
-2. **Try an exercise**: open **Diagnostic practice** and choose branches, loops or functions in the built-in Python course. Submit code, read the feedback, then try a fresh variant. No API key is needed for this step.
-3. **Study your own materials**: in **Settings → LLM model**, connect DeepSeek, Qwen, OpenAI, GLM, Kimi or another compatible service, test the connection and save. Select **Import materials** from your learning home and start learning chapter by chapter.
-
-Graph organisation and built-in diagnostic tasks, grading and tiered hints work right away. AI conversations and generated course content use your chosen model service; relevant questions, material excerpts or attachments are sent to that provider.
-
-Select **Guide** at the top for a walkthrough whenever you need one. See the [learning guide (Chinese)](docs/学生端说明书.md) for detailed instructions.
-
-<a id="workspace"></a>
-
-## Your learning home
-
-Open EduPilot to see your courses and progress, pick up where you left off, and share a learning card.
-
-<img src="docs/screenshots/learning-home-en.png" alt="Personal learning home: course progress, continue learning, skill areas and sharing" width="100%" />
+[Watch or download the captioned MP4](https://github.com/2092372408-pixel/EduPilot/raw/refs/heads/master/docs/screenshots/web/edupilot-en.mp4) · [Chinese demo](docs/screenshots/web/edupilot-zh.mp4)
 
 <details>
-<summary>Watch the materials-to-learning demo</summary>
+<summary>Play the short walkthrough here</summary>
 
-Import materials → Create a course → Preview check → Learn and practise → View your report.
-
-<img src="docs/demos/learning-journey-en.gif" alt="Learning demonstration: importing materials, course chapters, practice feedback and a learning report" width="100%" />
+![From setting up AI and importing notes to reviewing a question and resuming on mobile](docs/demos/learning-journey-en.gif)
 
 </details>
 
-<a id="source"></a>
+### Desktop Web · [edupilot.online](https://edupilot.online/?lang=en)
+
+| Organize your material | Study a section |
+| --- | --- |
+| ![Review the detected sections and storage choices](docs/screenshots/web/desktop-review-en.png) | ![Read the first section in the course reader](docs/screenshots/web/desktop-reader-en.png) |
+| Check the course title and sections before saving. Choose local storage or encrypted sync. | Read alongside the outline. **Ask about this section** prepares a draft. Review the excerpt before sending it to your provider. |
+
+| Ask your tutor | Check your understanding |
+| --- | --- |
+| ![AI tutor with topic-specific prompts](docs/screenshots/web/desktop-chat-en.png) | ![A Python multiple-choice question with immediate feedback](docs/screenshots/web/desktop-quiz-en.png) |
+| Try “Explain assignment with a real-life example, then ask me one question.” | Use the built-in Python questions and explanations without a key. |
+
+| Explore the map | Plan your review |
+| --- | --- |
+| ![Python prerequisites and the selected concept](docs/screenshots/web/desktop-map-en.png) | ![Learning report showing topic coverage and practice results](docs/screenshots/web/desktop-report-en.png) |
+| Follow prerequisite links in Python or open an imported course’s section outline. | Check topic coverage, mistakes and suggested review tasks. |
+
+### Mobile Web · [edupilot.online/mobile/](https://edupilot.online/mobile/?lang=en)
+
+Open a synced course on the go. The bottom tabs take you to Home, Chat, Practice and Account. Use Account for the study calendar, report, language and API key settings.
+
+| My courses | Resume reading | AI tutor | Practice | Account |
+| --- | --- | --- | --- | --- |
+| ![Synced course](docs/screenshots/web/phone-sync-en.png) | ![Section two on mobile](docs/screenshots/web/phone-reader-en.png) | ![Mobile tutor](docs/screenshots/web/phone-chat-en.png) | ![Answer feedback](docs/screenshots/web/phone-quiz-en.png) | ![Calendar and profile](docs/screenshots/web/phone-profile-en.png) |
+
+The walkthrough uses a sample account and two browser layouts. The imported notes demonstrate reading and sync. The graded exercises and prerequisite map shown are from the built-in Python course.
+
+## Connect AI when you need it
+
+Open **Manage API keys** from the desktop account menu or mobile Account tab. Select the service that issued your developer key. A consumer chat subscription does not replace an API key.
+
+| Provider | Web preset | Get a key |
+| --- | --- | --- |
+| Google Gemini | `gemini-3.1-flash-lite` | [Google AI Studio](https://aistudio.google.com/apikey) |
+| Anthropic Claude | `claude-haiku-5-5` | [Claude Console](https://platform.claude.com/settings/keys) |
+| Kimi · China | `kimi-k3` | [Kimi Platform](https://platform.kimi.com/console/api-keys) |
+| GLM · China | `glm-4.7` | [BigModel](https://open.bigmodel.cn/usercenter/apikeys) |
+| DeepSeek | `deepseek-v4-flash` | [DeepSeek Platform](https://platform.deepseek.com/api_keys) |
+| Qwen · China | `qwen-plus` | [Alibaba Cloud Model Studio](https://bailian.console.aliyun.com/) |
+| OpenAI | `gpt-4.1-mini` | [OpenAI Platform](https://platform.openai.com/api-keys) |
+
+Model access depends on the provider, region and account. EduPilot sends a short verification request before saving. If it fails, check the issuing platform, model access and remaining balance. Never paste your key into a conversation or GitHub issue.
 
 <details>
-<summary>Developers: run from source</summary>
+<summary>See the device and encrypted cloud options</summary>
 
-With Node.js 22+ and Python 3 installed, run:
+![The two API key storage choices, with an empty key field](docs/screenshots/web/desktop-keys-en.png)
 
-```bash
-git clone https://github.com/2092372408-pixel/EduPilot.git
-cd EduPilot
-npm ci --omit=dev
-npm start
+A device key takes priority in that browser. Removing it reactivates a saved cloud key, if present. EduPilot processes the key on the server when verifying it or contacting the provider. To revoke it completely, disable it at the provider.
+
+</details>
+
+## Files and privacy
+
+- **Import** PDF, DOCX, PPTX, Markdown, TXT or JSON. Select up to eight files, 10 MiB each and 20 MiB combined. Scans need text recognition first.
+- **Keep on this device** leaves the course here. The original files are processed locally in either mode. Keep a backup before clearing browser data.
+- **Create and sync** encrypts and uploads the course title, headings and extracted notes, which may include the full text. The cloud course allowance is 5 MiB per account. Reading requires a connection and sign-in.
+- **Progress** syncs in either mode. The account also syncs plans, practice records and the latest 10 messages per conversation. Earlier messages and notes stay on the original device.
+
+[Privacy policy](https://edupilot.online/privacy.html?lang=en) · [Terms of service](https://edupilot.online/terms.html?lang=en) · [Report a problem](https://github.com/2092372408-pixel/EduPilot/issues)
+
+## How it works
+
+The hosted Web service is the main way to use EduPilot. This guide describes the hosted version. The source snapshot and historical installers in this repository can differ from the live site.
+
+| Layer | Implementation |
+| --- | --- |
+| Browser | Separate desktop and mobile layouts, JavaScript, local document parsing, IndexedDB and Web Crypto |
+| Service | Node.js, SQLite, per-account storage and Google / Microsoft sign-in |
+| Tutoring | LangGraph and a text-based ReAct loop, retrieval over course materials and provider-specific Chat Completions settings |
+| Deployment | Docker on AWS EC2, with separate access controls for administration |
+
+See [Contributing](CONTRIBUTING.md), [Security](SECURITY.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Copyright and citation
+
+Copyright © 2026 Qiu Yanzihan. The [EduPilot Noncommercial Source License 1.0](LICENSE) permits personal and noncommercial use under its conditions. Retain the license and notices when redistributing, and identify your changes. Third-party works keep their own licenses.
+
+To cite the hosted service, use the following format.
+
+> Qiu, Y. (2026). *EduPilot* [Web application]. https://edupilot.online/
+
+```bibtex
+@misc{qiu2026edupilot,
+  author = {Qiu, Yanzihan},
+  title  = {{EduPilot}},
+  year   = {2026},
+  url    = {https://edupilot.online/},
+  note   = {Web application. Source repository: https://github.com/2092372408-pixel/EduPilot}
+}
 ```
 
-Open [http://127.0.0.1:8787](http://127.0.0.1:8787) and connect a model in Settings. Document conversion and local semantic search also need the [Python dependencies](requirements-docker.txt).
-
-See the [development guide (Chinese)](docs/桌面启动与退出说明.md#源码与桌面开发) for native desktop development and packaging.
-
-</details>
-
-<a id="docs"></a>
-
-## Docs and feedback
-
-- [Learning guide (Chinese)](docs/学生端说明书.md): navigation, practice, graphs and everyday use.
-- [Desktop guide (Chinese)](docs/桌面启动与退出说明.md): installation, launch and exit, backups and upgrades.
-- [Download and data-location guide (Chinese)](docs/安装与数据位置指南.md): choosing installers, installation location and safe data backups.
-- [v2.3.0 release notes](docs/releases/v2.3.0.md).
-- [GitHub Issues](https://github.com/2092372408-pixel/EduPilot/issues): report a problem or share an idea.
-- [Contributing guide](CONTRIBUTING.md): development setup and collaboration workflow.
-- [Roadmap](ROADMAP.md): current priorities and areas for discussion.
-- [Support](SUPPORT.md): installation, usage and troubleshooting.
-- [Code of Conduct](CODE_OF_CONDUCT.md) and [Security](SECURITY.md).
-
-> Learn what you want, then do what you want.
-
-© 2026 **Qiu Yanzihan** · For personal and noncommercial use, see the [license](LICENSE) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
+For reproducible work, include the access date or the specific commit you used.

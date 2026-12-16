@@ -1,9 +1,128 @@
-<p align="right"><a href="README_zh.md">简体中文</a> | <a href="README.md"><strong>English</strong></a></p>
+<p align="right"><strong>English</strong> · <a href="README_zh.md">简体中文</a></p>
 
-# EduPilot — English README
+# EduPilot
 
-The primary English project page is now maintained in **[README.md](README.md)**.
+**Turn your notes into a course, practice a few questions and pick up where you left off on your phone.** Start with the built-in Python course or bring your own reading material.
 
-For the Chinese version, see **[README_zh.md](README_zh.md)**.
+**[Open on desktop](https://edupilot.online/?lang=en)　·　[Open on mobile](https://edupilot.online/mobile/?lang=en)　·　[Watch the 46-second demo](https://github.com/2092372408-pixel/EduPilot/raw/refs/heads/master/docs/screenshots/web/edupilot-en.mp4)**
 
-The file is retained so existing links to `README_en.md` continue to work.
+EduPilot is free to use in your browser. No installation or EduPilot subscription is required. **AI tutoring is optional.** Bring your own API key to chat. Your provider may charge for key verification and AI requests.
+
+<p align="center">
+  <a href="https://edupilot.online/?lang=en"><img src="docs/screenshots/web/desktop-home-en.png" width="76%" alt="Desktop Web with the current course, next topic and study calendar"></a>
+  <a href="https://edupilot.online/mobile/?lang=en"><img src="docs/screenshots/web/phone-home-en.png" width="21.85%" alt="Mobile Web with Resume practice and My courses"></a>
+</p>
+
+## Try your first lesson
+
+1. **Sign in with Microsoft or Google.** Your first sign-in creates a learner account. To look around first, open the read-only preview. Practice and saved progress require sign-in.
+2. **Skip AI setup or connect a provider.** Choose *This device only* or *Encrypted cloud* before verifying your key. You can return to **Manage API keys** from your profile. The quick tour is skippable and can be replayed.
+3. **Try Python Intro.** Open Practice, answer a question and read the explanation. Use the concept map to find a prerequisite or the report to decide what to review next.
+4. **Switch devices.** Sign in with the same provider and account. Microsoft and Google accounts stay separate even if they share an email address.
+
+> Want to study your own notes? On your computer, open **My courses → Choose files**. Review the sections and choose **Create and sync**. Finish the first section, then open **My courses** on your phone. The next section is ready there.
+
+## See it in action
+
+[Watch or download the captioned MP4](https://github.com/2092372408-pixel/EduPilot/raw/refs/heads/master/docs/screenshots/web/edupilot-en.mp4) · [Chinese demo](docs/screenshots/web/edupilot-zh.mp4)
+
+<details>
+<summary>Play the short walkthrough here</summary>
+
+![From setting up AI and importing notes to reviewing a question and resuming on mobile](docs/demos/learning-journey-en.gif)
+
+</details>
+
+### Desktop Web · [edupilot.online](https://edupilot.online/?lang=en)
+
+| Organize your material | Study a section |
+| --- | --- |
+| ![Review the detected sections and storage choices](docs/screenshots/web/desktop-review-en.png) | ![Read the first section in the course reader](docs/screenshots/web/desktop-reader-en.png) |
+| Check the course title and sections before saving. Choose local storage or encrypted sync. | Read alongside the outline. **Ask about this section** prepares a draft. Review the excerpt before sending it to your provider. |
+
+| Ask your tutor | Check your understanding |
+| --- | --- |
+| ![AI tutor with topic-specific prompts](docs/screenshots/web/desktop-chat-en.png) | ![A Python multiple-choice question with immediate feedback](docs/screenshots/web/desktop-quiz-en.png) |
+| Try “Explain assignment with a real-life example, then ask me one question.” | Use the built-in Python questions and explanations without a key. |
+
+| Explore the map | Plan your review |
+| --- | --- |
+| ![Python prerequisites and the selected concept](docs/screenshots/web/desktop-map-en.png) | ![Learning report showing topic coverage and practice results](docs/screenshots/web/desktop-report-en.png) |
+| Follow prerequisite links in Python or open an imported course’s section outline. | Check topic coverage, mistakes and suggested review tasks. |
+
+### Mobile Web · [edupilot.online/mobile/](https://edupilot.online/mobile/?lang=en)
+
+Open a synced course on the go. The bottom tabs take you to Home, Chat, Practice and Account. Use Account for the study calendar, report, language and API key settings.
+
+| My courses | Resume reading | AI tutor | Practice | Account |
+| --- | --- | --- | --- | --- |
+| ![Synced course](docs/screenshots/web/phone-sync-en.png) | ![Section two on mobile](docs/screenshots/web/phone-reader-en.png) | ![Mobile tutor](docs/screenshots/web/phone-chat-en.png) | ![Answer feedback](docs/screenshots/web/phone-quiz-en.png) | ![Calendar and profile](docs/screenshots/web/phone-profile-en.png) |
+
+The walkthrough uses a sample account and two browser layouts. The imported notes demonstrate reading and sync. The graded exercises and prerequisite map shown are from the built-in Python course.
+
+## Connect AI when you need it
+
+Open **Manage API keys** from the desktop account menu or mobile Account tab. Select the service that issued your developer key. A consumer chat subscription does not replace an API key.
+
+| Provider | Web preset | Get a key |
+| --- | --- | --- |
+| Google Gemini | `gemini-3.1-flash-lite` | [Google AI Studio](https://aistudio.google.com/apikey) |
+| Anthropic Claude | `claude-haiku-5-5` | [Claude Console](https://platform.claude.com/settings/keys) |
+| Kimi · China | `kimi-k3` | [Kimi Platform](https://platform.kimi.com/console/api-keys) |
+| GLM · China | `glm-4.7` | [BigModel](https://open.bigmodel.cn/usercenter/apikeys) |
+| DeepSeek | `deepseek-v4-flash` | [DeepSeek Platform](https://platform.deepseek.com/api_keys) |
+| Qwen · China | `qwen-plus` | [Alibaba Cloud Model Studio](https://bailian.console.aliyun.com/) |
+| OpenAI | `gpt-4.1-mini` | [OpenAI Platform](https://platform.openai.com/api-keys) |
+
+Model access depends on the provider, region and account. EduPilot sends a short verification request before saving. If it fails, check the issuing platform, model access and remaining balance. Never paste your key into a conversation or GitHub issue.
+
+<details>
+<summary>See the device and encrypted cloud options</summary>
+
+![The two API key storage choices, with an empty key field](docs/screenshots/web/desktop-keys-en.png)
+
+A device key takes priority in that browser. Removing it reactivates a saved cloud key, if present. EduPilot processes the key on the server when verifying it or contacting the provider. To revoke it completely, disable it at the provider.
+
+</details>
+
+## Files and privacy
+
+- **Import** PDF, DOCX, PPTX, Markdown, TXT or JSON. Select up to eight files, 10 MiB each and 20 MiB combined. Scans need text recognition first.
+- **Keep on this device** leaves the course here. The original files are processed locally in either mode. Keep a backup before clearing browser data.
+- **Create and sync** encrypts and uploads the course title, headings and extracted notes, which may include the full text. The cloud course allowance is 5 MiB per account. Reading requires a connection and sign-in.
+- **Progress** syncs in either mode. The account also syncs plans, practice records and the latest 10 messages per conversation. Earlier messages and notes stay on the original device.
+
+[Privacy policy](https://edupilot.online/privacy.html?lang=en) · [Terms of service](https://edupilot.online/terms.html?lang=en) · [Report a problem](https://github.com/2092372408-pixel/EduPilot/issues)
+
+## How it works
+
+The hosted Web service is the main way to use EduPilot. This guide describes the hosted version. The source snapshot and historical installers in this repository can differ from the live site.
+
+| Layer | Implementation |
+| --- | --- |
+| Browser | Separate desktop and mobile layouts, JavaScript, local document parsing, IndexedDB and Web Crypto |
+| Service | Node.js, SQLite, per-account storage and Google / Microsoft sign-in |
+| Tutoring | LangGraph and a text-based ReAct loop, retrieval over course materials and provider-specific Chat Completions settings |
+| Deployment | Docker on AWS EC2, with separate access controls for administration |
+
+See [Contributing](CONTRIBUTING.md), [Security](SECURITY.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Copyright and citation
+
+Copyright © 2026 Qiu Yanzihan. The [EduPilot Noncommercial Source License 1.0](LICENSE) permits personal and noncommercial use under its conditions. Retain the license and notices when redistributing, and identify your changes. Third-party works keep their own licenses.
+
+To cite the hosted service, use the following format.
+
+> Qiu, Y. (2026). *EduPilot* [Web application]. https://edupilot.online/
+
+```bibtex
+@misc{qiu2026edupilot,
+  author = {Qiu, Yanzihan},
+  title  = {{EduPilot}},
+  year   = {2026},
+  url    = {https://edupilot.online/},
+  note   = {Web application. Source repository: https://github.com/2092372408-pixel/EduPilot}
+}
+```
+
+For reproducible work, include the access date or the specific commit you used.
