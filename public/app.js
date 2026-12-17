@@ -200,6 +200,7 @@ function setCurrentCourse(courseId) {
 
 function langParam() { return '&lang=' + eduLanguage(); }
 let SESSION_ID = sessionIdFor(currentCourseId()); // 当前课程的会话 id（切课更新）
+const currentSkill = OrikiteLibrary.bind({ user: () => UID, session: () => SESSION_ID, english: () => eduLanguage() === 'en' });
 let courseData = null;
 let learning = null;
 let isDynamicCourse = false; // 用户上传素材课程
@@ -634,6 +635,7 @@ function addMessage(role, content, { typing = false, attachments = [], messageId
         }).catch(() => { copy.textContent = '!'; copy.title = ui("复制失败，请手动选择文字复制"); });
       });
       wrap.appendChild(copy);
+      addReplyReport(bubble);
     }
   }
   wrap.append(avatar, bubble);
@@ -1171,28 +1173,6 @@ function renderOverallStats(p) {
   $('overallCounts').textContent = `${window.t('overallStudied')} ${p.studied || 0}/${total} · ${window.t('overallMastered')} ${p.mastered || 0}/${total}`;
   refreshDueBar();
   refreshQuizResumeBar();
-  refreshExamEntry();
-}
-
-/** 期末大实践入口状态（与后端 unlockStatus 同口径：全部知识点通过随堂练习检测） */
-function refreshExamEntry() {
-  const stateEl = $('examState');
-  if (!stateEl) return;
-  const kps = (learning && learning.kps) || {};
-  const ids = Object.keys(kps);
-  const ready = ids.filter((id) => {
-    const r = kps[id] || {};
-    return (r.checks && r.checks.learn) || r.legacyProgress || r.phase === 'reviewing' || r.phase === 'mastered';
-  }).length;
-  const unlocked = ids.length > 0 && ready === ids.length;
-  stateEl.textContent = unlocked ? ui("可参加") : `${ready}/${ids.length}${ui(" 就绪")}`;
-  stateEl.classList.toggle('ready', unlocked);
-  const sub = $('examSub');
-  if (sub) {
-    sub.textContent = unlocked
-      ? ui("混合卷 · 闭卷 60 分钟 · 可重考")
-      : `${ui("还差 ")}${ids.length - ready}${ui(" 个知识点通过随堂练习")}`;
-  }
 }
 
 /* ============ 艾宾浩斯：到期复习徽标 ============ */
@@ -1639,6 +1619,15 @@ function flashStatus(msg, ms = 2600) {
   }, ms);
 }
 
+function addReplyReport(bubble) {
+  const report = document.createElement('button');
+  report.type = 'button';
+  report.className = 'reply-report';
+  report.textContent = eduLanguage() === 'en' ? 'Report a problem' : '错误反馈';
+  report.onclick = window.orikiteReport;
+  bubble.append(report);
+}
+
 async function sendMessage(text, context) {
   text = (text || $('input').value).trim();
   if (sending || switchingLock || courseMutationBusy || !courseData) return;
@@ -1663,6 +1652,7 @@ async function sendMessage(text, context) {
     flashStatus(ui('请在桌面本地模式使用附件'));
     return;
   }
+  const skill = context ? undefined : currentSkill();
   const filesToUpload = pendingFiles.slice();
   $('input').value = '';
   resizeInput();
@@ -1699,7 +1689,7 @@ async function sendMessage(text, context) {
     const res = await eduFetch('/api/chat/stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId: requestSessionId, requestId, message: text, attachments: uploaded.map((item) => ({ id: item.id })), context, webMode: webOn ? 'on' : 'off', thinking: thinkingChoice() }),
+      body: JSON.stringify({ sessionId: requestSessionId, requestId, message: text, attachments: uploaded.map((item) => ({ id: item.id })), context, skill, webMode: !skill && webOn ? 'on' : 'off', thinking: thinkingChoice() }),
       signal: controller.signal,
     });
     if (!res.ok || !res.body) {
@@ -1770,7 +1760,8 @@ async function sendMessage(text, context) {
     typingBubble.innerHTML = renderMarkdown(fullReply || ui("（没有收到回复，请重试）"));
     workSteps.finish();
     renderReplySources(typingBubble, finalData.sources);
-    if (webOn && finalData.searchStatus && finalData.searchStatus !== 'ok') {
+    addReplyReport(typingBubble);
+    if (!skill && webOn && finalData.searchStatus && finalData.searchStatus !== 'ok') {
       const searchWarn = ui('联网检索本次未返回最新外部结果（可能受网络或检索配额影响），本轮主要基于模型与课程教材回答。');
       const note = document.createElement('div');
       note.className = 'reply-alert-note';
@@ -1821,6 +1812,7 @@ async function sendMessage(text, context) {
     const error = document.createElement('p');
     error.textContent = msg;
     errorBubble.appendChild(error);
+    addReplyReport(errorBubble);
     if (!$('input').value) { $('input').value = text; resizeInput(); }
     reportDiagnostic(requestSessionId, ui("请求失败：") + e.message);
     $('sendStatus').textContent = ui("发送未完成，消息已保留，可重试");
@@ -1923,6 +1915,7 @@ async function switchCourse(courseId) {
 
 /** 拉取课程大纲并应用（服务端按 session 解析课程，无需 switch API） */
 async function loadCourseIntoUI(courseId) {
+  currentSkill();
   let data;
   if (authInfo.guestMode && window.EduGuest) {
     const cat = await window.EduGuest.getCatalog(eduLanguage());
@@ -1970,6 +1963,7 @@ async function loadCourseIntoUI(courseId) {
 
 /** Quiet, non-AI-wrapper workspace empty state: direct course context and clean inline actions. */
 function renderConversationWelcome() {
+  currentSkill();
   const welcome = $('messages').querySelector('.conversation-welcome') || document.createElement('section');
   welcome.className = 'conversation-welcome';
   const title = document.createElement('h2');
@@ -1990,9 +1984,10 @@ function renderConversationWelcome() {
   ];
   if (!authInfo.guestMode && firstTopic && !isDynamicCourse) {
     const en = eduLanguage() === 'en';
-    title.textContent = firstTopic;
-    description.textContent = en ? 'Ask a question or choose where to start.' : '直接提问，或选一种方式开始学习。';
+    title.textContent = en ? 'What would you like to learn?' : '今天想学什么？';
+    description.textContent = en ? 'Ask about any subject or open Skill to learn step by step.' : '语言、科学、写作或职业技能都可以问。打开 Skill，让导师分步教你。';
     items.splice(0, items.length,
+      { label: en ? 'Practice a conversation' : '练习英语会话', prompt: en ? 'Help me practice asking for directions in Spanish, one line at a time.' : '我想练习用英语问路。请扮演路人，每次和我说一句话，等我回答后再纠正。' },
       { label: en ? 'Explain with an example' : '用例子讲解', prompt: en ? 'Explain ' + firstTopic + ' with an example.' : '请用一个生活中的例子讲解「' + firstTopic + '」。' },
       { label: en ? 'Practice this topic' : '练习这个知识点', href: '/choice.html?kp=' + encodeURIComponent(firstKp.id) },
       { label: en ? 'View my progress' : '查看学习进度', href: '/report.html' });
@@ -3537,11 +3532,6 @@ $('nicknameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' &&
 // 艾宾浩斯：待复习条「开始复习」→ 提问第一个到期知识点
 $('dueReviewBtn').addEventListener('click', startDueReview);
 $('quizResumeBtn').addEventListener('click', resumeQuiz);
-$('examBtn').addEventListener('click', () => {
-  const cid = (courseData && courseData.id) || 'python-intro';
-  window.EduNavigation.navigate(`/exam.html?course=${encodeURIComponent(cid)}`);
-});
-
 init();
 
 window.renderSidebarFromData = function() {

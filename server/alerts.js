@@ -18,7 +18,6 @@ let alertSeq = 0;
 const RATE_BUCKETS = {
   auth: { windowMs: 5 * 60 * 1000, max: 25, label: '登录/注册' },
   mail: { windowMs: 10 * 60 * 1000, max: 6, label: '邮箱验证码' },
-  chat: { windowMs: 60 * 1000, max: 35, label: '对话请求' },
   python: { windowMs: 60 * 1000, max: 30, label: '代码运行' },
   upload: { windowMs: 5 * 60 * 1000, max: 15, label: '文件上传' },
   sync: { windowMs: 60 * 1000, max: 90, label: '云同步请求' },

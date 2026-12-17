@@ -1,5 +1,5 @@
 // Included only for desktop launches. Every application page keeps the service
-// alive, including report, upload, practice and exam tabs.
+// alive, including report, upload and practice tabs.
 (() => {
   let connection;
   function connect() {

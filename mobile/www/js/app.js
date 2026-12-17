@@ -153,6 +153,7 @@
     },
   };
 
+  const currentSkill = OrikiteLibrary.bind({ mobile: true, user: () => appState.uid, session: () => appState.sessionId, english: () => appState.lang === 'en' });
   const t = (key) => i18n[appState.lang]?.[key] || i18n.zh[key] || key;
 
   function esc(str) {
@@ -178,6 +179,8 @@
     $('lessonLibrary').querySelector('strong').textContent = en ? 'My courses' : '我的课件';
     $('lessonLibrary').querySelector('small').textContent = en ? 'Pick up a course you created on your computer' : '查看电脑上创建的课程，接着上次的进度学';
     $('graphLessons').textContent = en ? 'Outline' : '课件结构';
+    document.querySelector('[data-courses-open]').textContent = en ? 'Course library' : '课程库';
+    $('chatChapterQuickBtn').ariaLabel = en ? 'Chapters' : '大纲';
     $('chatDismiss').setAttribute('aria-label', en ? 'Hide keyboard' : '收起键盘');
     $('chatSendBtn').setAttribute('aria-label', en ? 'Send' : '发送');
     document.documentElement.lang = appState.lang === 'en' ? 'en' : 'zh-CN';
@@ -769,7 +772,7 @@
     $('guestChatPractice').textContent = appState.lang === 'en' ? 'Practice questions' : '做随堂测验';
     $('chatEmptySub').textContent = guest
       ? (appState.lang === 'en' ? 'Sign in to ask your AI tutor, or try a practice question.' : '登录后可以向 AI 导师提问，也可以直接开始练习。')
-      : (appState.lang === 'en' ? 'Ask about this topic or start a quiz.' : '围绕当前章节提问，或直接开始随堂检测。');
+      : (appState.lang === 'en' ? 'Ask about any subject. Select Skill to learn step by step.' : '语言、科学、写作都能学。点 Skill 选择学习方式。');
     $('logoutGroup').hidden = !appState.auth?.authenticated;
     $('accountAuthBtn').textContent = guest ? (en ? 'Sign in' : '登录') : (en ? 'Study report' : '学习报告');
     $('accMasteredVal').textContent = String(appState.homeData?.summary?.masteredTopics || 0);
@@ -1021,7 +1024,7 @@
       $('chatKpLabel').textContent = activeKp ? activeKp.title : (cRes.data.course.title || '');
       const title = $('chatKpLabel').textContent;
       const en = appState.lang === 'en';
-      $('chatEmptyTitle').textContent = title;
+      $('chatEmptyTitle').textContent = en ? 'What would you like to learn?' : '今天想学什么？';
       const chips = $('chatStarterPrompts').querySelectorAll('button');
       chips[0].textContent = en ? 'Explain with an example' : '用例子讲解';
       chips[0].dataset.prompt = en ? 'Explain ' + title + ' with an example.' : '请用一个生活中的例子讲解「' + title + '」。';
@@ -1033,6 +1036,24 @@
     const listRes = await Api.request(`/api/courses?lang=${appState.lang}`);
     if (requestSid === appState.sessionId && listRes.ok && Array.isArray(listRes.data?.courses)) appState.coursesList = listRes.data.courses;
   }
+
+  let earlierCursor;
+  $('earlierChat').onclick = async function () {
+    const sid = appState.sessionId, cursor = earlierCursor;
+    if (!cursor || appState.streaming) return;
+    this.disabled = true;
+    try {
+      const result = await Api.request('/api/session/' + encodeURIComponent(sid) + '/history?limit=40&before=' + cursor);
+      if (sid !== appState.sessionId || cursor !== earlierCursor) return;
+      if (!result.ok) return showToast(appState.lang === 'en' ? 'Could not load messages' : '加载失败，请重试');
+      const stream = $('chatMessages');
+      const bottom = stream.scrollHeight - stream.scrollTop;
+      appState.chatMessages.unshift(...result.data.messages);
+      earlierCursor = result.data.nextBefore;
+      renderChatMessages();
+      stream.scrollTop = stream.scrollHeight - bottom;
+    } finally { this.disabled = false; }
+  };
 
   async function loadChatContext() {
     await loadCourseData();
@@ -1053,12 +1074,17 @@
     if (histRes.ok && Array.isArray(histRes.data?.messages)) {
       const messages = await window.EduDeviceHistory(Api.getState().serverUrl, sid, histRes.data);
       if (sid !== appState.sessionId) return;
+      earlierCursor = histRes.data.nextBefore;
       appState.chatMessages = messages.map((m) => ({ role: m.role, content: m.content }));
     }
     renderChatMessages();
   }
 
   function renderChatMessages() {
+    currentSkill();
+    if (!appState.chatMessages.length) earlierCursor = null;
+    $('earlierChat').hidden = !earlierCursor;
+    $('earlierChat').textContent = appState.lang === 'en' ? 'Load earlier messages' : '加载更早的消息';
     const stream = $('chatMessages');
     const atBottom = stream.scrollHeight - stream.clientHeight - stream.scrollTop < 70;
     const offset = stream.scrollTop;
@@ -1105,7 +1131,12 @@
           quizBtn.type = 'button';
           quizBtn.textContent = appState.lang === 'en' ? 'Practice' : '出题巩固';
           quizBtn.addEventListener('click', () => practiceTopic(appState.activeKpId));
-          actions.append(copyBtn, quizBtn);
+          const report = document.createElement('button');
+          report.type = 'button';
+          report.className = 'msg-mini-action';
+          report.textContent = appState.lang === 'en' ? 'Report' : '错误反馈';
+          report.onclick = window.orikiteReport;
+          actions.append(copyBtn, quizBtn, report);
           card.appendChild(actions);
         }
         row.appendChild(card);
@@ -1119,6 +1150,7 @@
     const labels = appState.lang === 'en'
       ? { auto: 'Search: Auto', on: 'Search: On', off: 'Search: Off' }
       : { auto: '联网: 自动', on: '联网: 开启', off: '联网: 关闭' };
+    $('chatWebModeBtn').ariaLabel = labels[appState.webMode] || labels.auto;
     $('chatWebModeLabel').textContent = labels[appState.webMode] || labels.auto;
   }
 
@@ -1151,11 +1183,12 @@
     appState.streaming = true;
     $('chatSendBtn').disabled = true;
     try {
+      const skill = currentSkill();
       await Api.streamChat({
         sessionId: appState.sessionId,
         message: text,
         kpId: appState.activeKpId || undefined,
-        webMode: appState.webMode,
+        skill, webMode: skill ? 'off' : appState.webMode,
       }, (ev, data) => {
         if (sid !== appState.sessionId) return;
         if ((ev === 'delta' || ev === 'token') && data?.text) {
@@ -2107,7 +2140,7 @@
       });
     });
     // Keep the send target in place until click, even when hiding the keyboard reflows the composer.
-    $('chatSendBtn').addEventListener('mousedown', (event) => {
+    for (const id of ['chatSendBtn', 'skillPicker', 'activeSkill']) $(id).addEventListener('mousedown', (event) => {
       if (document.activeElement === $('chatInput')) event.preventDefault();
     });
     $('chatSendBtn').addEventListener('click', () => sendChatMessage());
@@ -2638,7 +2671,7 @@
     });
 
     $('rowAbout')?.addEventListener('click', () => {
-      showToast('Orikite v2.4.0 · 跨端同步智能学习向导');
+      showToast('Orikite v2.5.0 · 跨端同步智能学习向导');
     });
 
     window.addEventListener('edupilot-mobile-prefs-synced', (e) => {

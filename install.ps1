@@ -5,7 +5,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$repoZip = 'https://github.com/2092372408-pixel/EduPilot/archive/refs/heads/master.zip'
+$repoZip = 'https://github.com/2092372408-pixel/Orikite/archive/refs/heads/master.zip'
 $userRoot = [Environment]::GetFolderPath('UserProfile')
 if (-not $InstallDir) { $InstallDir = Join-Path $userRoot 'EduPilot' }
 $InstallDir = [IO.Path]::GetFullPath($InstallDir)
@@ -100,7 +100,7 @@ if (Test-Path $bundleMarker) {
     Write-Host 'Downloading Orikite...'
     Invoke-WebRequest -UseBasicParsing -Uri $repoZip -OutFile $zipPath
     Expand-Archive -LiteralPath $zipPath -DestinationPath $tempRoot -Force
-    $sourceDir = Get-ChildItem -LiteralPath $tempRoot -Directory | Where-Object { $_.Name -like 'EduPilot-*' } | Select-Object -First 1
+    $sourceDir = Get-ChildItem -LiteralPath $tempRoot -Directory | Where-Object { $_.Name -like 'Orikite-*' } | Select-Object -First 1
     if (-not $sourceDir) { Stop-WithMessage 'The downloaded archive did not contain the project directory.' }
     New-Item -ItemType Directory -Path (Split-Path $InstallDir -Parent) -Force | Out-Null
     Move-Item -LiteralPath $sourceDir.FullName -Destination $InstallDir

@@ -65,7 +65,8 @@
     "tools/evaluate-memory.cjs",
     "docs/releases/v2.2.0.md",
     "docs/releases/v2.3.0.md",
-    "docs/releases/v2.4.0.md"
+    "docs/releases/v2.4.0.md",
+    "docs/releases/v2.5.0.md"
   ],
   "historicalPolicyCommits": [
     "543d93b14f790febfeaf045be963153ce7d42e6c"

@@ -19,6 +19,8 @@
   <script src="/planner-widget.js" defer></script>
   <script src="/study-tracker.js" defer></script>
   <script src="/home.js?v=3" defer></script>
+  <link rel="stylesheet" href="/learning-library.css">
+  <script src="/feedback.js" defer></script>
 </head>
 <body class="home-page">
   <div class="app">
@@ -70,7 +72,7 @@
             <a href="/upload.html"><svg class="icon" aria-hidden="true"><use href="/icons.svg#upload"></use></svg><span><strong data-home="importMaterials">带上自己的教材</strong><small data-home="importNote">从一份 PDF，开始一门课程</small></span><span aria-hidden="true">↗</span></a>
           </nav>
           <section class="home-section" aria-labelledby="homeCoursesTitle">
-            <div class="home-section-heading"><div><h2 id="homeCoursesTitle" data-home="myCourses">我的课程</h2><p id="homeCourseSummary"></p></div><a class="home-text-link" href="/report.html" data-home="details">查看学习报告 ↗</a></div>
+            <div class="home-section-heading"><div><h2 id="homeCoursesTitle" data-home="myCourses">我的课程</h2><p id="homeCourseSummary"></p></div><button type="button" class="home-text-link" data-home="catalog" data-courses-open>课程库</button><a class="home-text-link" href="/report.html" data-home="details">查看学习报告 ↗</a></div>
             <div class="home-course-tools">
               <div class="home-filters" role="group" aria-label="筛选课程" data-home-aria="filterCourses">
                 <button type="button" data-course-filter="all" aria-pressed="true" data-home="allCourses">全部</button>
@@ -87,7 +89,7 @@
             <div id="homeSkills" class="home-skill-grid"></div>
             <button id="homeMoreSkills" class="home-text-button home-more" type="button" hidden data-home="showMore">展开更多领域</button>
           </section>
-          <footer class="home-footer"><span>Orikite</span><p data-home="footer">教材 · 练习 · 进度 · 你的知识网络</p><a href="https://github.com/2092372408-pixel/EduPilot" target="_blank" rel="noopener noreferrer" data-home="project">项目主页 ↗</a></footer>
+          <footer class="home-footer"><span>Orikite</span><p data-home="footer">教材 · 练习 · 进度 · 你的知识网络</p><a href="https://github.com/2092372408-pixel/Orikite" target="_blank" rel="noopener noreferrer" data-home="project">项目主页 ↗</a></footer>
         </div>
       </div>
     </main>
@@ -141,5 +143,6 @@
       <button class="home-button home-primary" id="homeDownload" type="button" disabled><svg class="icon" aria-hidden="true"><use href="/icons.svg#download"></use></svg><span data-home="saveImage">保存高清图片</span></button>
     </div>
   </dialog>
+<script src="/learning-library.js"></script>
 </body>
 </html>

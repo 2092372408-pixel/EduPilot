@@ -1,0 +1,196 @@
+// Instructions are sent as text only. See THIRD_PARTY_NOTICES.md for MIT licenses.
+window.OrikiteLibrary = (() => {
+  let chat, active;
+  const t = (zh, en) => (chat ? chat.english() : document.documentElement.lang.startsWith('en')) ? en : zh;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'study-library';
+  dialog.setAttribute('aria-labelledby', 'libraryTitle');
+  document.body.append(dialog);
+
+  function add(parent, tag, text, className) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = text;
+    parent.append(node);
+    return node;
+  }
+  function button(parent, text, action, style) {
+    const btn = add(parent, 'button', text, style);
+    btn.type = 'button';
+    btn.onclick = action;
+    return btn;
+  }
+  function link(parent, text, href) {
+    const a = add(parent, 'a', text + ' ↗');
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    return a;
+  }
+  function open(title, back) {
+    dialog.replaceChildren();
+    const header = add(dialog, 'header', '');
+    if (back) button(header, '‹', back).ariaLabel = t('返回', 'Back');
+    add(header, 'h2', title).id = 'libraryTitle';
+    button(header, '×', () => dialog.close()).ariaLabel = t('关闭', 'Close');
+    if (!dialog.open) dialog.showModal();
+    header.querySelector('button').focus();
+    dialog.scrollTop = 0;
+  }
+  function builtins() {
+    const matt = 'mattpocock/skills/blob/61703f8f71d668e40369940cc95e0d758d02e67b/skills/productivity/';
+    return [
+      [t('分步教学', 'Step-by-step tutor'), t('从目标到第一节课', 'Turn a goal into a short lesson'),
+        t('先了解我的目标、起点和可用时间。给出简短学习路线，从当前最小的知识点开始。每次只讲一个概念，配一个具体示例和一道让我尝试的练习，等待回答后再调整下一步。每节结束时整理一份便于回顾的速查笔记。', 'Establish my goal, starting level and time. Outline a short route, then teach one small concept per turn with an example and an exercise. Wait for my attempt before adapting the next step. Finish each lesson with a quick reference.'), matt + 'teach'],
+      [t('换种讲法', 'Explain it again'), t('把术语换成日常语言', 'Make technical ideas easier to follow'),
+        t('找到我卡住的那一步，先用一句话交代背景，再用短句和生活中的例子重新讲解。沿用我已熟悉的词，出现新术语时解释它。最后用一个小问题确认我是否理解。', 'Identify the step I missed. Reintroduce its context in one sentence and explain it in short sentences with an everyday example. Reuse familiar terms and define new ones. End with one check for understanding.'), matt + 'wait-what'],
+      [t('追问论证', 'Test my reasoning'), t('检查观点和计划里的假设', 'Probe assumptions behind an idea'),
+        t('把我的观点或方案拆成相互依赖的判断。从最基础的假设开始，每轮只追问现在能回答的关键问题。说明有哪些证据能验证它，等我回答后再追问下一个分支。最后列出达成共识与仍待验证之处。', 'Map the dependencies in my argument or plan. Start with the assumptions that other claims depend on. In each round ask only questions we can address now and identify evidence that would settle them. Wait before exploring dependent questions. Summarize agreements and open issues.'), matt + 'grilling'],
+      [t('系统排错', 'Find the root cause'), t('从错误现象找到原因', 'Investigate a surprising result'),
+        t('先问清预期、实际结果和最小复现步骤。引导我收集证据，对比一个正确案例，找出第一个出现差异的步骤。每次只检验一个假设，证据支持后再提出最小修改和复查方法。不要假称已经运行测试。', 'Clarify the expected and actual outcomes and a minimal reproduction. Gather evidence, compare with a working case and locate the first divergence. Test one hypothesis at a time. Only then propose a minimal fix and a way to verify it. Never claim to have run tests.'), 'obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/systematic-debugging'],
+      [t('写作修改', 'Writing coach'), t('保留原意，写得更自然', 'Edit for clarity in your own voice'),
+        t('先了解读者和写作目的。指出文中空泛的评价、重复句式或多余的过渡，举出原句，解释问题。给出一版保留事实、引文、语气和不确定性的修改稿。不要编造个人经历或数据。最后留一句让我自己改。', 'Check the audience and purpose. Point to vague claims, repetitive phrasing or filler in my text and explain why each matters. Suggest a revision that preserves facts, citations, uncertainty and my voice. Invent no experiences or data. Leave one sentence for me to improve.'), 'blader/humanizer/blob/a7d8ee075f06e624024beac0d4485b179a5e16ab'],
+    ].map(([name, note, instructions, path]) => ({ name, note, instructions, path }));
+  }
+
+  function storageKey() { return 'orikite:skills:' + chat.user(); }
+  function saved() {
+    return JSON.parse(localStorage.getItem(storageKey()) || '[]');
+  }
+  function store(items) {
+    try { localStorage.setItem(storageKey(), JSON.stringify(items)); }
+    catch { alert(t('无法保存，请检查本机存储空间。', 'Unable to save. Check local storage.')); return false; }
+    return true;
+  }
+  function refresh() {
+    if (active?.session !== chat.session() || active?.user !== chat.user()) active = null;
+    const chip = document.getElementById('activeSkill');
+    chip.hidden = !active;
+    chip.textContent = active ? active.name + '  ×' : '';
+    chip.ariaLabel = t('停用 Skill ', 'Turn off skill ') + (active?.name || '');
+    document.getElementById(chat.mobile ? 'chatWebModeBtn' : 'webToggle').hidden = !!active;
+    return active && { name: active.name, instructions: active.instructions };
+  }
+  function use(skill, prompt) {
+    active = skill && { ...skill, user: chat.user(), session: chat.session() };
+    refresh();
+    dialog.close();
+    const input = document.getElementById(chat.mobile ? 'chatInput' : 'input');
+    if (prompt) {
+      input.value = prompt;
+      input.dispatchEvent(new Event('input'));
+    }
+    if (!chat.mobile || prompt) input.focus();
+  }
+  function detail(skill) {
+    open(skill.name, library);
+    if (skill.path) link(dialog, skill.path.split('/blob/')[0] + ' · MIT', 'https://github.com/' + skill.path + '/SKILL.md');
+    add(dialog, 'p', skill.instructions, 'lib-instructions');
+    add(dialog, 'p', t('启用后，当前对话每次提问都会把指令发给所选模型。暂时关闭联网和工具，点输入框上方的 × 停用。', 'Each question in this chat sends these instructions to your model. Search and tools pause until you tap × above the input.'));
+    const actions = add(dialog, 'div', '', 'lib-actions');
+    if (!skill.path) button(actions, t('删除', 'Delete'), () => {
+      if (!confirm(t('从本机删除这个 Skill？', 'Delete this skill from this device?'))) return;
+      if (!store(saved().filter(s => s.name !== skill.name))) return;
+      if (active?.name === skill.name) { active = null; refresh(); }
+      library();
+    });
+    button(actions, t('在当前对话使用', 'Use in this chat'), () => use(skill), 'lib-primary');
+  }
+  function create() {
+    open(t('导入 Skill', 'Import skill'), library);
+    add(dialog, 'p', t('选择 SKILL.md 或纯文本，也可以直接填写。只保存到本机当前账号。请先检查内容，移除密钥和个人信息。脚本和外部文件不会运行。', 'Choose SKILL.md or plain text, or write your own. Saved on this device for this account. Remove secrets and personal data first. Scripts and linked files never run.'));
+    const file = add(dialog, 'input', '');
+    file.type = 'file';
+    file.accept = '.md,.markdown,.txt';
+    file.ariaLabel = t('选择文件', 'Choose file');
+    const name = add(add(dialog, 'label', t('名称', 'Name')), 'input', '');
+    name.maxLength = 60;
+    const body = add(add(dialog, 'label', t('教学指令（最多 6000 字符）', 'Instructions (up to 6,000 characters)')), 'textarea', '');
+    body.rows = 7;
+    const error = add(dialog, 'p', '', 'lib-error');
+    error.role = 'alert';
+    file.onchange = async () => {
+      const f = file.files[0];
+      if (!f) return;
+      error.textContent = name.value = body.value = '';
+      if (f.size > 65536 || !/\.(md|markdown|txt)$/i.test(f.name)) {
+        error.textContent = t('请选择 64 KB 以内的 Markdown 或文本文件。', 'Choose a Markdown or text file up to 64 KB.');
+        return;
+      }
+      try {
+        const raw = (await f.text()).replace(/\r\n/g, '\n').trim();
+        if (file.files[0] !== f) return;
+        const meta = raw.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
+        name.value = meta?.[1].match(/^name:\s*(.+)$/m)?.[1].trim().replace(/^['"]|['"]$/g, '') || f.name.replace(/\.[^.]+$/, '');
+        body.value = raw.slice(meta?.[0].length || 0).trim();
+      } catch { error.textContent = t('读取失败，请粘贴指令。', 'Could not read the file. Paste the instructions instead.'); }
+    };
+    button(dialog, t('保存并预览', 'Save and preview'), () => {
+      const skill = { name: name.value.trim(), instructions: body.value.trim() };
+      const items = saved();
+      if (!skill.name || !skill.instructions || skill.name.length > 60 || skill.instructions.length > 6000 || /[\0�]/.test(skill.instructions)) {
+        error.textContent = t('请检查名称（1–60 字符）和纯文本指令（1–6000 字符）。', 'Check the name (1–60) and plain text instructions (1–6,000).');
+      } else if (items.concat(builtins()).some(s => s.name === skill.name)) {
+        error.textContent = t('已有同名 Skill，请换一个名称。', 'That name is taken. Choose a different one.');
+      } else if (store([skill, ...items])) detail(skill);
+    }, 'lib-primary');
+  }
+  function library() {
+    open(t('Skill 库', 'Skill library'));
+    const actions = add(dialog, 'div', '', 'lib-actions');
+    button(actions, t('＋ 导入 Skill', '+ Import skill'), create, 'lib-primary');
+    button(actions, t('浏览课程库', 'Browse courses'), courses);
+    for (const skill of saved().concat(builtins())) {
+      const row = button(dialog, '', () => detail(skill), 'lib-row');
+      add(row, 'strong', skill.name);
+      add(row, 'small', skill.note || t('本机导入', 'On this device'));
+    }
+  }
+
+  function courses() {
+    open(t('课程库', 'Course library'), chat ? library : null);
+    add(dialog, 'p', t('在原站学习，部分课程需注册或等待开课。外站进度不会同步到 Orikite。', 'Study on the provider’s site. Enrollment and availability vary. External progress stays there.'));
+    const filter = add(dialog, 'input', '');
+    filter.type = 'search';
+    filter.ariaLabel = filter.placeholder = t('搜索课程、学校或语言', 'Search courses, schools or languages');
+    const results = add(dialog, 'div', '');
+    const entries = [
+      ['社会调查与研究方法', 'Social research methods', '北京大学 · 中文', 'www.icourse163.org/course/PKU-1002531002'],
+      ['西班牙语入门 · 饮食', 'Spanish for beginners · Food and drink', 'OpenLearn · English', 'www.open.edu/openlearn/languages/spanish/beginners-spanish-food-and-drink/content-section-0'],
+      ['人工智能与信息社会', 'AI and society', '北京大学 · 中文', 'www.icourse163.org/course/PKU-1003471009'],
+      ['单变量微积分', 'Single variable calculus', 'MIT OpenCourseWare · English', 'ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/'],
+      ['生物学（第二版）', 'Biology 2e', 'OpenStax · English', 'openstax.org/details/books/biology-2e'],
+      ['经济学原理（第三版）', 'Principles of economics 3e', 'OpenStax · English', 'openstax.org/details/books/principles-economics-3e'],
+      ['计算机科学导论', 'Introduction to computer science', 'Harvard CS50x · English', 'cs50.harvard.edu/x/'],
+      ['数据结构', 'Data structures', '浙江大学 · 中文', 'www.icourse163.org/course/ZJU-93001'],
+    ];
+    function render() {
+      results.replaceChildren();
+      for (const [zh, en, source, url] of entries) {
+        if (!(zh + en + source).toLowerCase().includes(filter.value.trim().toLowerCase())) continue;
+        const row = add(results, 'div', '', 'lib-row');
+        const title = t(zh, en);
+        link(row, title, 'https://' + url);
+        add(row, 'small', source);
+        if (chat) button(row, t('请导师带我学', 'Learn with tutor'), () => {
+          const input = document.getElementById(chat.mobile ? 'chatInput' : 'input');
+          if (input.value.trim() && !confirm(t('替换当前草稿？', 'Replace your draft?'))) return;
+          use(builtins()[0], t('我想学「' + title + '」。请先了解我的基础，再带我上第一节入门课。', 'I want to study ' + title + '. Check my starting point and guide me through a first lesson.'));
+        });
+      }
+      if (!results.childElementCount) add(results, 'p', t('没有匹配课程，请换个关键词。', 'No matches. Try another keyword.'));
+    }
+    filter.oninput = render;
+    render();
+  }
+  document.addEventListener('click', event => {
+    if (event.target.closest('[data-courses-open]')) courses();
+  });
+  function bind(config) {
+    chat = config;
+    document.getElementById('skillPicker').onclick = library;
+    document.getElementById('activeSkill').onclick = () => use(null);
+    return refresh;
+  }
+  return { bind };
+})();

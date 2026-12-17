@@ -5,7 +5,7 @@ Thank you for your interest in Orikite. Useful contributions include reproducibl
 ## Before making a change
 
 1. Read the [README](README.md) to understand the product and its current capabilities.
-2. Check the [roadmap](ROADMAP.md) and existing [issues](https://github.com/2092372408-pixel/EduPilot/issues) to avoid duplicating work.
+2. Check the [roadmap](ROADMAP.md) and existing [issues](https://github.com/2092372408-pixel/Orikite/issues) to avoid duplicating work.
 3. For a substantial change, open an issue first so the scope and acceptance criteria can be discussed.
 
 ## Current contribution and license status
@@ -25,7 +25,7 @@ Until updated contribution terms are published, please use Issues for bug report
 ### Run locally
 
 ```bash
-git clone https://github.com/2092372408-pixel/EduPilot.git
+git clone https://github.com/2092372408-pixel/Orikite.git
 cd Orikite
 npm ci
 npm run check:publication
@@ -38,7 +38,7 @@ For desktop development and packaging, see the [desktop guide](docs/桌面启动
 
 ## Reporting a bug
 
-Use the [Bug report form](https://github.com/2092372408-pixel/EduPilot/issues/new?template=bug_report.yml). Include:
+Use the [Bug report form](https://github.com/2092372408-pixel/Orikite/issues/new?template=bug_report.yml). Include:
 
 - Orikite version and operating system
 - Steps to reproduce the problem
@@ -47,7 +47,7 @@ Use the [Bug report form](https://github.com/2092372408-pixel/EduPilot/issues/ne
 
 ## Proposing a feature
 
-Use the [Feature request form](https://github.com/2092372408-pixel/EduPilot/issues/new?template=feature_request.yml). Describe the user problem first, then the proposed solution and alternatives.
+Use the [Feature request form](https://github.com/2092372408-pixel/Orikite/issues/new?template=feature_request.yml). Describe the user problem first, then the proposed solution and alternatives.
 
 ## Pull request expectations
 

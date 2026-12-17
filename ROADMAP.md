@@ -2,7 +2,7 @@
 
 This roadmap communicates current direction, not a delivery promise. Priorities may change as we learn from users and contributors.
 
-Suggestions and discussion are welcome through [GitHub Issues](https://github.com/2092372408-pixel/EduPilot/issues).
+Suggestions and discussion are welcome through [GitHub Issues](https://github.com/2092372408-pixel/Orikite/issues).
 
 ## Shipped
 
@@ -52,7 +52,7 @@ These areas need user feedback before they become commitments:
 
 ## How to influence the roadmap
 
-1. Search existing [Issues](https://github.com/2092372408-pixel/EduPilot/issues).
+1. Search existing [Issues](https://github.com/2092372408-pixel/Orikite/issues).
 2. Open a feature request with the user problem and an example workflow.
 3. Explain who benefits and how success could be evaluated.
 4. Join the discussion and help refine acceptance criteria.

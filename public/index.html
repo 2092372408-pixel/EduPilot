@@ -16,6 +16,8 @@
 <link rel="stylesheet" href="/course-manager.css" />
 <link rel="icon" type="image/png" href="/favicon.png" />
 <link rel="apple-touch-icon" href="/logo-mark.png" />
+  <link rel="stylesheet" href="/learning-library.css">
+  <script src="/feedback.js" defer></script>
 </head>
 <body class="learning-page">
 <div class="app">
@@ -140,13 +142,9 @@
                   <nav id="conversationList" class="conversation-list" aria-label="历史对话" data-ui-aria-label="历史对话"></nav>
                 </div>
               </details>
-              <button id="mistakeEntry" class="exam-entry mistake-entry" type="button" title="错题本" data-ui-title="错题本">
-                <span class="exam-entry-head"><span class="entry-label"><svg class="icon" aria-hidden="true"><use href="/icons.svg#book"></use></svg><span data-ui="错题本">错题本</span></span><span class="exam-entry-state" id="mistakeCount" data-ui="0 题">0 题</span></span>
-                <span class="exam-entry-sub" id="mistakeSub" data-ui="答错的题会自动收进来">答错的题会自动收进来</span>
-              </button>
-              <button id="examBtn" class="exam-entry" type="button" title="期末大实践" data-ui-title="期末大实践">
-                <span class="exam-entry-head"><span class="entry-label"><svg class="icon" aria-hidden="true"><use href="/icons.svg#cap"></use></svg><span data-ui="期末大实践">期末大实践</span></span><span class="exam-entry-state" id="examState" data-ui="未解锁">未解锁</span></span>
-                <span class="exam-entry-sub" id="examSub" data-ui="全部知识点通过随堂练习后解锁">全部知识点通过随堂练习后解锁</span>
+              <button id="mistakeEntry" class="review-entry mistake-entry" type="button" title="错题本" data-ui-title="错题本">
+                <span class="review-entry-head"><span class="entry-label"><svg class="icon" aria-hidden="true"><use href="/icons.svg#book"></use></svg><span data-ui="错题本">错题本</span></span><span class="review-entry-state" id="mistakeCount" data-ui="0 题">0 题</span></span>
+                <span class="review-entry-sub" id="mistakeSub" data-ui="答错的题会自动收进来">答错的题会自动收进来</span>
               </button>
             </div>
           </details>
@@ -263,6 +261,7 @@
 
       <!-- 输入区（简约现代 Agent 风格：图标化工具 + 厂商图标快捷模型切换 + 纯图标发送键） -->
       <div class="composer" id="composer">
+        <button type="button" id="activeSkill" hidden></button>
         <textarea id="input" rows="1" aria-label="发送给学伴的消息" aria-describedby="inputHint" placeholder="有什么想学的？" data-i18n-placeholder="inputPlaceholder" autocomplete="off" data-ui-aria-label="发送给学伴的消息" data-ui-placeholder="有什么想学的？"></textarea>
         <input id="attachmentInput" type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,.md,.markdown,.txt,.json,.docx,.pdf,.pptx">
         <div id="attachmentList" class="attachment-list" aria-live="polite"></div>
@@ -273,6 +272,7 @@
             </svg>
             <span data-ui="深度思考">深度思考</span>
           </button>
+          <button type="button" id="skillPicker" class="web-btn" aria-haspopup="dialog">Skill</button>
           <button type="button" id="webToggle" class="web-btn" aria-pressed="false"
                   title="联网搜索：点击开启，回答会先检索教材外的最新资料；再点一次关闭" data-ui-title="联网搜索：点击开启，回答会先检索教材外的最新资料；再点一次关闭">
             <svg class="web-ico" viewBox="0 0 24 24" aria-hidden="true">
@@ -785,7 +785,8 @@
 <script src="/first-run.js?v=3"></script>
 <script src="/onboarding.js?v=5"></script>
 <script src="/course-manager.js"></script>
-<script src="/app.js?v=54"></script>
+<script src="/learning-library.js"></script>
+<script src="/app.js?v=55"></script>
 <script src="/app-navigation.js?v=6"></script>
 
 </body>

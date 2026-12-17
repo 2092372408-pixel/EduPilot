@@ -45,9 +45,11 @@ window.EduStart = (() => {
         <h2 id="introTitle" tabindex="-1">${title}</h2>
         <p class="intro-desc">${desc}</p>${body}
         <p class="intro-error" role="alert" id="introError"></p>
+        <button type="button" class="intro-text" id="introReport">${t('错误反馈','Report a problem')}</button>
       </div></div>`;
     if (find('introLanguage')) find('introLanguage').onclick = options.switchLanguage;
     find('introSkip').onclick = finish;
+    find('introReport').onclick = window.orikiteReport;
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
     find('introTitle').focus({ preventScroll: true });
@@ -270,8 +272,8 @@ window.EduStart = (() => {
         `<strong>${t('创建并同步','Create and sync')}</strong><p>${t('加密保存课名和文字讲义，原文件留在本机。','Save the title and lessons encrypted. The original file stays on this device.')}</p><small>${t('「仅存本机」也会同步进度，以后可以从「管理」同步课件。','Local courses still sync progress. Use Manage to sync the course later.')}</small>`, 'library', t('打开我的课件','My courses')],
       [t('从一道题开始','Start with one question'), t('在「练习」里选择知识点，答完就能看到解析。现在可以试试这道题，不计入成绩。','Select a topic in Practice to see feedback after each answer. This example is ungraded.'),
         `<strong>${t('哪一个是合法的 Python 变量名？','Which Python variable name is valid?')}</strong><div class="intro-sample"><button>2name</button><button>user_name</button></div><p id="introFeedback" role="status"></p>`, 'practice', t('去练习','Practice')],
-      [t('卡住了，试试提问','Ask when you get stuck'), t('从知识点进入对话，或者在练习中打开小助手。说清楚哪里不懂，让导师给一个提示。','Ask from a topic or open the helper during practice. Describe where you got stuck and ask for a hint.'),
-        `<strong>${t('试试这样问','Try this prompt')}</strong><p>${t('为什么变量名不能以数字开头？请用两个例子解释。','Why can’t a variable name start with a digit? Show me two examples.')}</p>${!chat ? `<small>${auth.guestMode ? t('登录后可设置 AI 导师。','Sign in to set up your AI tutor.') : t('稍后可在账号菜单中设置 API Key。','You can add a key later from your account.')}</small>` : ''}`, 'chat', t('打开对话','Open chat')],
+      [t('卡住了，试试提问','Ask when you get stuck'), t('对话里点 Skill，选择分步教学、写作修改，也可以自己导入教学指令。','Open Skill in chat to learn step by step, work on your writing or import teaching instructions.'),
+        `<strong>${t('试试这样问','Try this prompt')}</strong><p>${t('我想学摄影。请用生活里的例子讲解快门速度。','I want to learn photography. Explain shutter speed with an everyday example.')}</p>${!chat ? `<small>${auth.guestMode ? t('登录后可设置 AI 导师。','Sign in to set up your AI tutor.') : t('稍后可在账号菜单中设置 API Key。','You can add a key later from your account.')}</small>` : ''}`, 'chat', t('打开对话','Open chat')],
       [t('沿着箭头找先修知识','Follow the arrows'), t('点开图谱里的知识点，查看关联内容、记下理解。学习报告会显示练习进度和错题。','Open a topic on your map to see connections and add notes. Your report shows practice progress and mistakes.'),
         `<strong>${t('知识图谱','Knowledge map')}</strong><div class="intro-map"><span>${t('变量','Variables')}</span>→<span>${t('条件判断','If statements')}</span>→<span>${t('循环','Loops')}</span></div><small>${auth.guestMode ? t('登录后可跨端续学。','Sign in to resume across devices.') : t('跨端同步进度和每段对话最近 10 条消息。笔记与更早消息只在本机。','Progress and the last 10 messages per conversation sync. Notes and older messages stay here.')}</small>`, 'map', t('看图谱','View map')],
       [t('回顾进度，记录今天','Review your progress'),mobile

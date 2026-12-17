@@ -8,7 +8,6 @@
     choice: { path: '/choice.html', title: '选择题', link: 'choiceLink' },
     report: { path: '/report.html', title: '学习报告', link: 'reportLink' },
     upload: { path: '/upload.html', title: '上传学习素材' },
-    exam: { path: '/exam.html', title: '期末大实践' },
   };
   const host = document.getElementById('featureHost');
   const embedded = window.parent !== window && new URLSearchParams(location.search).get('embedded') === '1';

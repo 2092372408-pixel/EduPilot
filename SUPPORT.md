@@ -4,15 +4,15 @@ Need help with Orikite? Start with the resources below.
 
 ## Install and update
 
-- Download the latest version from [GitHub Releases](https://github.com/2092372408-pixel/EduPilot/releases/latest).
+- Download the latest version from [GitHub Releases](https://github.com/2092372408-pixel/Orikite/releases/latest).
 - Read the [desktop guide](docs/桌面启动与退出说明.md) for installation, exit, backup, and upgrade instructions.
 - Read the [learning guide](docs/学生端说明书.md) for product workflows.
 
 ## Ask a question or report a problem
 
-- For a reproducible bug, open a [GitHub Issue](https://github.com/2092372408-pixel/EduPilot/issues/new?template=bug_report.yml).
-- For a feature idea, use the [feature request form](https://github.com/2092372408-pixel/EduPilot/issues/new?template=feature_request.yml).
-- Before opening a new issue, search existing [issues](https://github.com/2092372408-pixel/EduPilot/issues).
+- For a reproducible bug, open a [GitHub Issue](https://github.com/2092372408-pixel/Orikite/issues/new?template=bug_report.yml).
+- For a feature idea, use the [feature request form](https://github.com/2092372408-pixel/Orikite/issues/new?template=feature_request.yml).
+- Before opening a new issue, search existing [issues](https://github.com/2092372408-pixel/Orikite/issues).
 
 When reporting a problem, include the Orikite version, operating system, reproduction steps, and expected versus actual behavior.
 

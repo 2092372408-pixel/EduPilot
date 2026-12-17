@@ -1,7 +1,7 @@
 #!/bin/bash
 set -Eeuo pipefail
 
-REPO_ZIP="https://github.com/2092372408-pixel/EduPilot/archive/refs/heads/master.zip"
+REPO_ZIP="https://github.com/2092372408-pixel/Orikite/archive/refs/heads/master.zip"
 BUNDLE_ROOT="$(cd "$(dirname "$0")" && pwd -P)"
 INSTALL_DIR="${EDUOWL_INSTALL_DIR:-$HOME/EduPilot}"
 APP_DIR="$HOME/Applications/Orikite.app"
@@ -52,7 +52,7 @@ elif [[ ! -f "$INSTALL_DIR/package.json" ]]; then
   echo "Downloading Orikite..."
   curl -fL --retry 3 --connect-timeout 15 "$REPO_ZIP" -o "$TMP_ROOT/edupilot.zip" || die "Could not download the project archive."
   unzip -q "$TMP_ROOT/edupilot.zip" -d "$TMP_ROOT" || die "Could not extract the project archive."
-  SOURCE_DIR="$(find "$TMP_ROOT" -mindepth 1 -maxdepth 1 -type d -name 'EduPilot-*' -print -quit)"
+  SOURCE_DIR="$(find "$TMP_ROOT" -mindepth 1 -maxdepth 1 -type d -name 'Orikite-*' -print -quit)"
   [[ -n "$SOURCE_DIR" ]] || die "The archive did not contain Orikite."
   mkdir -p "$(dirname "$INSTALL_DIR")"
   mv "$SOURCE_DIR" "$INSTALL_DIR"

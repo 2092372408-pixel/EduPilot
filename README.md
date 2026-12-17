@@ -4,9 +4,12 @@
 
 Formerly EduPilot. Keep using **[edupilot.online](https://edupilot.online/?lang=en)** and your original sign-in method to access your courses and progress.
 
-**[Download for Windows / macOS](https://github.com/2092372408-pixel/EduPilot/releases/latest) · [Desktop setup (中文)](docs/桌面启动与退出说明.md)**
+**[Download for Windows / macOS](https://github.com/2092372408-pixel/Orikite/releases/latest) · [Desktop setup (中文)](docs/桌面启动与退出说明.md)**
 
-**Turn your notes into a course, practice a few questions and pick up where you left off on your phone.** Start with the built-in Python course or bring your own reading material.
+**Start with a topic you care about.** Explore the course library, bring your own notes or ask a question. The built-in Python course includes graded practice and a knowledge map.
+
+- In Chat, open **Skill** to learn step by step, rephrase a concept, test your reasoning, debug a problem or revise your writing. Import Markdown or plain text, review the instructions and choose **Use in this chat**. Tap × above the input to stop.
+- Imported skills stay on this device for your account. The active instructions travel with each question to your chosen model. Skills are text only and pause tools and web search. External courses open on their providers’ sites, where progress stays.
 
 **[Open on desktop](https://edupilot.online/?lang=en)　·　[Open on mobile](https://edupilot.online/mobile/?lang=en)**
 
@@ -93,7 +96,7 @@ A device key takes priority in that browser. Removing it reactivates a saved clo
 - **Create and sync** encrypts and uploads the course title, headings and extracted notes, which may include the full text. The cloud course allowance is 5 MiB per account. Reading requires a connection and sign-in.
 - **Progress** syncs in either mode. The account also syncs plans, practice records and the latest 10 messages per conversation. Earlier messages and notes stay on the original device.
 
-[Privacy policy](https://edupilot.online/privacy.html?lang=en) · [Terms of service](https://edupilot.online/terms.html?lang=en) · [Report a problem](https://github.com/2092372408-pixel/EduPilot/issues)
+[Privacy policy](https://edupilot.online/privacy.html?lang=en) · [Terms of service](https://edupilot.online/terms.html?lang=en) · [Report a problem](https://github.com/2092372408-pixel/Orikite/issues)
 
 ## How it works
 
@@ -122,7 +125,7 @@ To cite the hosted service, use the following format.
   title  = {{Orikite}},
   year   = {2026},
   url    = {https://edupilot.online/},
-  note   = {Web application. Source repository: https://github.com/2092372408-pixel/EduPilot}
+  note   = {Web application. Source repository: https://github.com/2092372408-pixel/Orikite}
 }
 ```
 

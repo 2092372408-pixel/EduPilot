@@ -2,7 +2,7 @@
  * kb/quiz-gen.js — 素材课（用户上传教材）配套题目生成
  * ------------------------------------------------------------------
  * 背景：内置课自带题库；素材课原本无题库，只能自由问答 —— 因此无法练习、
- * 无法检测、也无法参加期末大实践。本模块用 LLM 从教材片段自动命题，把
+ * 无法检测。本模块用 LLM 从教材片段自动命题，把
  * 素材课补齐成与内置课同构的形态（同样是「节 = 知识点」，同样走严格梯级）。
  *
  * 上传只保留教材；本模块按需命题，独立对照原文审核答案后才缓存。
@@ -60,7 +60,7 @@ function hasQuiz(cid, key) {
   return !!(q && Array.isArray(q.questions) && q.questions.length);
 }
 
-/** 同步读缓存（不触发生成）：考试组卷 / 报告 / 前端列表用 */
+/** 同步读缓存（不触发生成）：报告 / 前端列表用 */
 function cachedQuiz(cid, key) {
   const q = readCache(cid)[key];
   return q && Array.isArray(q.questions) && q.questions.length ? q : null;

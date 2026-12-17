@@ -4,13 +4,13 @@ This page contains concise, factual copy for GitHub discovery and community subm
 
 ## Canonical links
 
-- Repository: https://github.com/2092372408-pixel/EduPilot
-- Latest release: https://github.com/2092372408-pixel/EduPilot/releases/latest
-- Learning journey demo (English): https://github.com/2092372408-pixel/EduPilot/blob/master/docs/demos/learning-journey-en.gif
-- Learning home screenshot: https://github.com/2092372408-pixel/EduPilot/blob/master/docs/screenshots/learning-home-en.png
-- Learning card screenshot: https://github.com/2092372408-pixel/EduPilot/blob/master/docs/screenshots/learning-card-en.png
-- Issues: https://github.com/2092372408-pixel/EduPilot/issues
-- Contributing guide: https://github.com/2092372408-pixel/EduPilot/blob/master/CONTRIBUTING.md
+- Repository: https://github.com/2092372408-pixel/Orikite
+- Latest release: https://github.com/2092372408-pixel/Orikite/releases/latest
+- Learning journey demo (English): https://github.com/2092372408-pixel/Orikite/blob/master/docs/demos/learning-journey-en.gif
+- Learning home screenshot: https://github.com/2092372408-pixel/Orikite/blob/master/docs/screenshots/learning-home-en.png
+- Learning card screenshot: https://github.com/2092372408-pixel/Orikite/blob/master/docs/screenshots/learning-card-en.png
+- Issues: https://github.com/2092372408-pixel/Orikite/issues
+- Contributing guide: https://github.com/2092372408-pixel/Orikite/blob/master/CONTRIBUTING.md
 
 ## Short description
 
@@ -57,7 +57,7 @@ Suggested category: **Practise and get tested** or **Follow a path**, depending 
 
 Suggested entry:
 
-- **[Orikite](https://github.com/2092372408-pixel/EduPilot)**: A Windows/macOS learning workspace that turns personal study materials into structured courses, guides learners through preview, study and review, and checks understanding with executable Python practice and progress tracking. `self-hosted`
+- **[Orikite](https://github.com/2092372408-pixel/Orikite)**: A Windows/macOS learning workspace that turns personal study materials into structured courses, guides learners through preview, study and review, and checks understanding with executable Python practice and progress tracking. `self-hosted`
 
 Why it fits: the list's stated criteria prioritize tools that let learners manipulate something or test what they know. Orikite's executable diagnostic exercises and review flow are the strongest fit. Do not describe it as a browser tool.
 
@@ -69,7 +69,7 @@ Suggested entry:
 
 | Project | Description | GitHub Stars |
 |---|---|---|
-| [2092372408-pixel/EduPilot](https://github.com/2092372408-pixel/EduPilot) | Bilingual Windows/macOS AI learning workspace using LangGraph-based workflows, material-grounded study, executable Python practice, and a personal knowledge graph | ![GitHub stars](https://img.shields.io/github/stars/2092372408-pixel/EduPilot?style=social)<br>![Last commit](https://img.shields.io/github/last-commit/2092372408-pixel/EduPilot) |
+| [2092372408-pixel/Orikite](https://github.com/2092372408-pixel/Orikite) | Bilingual Windows/macOS AI learning workspace using LangGraph-based workflows, material-grounded study, executable Python practice, and a personal knowledge graph | ![GitHub stars](https://img.shields.io/github/stars/2092372408-pixel/Orikite?style=social)<br>![Last commit](https://img.shields.io/github/last-commit/2092372408-pixel/Orikite) |
 
 Before submitting, verify the current LangGraph implementation and the target list's inclusion rules. Keep the description under 200 characters if the maintainer requires it.
 

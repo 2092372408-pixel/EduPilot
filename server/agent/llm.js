@@ -702,4 +702,4 @@ function useGraph() {
   return harness.configValue('ENGINE') !== 'legacy' && harness.configValue('LLM_PROVIDER') !== 'gemini';
 }
 
-module.exports = { generate, generateStream, detectMode, assertConfigured, runtimeInfo, visionCapability, supportsVision, parseAction, callApi, buildRequest, useGraph };
+module.exports = { generate, generateStream, detectMode, assertConfigured, runtimeInfo, visionCapability, supportsVision, parseAction, callApi, callApiStream, buildRequest, useGraph };

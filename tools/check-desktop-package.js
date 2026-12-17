@@ -32,7 +32,7 @@ async function open() {
   assert.equal(initial.desktop.enabled, true);
   assert.equal(initial.desktop.clients, 0, 'check requires a package started with NoBrowser');
   if (version) assert.equal(initial.version, version);
-  for (const page of ['/', '/home.html', '/upload.html', '/report.html', '/coding.html', '/choice.html', '/exam.html']) {
+  for (const page of ['/', '/home.html', '/upload.html', '/report.html', '/coding.html', '/choice.html']) {
     assert.match(await (await fetch(base + page)).text(), /desktop-session\.js/, page);
   }
   assert.equal((await fetch(base + '/desktop-session.js')).status, 200);

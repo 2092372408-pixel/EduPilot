@@ -4,9 +4,12 @@
 
 原 EduPilot，网址仍为 **[edupilot.online](https://edupilot.online/?lang=zh)**。请继续使用原来的登录方式访问课程和进度。
 
-**[下载 Windows / macOS 桌面版](https://github.com/2092372408-pixel/EduPilot/releases/latest) · [安装与升级](docs/桌面启动与退出说明.md)**
+**[下载 Windows / macOS 桌面版](https://github.com/2092372408-pixel/Orikite/releases/latest) · [安装与升级](docs/桌面启动与退出说明.md)**
 
-**把手里的资料整理成课，做几道题检查理解，换到手机接着学。** 可以先从内置 Python 课程开始，也可以直接导入自己的讲义。
+**从想学的主题开始。** 在课程库里找一门公开课，导入自己的讲义，或直接向导师提问。内置 Python 课程提供自动判题和知识图谱。
+
+- 在「对话 → Skill」选择分步教学、换种讲法、追问论证、系统排错或写作修改。点「导入 Skill」可预览并保存 Markdown 或纯文本，点输入框上方的 × 停用。
+- 自定义指令按账号留在当前设备，启用后随问题发送给所选模型。Skill 只使用文本指令，暂停联网和工具调用。课程库在原站打开资源，外站进度独立保存。
 
 **[打开电脑网页版](https://edupilot.online/?lang=zh)　·　[打开手机网页版](https://edupilot.online/mobile/?lang=zh)**
 
@@ -93,7 +96,7 @@
 - **创建并同步**会加密上传课程名、章节标题和提取的讲义。讲义可能包含原件的全部可提取文字。每个账号有 5 MiB 云课件空间，阅读需要联网登录。
 - **学习进度**在两种方式下都会同步。账号还会同步学习计划、练习记录和每段对话最近 10 条消息。更早的消息和笔记留在原设备。
 
-[隐私政策](https://edupilot.online/privacy.html?lang=zh) · [服务条款](https://edupilot.online/terms.html?lang=zh) · [反馈问题](https://github.com/2092372408-pixel/EduPilot/issues)
+[隐私政策](https://edupilot.online/privacy.html?lang=zh) · [服务条款](https://edupilot.online/terms.html?lang=zh) · [反馈问题](https://github.com/2092372408-pixel/Orikite/issues)
 
 ## 技术实现
 
@@ -122,7 +125,7 @@ Copyright © 2026 Qiu Yanzihan。项目采用 [EduPilot Noncommercial Source Lic
   title  = {{Orikite}},
   year   = {2026},
   url    = {https://edupilot.online/},
-  note   = {Web application. Source repository: https://github.com/2092372408-pixel/EduPilot}
+  note   = {Web application. Source repository: https://github.com/2092372408-pixel/Orikite}
 }
 ```
 

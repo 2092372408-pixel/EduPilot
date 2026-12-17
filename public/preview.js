@@ -25,12 +25,10 @@ window.EduPreview = (() => {
   const topics = [t('变量与基本类型','Variables and types'), t('条件判断','Conditions'), t('循环与迭代','Loops'), t('函数与作用域','Functions and scope')];
   function sample(page, assets) {
     switch (page) {
-      case 'chat': return `<h1>${t('AI 对话','Tutor chat')}</h1><div class="pv-card pv-chat"><p>${t('为什么这里用 <code>elif</code>，不再写一个 <code>if</code>？','Why use <code>elif</code> instead of a second <code>if</code>?')}</p>
-        <h3>${t('AI 导师','AI tutor')}</h3>${t('假设分数是 95。用两个独立的 <code>if</code>，它会同时满足「优秀」和「及格」。用 <code>elif</code>，只会选中第一个成立的分支。','With a score of 95 both conditions are true. Two independent if statements run both branches. Using elif runs only the first match.')}
-        <pre>if score &gt;= 90:
-    print("${t('优秀','Excellent')}")
-elif score &gt;= 60:
-    print("${t('及格','Pass')}")</pre><div class="pv-empty">${t('登录并配置 API Key 后，即可向导师提问','Sign in and add your own API key to ask a question.')}</div></div>`;
+      case 'chat': return `<h1>${t('AI 对话','Tutor chat')}</h1><div class="pv-card pv-chat"><small>Skill · ${t('换种讲法','Explain it again')}</small>
+        <p>${t('为什么样本越大，调查不一定越准？','Why can a survey be misleading even with a large sample?')}</p>
+        <h3>${t('AI 导师','AI tutor')}</h3>${t('想知道全城有多少人喜欢跑步，却只在马拉松终点做调查。即使问遍所有选手，也很难代表整座城市。你会换到哪些地方去问？','Imagine asking every runner at a marathon finish line how much they like running. Would they represent your whole city? Where else could you recruit people?')}
+        <div class="pv-empty">${t('登录并配置 API Key 后，可选择或导入自己的 Skill。','Sign in and add your API key to select or import a skill.')}</div></div>`;
       case 'choice': return `<h1>${t('随堂练习','Practice')}</h1><div class="pv-card"><small>${t('Python 编程入门','Python basics')}　 /　 ${topics[1]}</small>
         <h2>${t('执行下面的代码，屏幕上会显示什么？','What does this program print?')}</h2><pre>score = 95
 if score &gt;= 90:
@@ -46,11 +44,11 @@ elif score &gt;= 60:
         <h3>${t('下一步建议','Up next')}</h3>${t('复习循环的终止条件，再试试用函数整理重复的逻辑。','Review loop conditions, then turn repeated steps into functions.')}</div>`;
       case 'account': return `<h1>${t('个人中心','Account')}</h1><div class="pv-card"><h2>${t('访客','Guest')}</h2>${t('登录后可管理自己的学习空间。','Sign in to manage your workspace.')}
         ${[[t('API 密钥管理','API keys'),t('仅本机或加密云端','Local or encrypted cloud')],[t('学习进度','Progress'),t('同账号跨端同步','Sync across devices')],[t('设备与安全','Security'),t('管理已登录设备','Manage devices')],[t('使用引导','Quick tour'),t('随时重新查看','Replay any time')]].map(([a,b])=>`<p class="pv-setting"><b>${a}</b><span>${b}</span></p>`).join('')}</div>`;
-      default: return `<h1>${t('欢迎来到 Orikite 知鸢','Welcome to Orikite')}</h1><div class="pv-hero"><div><small>${t('课程预览','Course preview')}</small><h2>${t('Python 编程入门','Python basics')}</h2><p>${t('从一个判断条件开始，读懂第一段程序。','Read your first program, one condition at a time.')}</p></div>
+      default: return `<h1>${t('欢迎来到 Orikite 知鸢','Welcome to Orikite')}</h1><div class="pv-hero"><div><small>${t('自主学习','Self-paced study')}</small><h2>${t('今天想学什么？','What would you like to learn?')}</h2><p>${t('练口语、读懂图表，或学写第一行代码。用 Skill 选择适合你的讲解方式。','Practice a language, interpret a chart or start coding. Choose a Skill to guide your tutor.')}</p><button type="button" data-courses-open>${t('浏览课程库','Browse courses')} ↗</button></div>
         <img src="${assets}flight.svg" alt=""></div>
         ${assets === '/' ? `<h2 id="demoTitle">${t('48 秒了解 Orikite','Orikite in 48 seconds')}</h2>
         <video id="demo" controls playsinline preload="none" aria-labelledby="demoTitle" poster="/demo-cover${t('','-en')}.jpg?v=3" src="/edupilot-${t('zh','en')}.mp4?v=3"></video>` : ''}
-        <h2>${t('课程目录','Course outline')}</h2><div class="pv-card pv-list">
+        <h2>${t('示例课程 · Python 入门','Sample course · Python basics')}</h2><div class="pv-card pv-list">
         ${topics.map((topic,i)=>`<div><b>0${i+1}</b>${topic}</div>`).join('')}</div>`;
     }
   }
@@ -66,7 +64,7 @@ elif score &gt;= 60:
     root.innerHTML = `<aside><div class="pv-brand"><img src="${assets}${native?'logo.png':'logo-mark.png'}" alt="">Orikite</div>
       <nav aria-label="页面预览">${pages.map(([id,title,d])=>`<button type="button" data-preview="${id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${title}</button>`).join('')}</nav></aside>
       <section><header><div><strong>${t('只读预览','Preview')}</strong><span>${t('登录后即可开始学习','Sign in to learn')}</span></div><button type="button" id="previewLanguage">${t('EN','中文')}</button><button type="button" id="previewLogin">${t('登录 / 注册','Sign in')}</button></header>
-      <article></article><footer>${t('示例内容，不记录学习进度','Examples only. Progress is not saved.')}<br><a href="https://github.com/2092372408-pixel/EduPilot/releases/latest" target="_blank" rel="noopener noreferrer">${t('下载 Windows / macOS 桌面版','Download for Windows / macOS')}</a>　<a href="${origin}/privacy.html" target="_blank" rel="noopener noreferrer">${t('隐私政策','Privacy')}</a>　<a href="${origin}/terms.html" target="_blank" rel="noopener noreferrer">${t('服务条款','Terms')}</a></footer></section>`;
+      <article></article><footer>${t('示例内容，不记录学习进度','Examples only. Progress is not saved.')}<br><a href="https://github.com/2092372408-pixel/Orikite/releases/latest" target="_blank" rel="noopener noreferrer">${t('下载 Windows / macOS 桌面版','Download for Windows / macOS')}</a>　<a href="${origin}/privacy.html" target="_blank" rel="noopener noreferrer">${t('隐私政策','Privacy')}</a>　<a href="${origin}/terms.html" target="_blank" rel="noopener noreferrer">${t('服务条款','Terms')}</a></footer></section>`;
     function render(page) {
       root.querySelectorAll('[data-preview]').forEach(btn => btn.setAttribute('aria-current', btn.dataset.preview === page ? 'page' : 'false'));
       root.querySelector('article').innerHTML = sample(page, assets);

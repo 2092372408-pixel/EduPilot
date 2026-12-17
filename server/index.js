@@ -44,7 +44,7 @@ const courseEn = require('./data/course_en');
 const kbUpload = require('./kb/upload');
 const courseRegistry = require('./kb/course-registry');
 const kbSearch = require('./kb/search');
-const exam = require('./exam');  // 期末大实践（混合卷：选择题 + 代码实践题）
+
 const sessionStore = require('./store/sessionStore');
 const userStore = require('./store/userStore');
 const oauth = require('./oauth');
@@ -62,6 +62,18 @@ const HOST = process.env.HOST || '127.0.0.1';
 const desktopMode = process.env.EDUPILOT_DESKTOP === '1' && auth.isLoopbackAddress(HOST);
 let activeRequests = 0;
 const desktop = desktopMode ? createDesktopLifecycle({ onIdle: stopDesktop }) : null;
+const activeChats = new Map();
+
+function readSkill(body) {
+  const skill = body.skill;
+  if (skill == null) return;
+  if (body.context || typeof skill.name !== 'string' || !skill.name.trim() || skill.name.length > 60
+    || typeof skill.instructions !== 'string' || !skill.instructions.trim() || skill.instructions.length > 6000) {
+    throw Object.assign(new Error(locale.english() ? 'Invalid chat skill.' : '对话 Skill 格式不正确。'), { status: 400 });
+  }
+  return { name: skill.name.trim(), instructions: skill.instructions.trim() };
+}
+
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const instanceFile = process.env.EDUPILOT_INSTANCE_FILE || (process.env.EDUOWL_DB
   ? `${process.env.EDUOWL_DB}.instance`
@@ -578,6 +590,10 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
   try {
     const url = new URL(req.url, 'http://localhost');
     const p = url.pathname;
+    if (/^\/(exam\.html|api\/exam(?:\/.*)?)$/i.test(p)) {
+      sendJSON(res, 410, { error: 'Gone' });
+      return;
+    }
     const publicOnly = auth.isPublicRequest(req);
     if (publicOnly && (/^\/+(?:admin\.html|api\/(?:admin|llm|logs|mcp|sessions|desktop|course\/(?:rename|delete)))(?:\/|$)/i.test(p)
         || (p.endsWith('/login.html') && url.searchParams.get('mode') === 'admin'))) {
@@ -948,9 +964,24 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
 
     const sending = ['/api/chat', '/api/chat/stream', '/api/chat/side-ask', '/api/practice/assistant'].includes(p);
     const modelRoute = sending || p === '/api/health' || p === '/api/web/config';
+    // Bound simultaneous work without counting completed turns.
+    if (sending && req.method === 'POST') {
+      const key = authInfo.user?.uid || clientIp(req);
+      const pending = activeChats.get(key) || 0;
+      if (pending >= 3) {
+        sendRateLimited(res, { retryAfterSec: 1, error: locale.english() ? 'Wait for an active reply to finish.' : '请等正在生成的回复完成后再试。' });
+        return;
+      }
+      activeChats.set(key, pending + 1);
+      res.once('close', () => {
+        const left = activeChats.get(key) - 1;
+        if (left) activeChats.set(key, left);
+        else activeChats.delete(key);
+      });
+    }
     return await personalModel.run(authInfo, async () => {
     if (storage.cloud && (['/api/run/python', '/api/run/code', '/api/learning-lab/submit', '/api/coding/submit',
-      '/api/exam/start', '/api/exam/submit', '/api/attachments'].includes(p) || (p.startsWith('/api/knowledge-graph/') && req.method !== 'GET'))) {
+      '/api/attachments'].includes(p) || (p.startsWith('/api/knowledge-graph/') && req.method !== 'GET'))) {
       sendJSON(res, 403, { ok: false, code: 'local_only', error: '请在本地模式使用此功能' });
       return;
     }
@@ -971,15 +1002,14 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       const body = await readBody(req);
       const sessionId = String(body.sessionId || 'default');
       if (!requireScopeAccess(res, authInfo, sessionId)) return;
-      const rl = alerts.checkRateLimit('chat', authInfo.user?.uid || clientIp(req));
-      if (!rl.ok) { sendRateLimited(res, rl); return; }
+      const skill = readSkill(body);
       llm.assertConfigured();
       const message = String(body.message || '').trim();
       const attachments = Array.isArray(body.attachments) ? body.attachments : [];
       if (storage.cloud && attachments.length) { sendJSON(res, 403, { error: '请在本地模式使用附件' }); return; }
       if (!message && !attachments.length) { sendJSON(res, 400, { error: '消息不能为空' }); return; }
       let result;
-      try { result = await agent.run(sessionId, message, { requestId: requestIdentity(body.requestId), webMode: body.webMode, attachments, context: body.context, thinking: body.thinking }); }
+      try { result = await agent.run(sessionId, message, { requestId: requestIdentity(body.requestId), webMode: body.webMode, attachments, skill, context: body.context, thinking: body.thinking }); }
       catch (error) {
         const failure = llmRequestFailure(error);
         recordChatFailureAlert(failure, sessionId);
@@ -997,8 +1027,7 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       const body = await readBody(req);
       const sessionId = String(body.sessionId || 'default');
       if (!requireScopeAccess(res, authInfo, sessionId)) return;
-      const rl = alerts.checkRateLimit('chat', authInfo.user?.uid || clientIp(req));
-      if (!rl.ok) { sendRateLimited(res, rl); return; }
+      const skill = readSkill(body);
       llm.assertConfigured();
       const message = String(body.message || '').trim();
       const attachments = Array.isArray(body.attachments) ? body.attachments : [];
@@ -1038,6 +1067,7 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
           onTool: (tc) => sendEvent('tool', tc),
           onReasoning: (text) => sendEvent('reasoning', { text }),
           onDelta: (text) => sendEvent('delta', { text }),
+          skill,
           context: body.context, // 做题悬浮窗上下文（P3）
           webMode: body.webMode, // 首页"是否联网"选择：off / on / auto
           thinking: body.thinking,
@@ -1070,8 +1100,6 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       const body = await readBody(req);
       const sessionId = String(body.sessionId || (authInfo.role === 'learner' ? authInfo.user?.uid : 'default') || 'default');
       if (!requireScopeAccess(res, authInfo, sessionId)) return;
-      const rl = alerts.checkRateLimit('chat', authInfo.user?.uid || clientIp(req));
-      if (!rl.ok) { sendRateLimited(res, rl); return; }
 
       const selectedText = String(body.selectedText || '').trim().slice(0, 1200);
       const question = String(body.question || '').trim().slice(0, 1200);
@@ -1687,9 +1715,6 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
     }
 
     if (p === '/api/practice/assistant' && req.method === 'POST') {
-      const actorKey = authInfo.user?.uid || req.socket.remoteAddress || 'anon';
-      const rl = alerts.checkRateLimit('chat', actorKey);
-      if (!rl.ok) { sendRateLimited(res, rl); return; }
       const body = await readBody(req);
       const result = await practiceAssistant.answerPracticeQuestion({
         mode: body?.mode,
@@ -2206,71 +2231,6 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       const r = await agent.withSessionLock(sessionId, () => agent.deleteMistakes(sessionId, body.ids || []));
       if (!r.ok) { sendJSON(res, 400, r); return; }
       logger.info('mistake_delete', `[${sessionId}] 删除错题 ${r.removed} 条`);
-      sendJSON(res, 200, r);
-      return;
-    }
-
-    // ---- 期末大实践（混合卷：选择题 + 代码实践题，闭卷限时）----
-    if (p === '/api/exam' && req.method === 'GET') {
-      const sessionId = String(url.searchParams.get('sessionId') || 'default');
-      if (!requireScopeAccess(res, authInfo, sessionId)) return;
-      const s = agent.getSession(sessionId);
-      sendJSON(res, 200, exam.examSummary(s));
-      return;
-    }
-    if (p === '/api/exam/start' && req.method === 'POST') {
-      const body = await readBody(req);
-      const sessionId = String(body.sessionId || 'default');
-      if (!requireScopeAccess(res, authInfo, sessionId)) return;
-      const r = await agent.withSessionLock(sessionId, () => {
-        const s = agent.getSession(sessionId);
-        const result = exam.startExam(s);
-        if (!result.error) sessionStore.save(s);
-        return result;
-      });
-      if (r.error) { sendJSON(res, 400, r); return; }
-      logger.info('exam_start', `[${sessionId}] 期末大实践开考：${r.paper.choice.length} 选择题 + ${r.paper.coding.length} 编程题`);
-      sendJSON(res, 200, r);
-      return;
-    }
-    if (p === '/api/exam/leave' && req.method === 'POST') {
-      // 闭卷约束：离开答题页仅记录次数（不直接作废，避免误伤切屏看时间）
-      const body = await readBody(req);
-      const sessionId = String(body.sessionId || 'default');
-      if (!requireScopeAccess(res, authInfo, sessionId)) return;
-      const r = await agent.withSessionLock(sessionId, () => {
-        const s = agent.getSession(sessionId);
-        const result = exam.noteLeave(s);
-        sessionStore.save(s);
-        return result;
-      });
-      sendJSON(res, 200, r);
-      return;
-    }
-    if (p === '/api/exam/submit' && req.method === 'POST') {
-      const body = await readBody(req);
-      const sessionId = String(body.sessionId || 'default');
-      if (!requireScopeAccess(res, authInfo, sessionId)) return;
-      const r = await agent.withSessionLock(sessionId, async () => {
-        const s = agent.getSession(sessionId);
-        const result = await exam.submitExam(s, { attemptId: body.attemptId, answers: body.answers, code: body.code });
-        if (!result.error) sessionStore.save(s);
-        return result;
-      });
-      if (r.error) { sendJSON(res, 400, r); return; }
-      if (authInfo?.user?.uid) {
-        try {
-          const scope = agent.learningScopeId(sessionId);
-          const s = agent.getSession(scope);
-          const cid = s.activeCourseId || course.id;
-          syncEngine.recordLiveMutation(authInfo.user.uid, 'course_learning', cid, {
-            ...(s.learning || {}),
-            ...(s.exam ? { exam: s.exam } : {}),
-            updatedAt: new Date().toISOString(),
-          });
-        } catch (_) {}
-      }
-      logger.info('exam_submit', `[${sessionId}] 期末大实践交卷：得分 ${r.attempt.score}（通过=${r.passed}）离开 ${r.attempt.leftCount} 次`);
       sendJSON(res, 200, r);
       return;
     }
