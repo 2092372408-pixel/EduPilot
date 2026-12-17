@@ -20,11 +20,14 @@ function modelRequest({ baseUrl, model, enabled } = {}) {
   const defaultEnabled = id === 'dashscope' && /^qwen3\./.test(model) && require('../harness/runtime').configValue('LLM_DISABLE_THINKING') !== '1';
   const thinking = typeof enabled === 'boolean' ? enabled : defaultEnabled;
   const hostedKimi = id === 'siliconflow' && model === 'Pro/moonshotai/Kimi-K2.6';
+  const reasoningOnly = id === 'moonshot' && /^kimi-k3(?:\.1-pro)?(?:-highspeed)?$/.test(model);
   const params = id === 'dashscope' ? { enable_search: false }
     : id === 'openrouter' ? { plugins: [{ id: 'web', enabled: false }] } : {};
   if (format === 'boolean') params.enable_thinking = thinking;
   if (format === 'type') params.thinking = { type: thinking ? 'enabled' : 'disabled' };
   if (hostedKimi) params.thinking = { type: 'disabled' };
+  if (reasoningOnly) params.reasoning_effort = 'low';
+  if (id === 'gemini' && model === 'gemini-3.1-flash-lite') params.reasoning_effort = 'minimal';
   if (format === 'effort') params.reasoning_effort = thinking ? 'medium' : 'none';
   if (format === 'router' || (id === 'openrouter' && model === 'qwen/qwen3.5-flash-02-23')) {
     // This Flash endpoint puts reasoning in content even with exclude set.
@@ -32,11 +35,11 @@ function modelRequest({ baseUrl, model, enabled } = {}) {
     params.provider = { require_parameters: true };
   }
   return {
-    id, params, thinking: { supported: !!format, enabled: !!format && thinking },
+    id, params, reasoningOnly, thinking: { supported: !!format, enabled: reasoningOnly || (!!format && thinking) },
     completionLimit: ['openai', 'moonshot', 'ark'].includes(id),
-    omitTemperature: id === 'moonshot' || hostedKimi || (id === 'openai' && /^(?:o[1-9]|gpt-[56])/i.test(model)),
+    omitTemperature: ['moonshot', 'anthropic', 'gemini'].includes(id) || hostedKimi || (id === 'openai' && /^(?:o[1-9]|gpt-[56])/i.test(model)),
     streamUsage: ['deepseek', 'openai', 'dashscope', 'moonshot', 'ark'].includes(id),
-    replayReasoning: !!format && thinking && ['deepseek', 'moonshot', 'zhipu', 'ark'].includes(id),
+    replayReasoning: reasoningOnly || (!!format && thinking && ['deepseek', 'moonshot', 'zhipu', 'ark'].includes(id)),
   };
 }
 

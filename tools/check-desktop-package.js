@@ -216,7 +216,7 @@ async function nativeCheck() {
       assert.equal(share.type, 'image/png');
       assert.ok(share.size > 1000 && share.width > 0 && share.height > 0, 'learning card PNG is empty');
       assert.deepEqual(share.signature, [137, 80, 78, 71, 13, 10, 26, 10]);
-      assert.equal(share.projectUrl, 'https://github.com/2092372408-pixel/EduPilot');
+      assert.equal(share.projectUrl, 'https://edupilot.online/');
       assert.equal(share.mastered, 0); assert.equal(share.skills, 0); assert.equal(share.canDownload, true);
       if (previewDir) {
         await saveCard('learning-card-zh.png');

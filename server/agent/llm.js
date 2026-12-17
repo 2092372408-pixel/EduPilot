@@ -87,8 +87,7 @@ function assertConfigured() {
 
 function runtimeInfo() {
   const mode = detectMode();
-  // 引擎名反映真实分流（core.js：ENGINE!=='legacy' 即走 LangGraph）
-  const engine = harness.configValue('ENGINE') === 'legacy' ? 'ReAct' : 'LangGraph';
+  const engine = useGraph() ? 'LangGraph' : 'ReAct';
   // 未配置时保留只读浏览，通过设置接入模型后开始对话。
   const needsSetup = mode === 'unconfigured';
   const model = harness.configValue('LLM_MODEL') || 'deepseek-flash';
@@ -146,7 +145,7 @@ function buildRequest(messages, { stream = false, maxTokens, json = false, tempe
       messages,
       ...(request.omitTemperature ? {} : { temperature: temperature ?? (json ? 0.2 : 0.6) }),
       [tokenField]: maxTokens ?? (request.thinking.enabled ? 4096 : 1500),
-      ...(json ? { response_format: { type: 'json_object' } } : {}),
+      ...(json && !['anthropic', 'moonshot'].includes(request.id) ? { response_format: { type: 'json_object' } } : {}),
       stream,
       ...request.params,
       ...(stream && request.streamUsage ? { stream_options: { include_usage: true } } : {}),
@@ -698,4 +697,9 @@ function mockGenerate(turn) {
   }
 }
 
-module.exports = { generate, generateStream, detectMode, assertConfigured, runtimeInfo, visionCapability, supportsVision, parseAction, callApi, buildRequest };
+// The SDK drops Gemini function-call thought signatures. Use our text action loop instead.
+function useGraph() {
+  return harness.configValue('ENGINE') !== 'legacy' && harness.configValue('LLM_PROVIDER') !== 'gemini';
+}
+
+module.exports = { generate, generateStream, detectMode, assertConfigured, runtimeInfo, visionCapability, supportsVision, parseAction, callApi, buildRequest, useGraph };

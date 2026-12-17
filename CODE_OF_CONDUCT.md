@@ -2,7 +2,7 @@
 
 ## Our commitment
 
-EduPilot is a project for people who want to make learning with AI more useful and accessible. We welcome participation from people with different backgrounds, experience levels, and perspectives.
+Orikite is a project for people who want to make learning with AI more useful and accessible. We welcome participation from people with different backgrounds, experience levels, and perspectives.
 
 We are committed to making project spaces welcoming, respectful, and free from harassment.
 
@@ -29,4 +29,4 @@ Project maintainers are responsible for clarifying and enforcing these standards
 
 To report a conduct concern, contact **qiuyanzihan2004@gmail.com**. Reports will be handled as discreetly as practical.
 
-This policy applies to project Issues, Pull Requests, Discussions, and other spaces where someone represents the EduPilot project.
+This policy applies to project Issues, Pull Requests, Discussions, and other spaces where someone represents the Orikite project.

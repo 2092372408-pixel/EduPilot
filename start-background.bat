@@ -1,3 +1,3 @@
 @echo off
-title EduPilot
+title Orikite
 call "%~dp0start.bat"

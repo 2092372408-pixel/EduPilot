@@ -16,7 +16,13 @@ const { Service } = require('./service.cjs');
 
 // Resolve the data location BEFORE Electron creates its browser session.
 // The persistent pointer always lives in the original OS app-data directory.
-const defaultUserData = app.getPath('userData');
+// Keep the original profile, including storage pointers and browser sessions.
+const defaultUserData = path.join(app.getPath('appData'), 'EduPilot');
+if (!process.env.EDUPILOT_APP_DATA) {
+  fs.mkdirSync(defaultUserData, { recursive: true });
+  app.setPath('userData', defaultUserData);
+  app.setPath('sessionData', defaultUserData);
+}
 let storageMigrationWarning = null;
 if (process.env.EDUPILOT_APP_DATA) {
   app.setPath('userData', path.resolve(process.env.EDUPILOT_APP_DATA));
@@ -70,17 +76,17 @@ async function setupStorageOnFirstLaunch() {
   if (process.env.EDUPILOT_APP_DATA) return true;
   if (storageMigrationWarning) {
     await dialog.showMessageBox({
-      type: 'warning', title: 'EduPilot · 数据迁移未完成',
+      type: 'warning', title: 'Orikite · 数据迁移未完成',
       message: '已保留原来的学习数据',
       detail: '新位置复制失败：' + storageMigrationWarning +
         '\n本次继续使用原学习数据目录。请检查磁盘空间和写入权限后再试。',
-      buttons: ['继续打开 EduPilot'], noLink: true,
+      buttons: ['继续打开 Orikite'], noLink: true,
     });
   }
   if (configuredLocation(defaultUserData) !== defaultUserData ||
       existingLearningData(defaultUserData)) return true;
   const choice = await dialog.showMessageBox({
-    type: 'info', title: 'EduPilot · 本地学习数据位置',
+    type: 'info', title: 'Orikite · 本地学习数据位置',
     message: '选择本地数据存储位置',
     detail: '课程、学习进度及设置默认保存在系统用户数据目录，你也可以选择其他本地磁盘位置。',
     buttons: ['使用默认位置', '选择学习数据位置'], defaultId: 0, cancelId: 0, noLink: true,
@@ -107,9 +113,9 @@ async function setupStorageOnFirstLaunch() {
 async function chooseNewStorageLocation() {
   const current = app.getPath('userData');
   const confirmation = await dialog.showMessageBox(mainWindow, {
-    type: 'info', title: 'EduPilot · 学习数据位置',
+    type: 'info', title: 'Orikite · 学习数据位置',
     message: '迁移学习数据',
-    detail: '更改后会完全退出 EduPilot。下次启动时将复制课程、进度和设置到新位置。原目录会保留作为备份，核对无误后可自行删除。请先完成正在进行的学习任务。',
+    detail: '更改后会完全退出 Orikite。下次启动时将复制课程、进度和设置到新位置。原目录会保留作为备份，核对无误后可自行删除。请先完成正在进行的学习任务。',
     buttons: ['继续选择', '取消'], defaultId: 1, cancelId: 1, noLink: true,
   });
   if (confirmation.response !== 0) return;
@@ -121,10 +127,10 @@ async function chooseNewStorageLocation() {
     const destination = proposedLocation(defaultUserData, current, choice.filePaths[0]);
     queueLocationMove(defaultUserData, current, destination);
     await dialog.showMessageBox(mainWindow, {
-      type: 'info', title: 'EduPilot · 已安排数据迁移',
+      type: 'info', title: 'Orikite · 已安排数据迁移',
       message: '已保存新学习数据位置',
-      detail: 'EduPilot 将完全退出。下次打开时进行复制和校验；如果复制失败，旧数据保持原样。请勿在迁移过程中删除旧文件夹。',
-      buttons: ['退出 EduPilot'], noLink: true,
+      detail: 'Orikite 将完全退出。下次打开时进行复制和校验；如果复制失败，旧数据保持原样。请勿在迁移过程中删除旧文件夹。',
+      buttons: ['退出 Orikite'], noLink: true,
     });
     app.quit();
   } catch (error) {
@@ -155,7 +161,7 @@ function installSessionGuards() {
   });
   browserSession.setPermissionRequestHandler((contents, permission, callback) => {
     if (!ownsURL(contents.getURL()) || permission !== 'media') { callback(false); return; }
-    dialog.showMessageBox({ type: 'question', title: 'EduPilot', message: '允许使用麦克风进行语音输入？', buttons: ['允许', '取消'], defaultId: 1, cancelId: 1 }).then(result => callback(result.response === 0));
+    dialog.showMessageBox({ type: 'question', title: 'Orikite', message: '允许使用麦克风进行语音输入？', buttons: ['允许', '取消'], defaultId: 1, cancelId: 1 }).then(result => callback(result.response === 0));
   });
 }
 
@@ -164,7 +170,7 @@ function showWindow() {
   if (!mainWindow) {
     mainWindow = new BrowserWindow({
       width: 1360, height: 900, minWidth: 850, minHeight: 620,
-      title: 'EduPilot', backgroundColor: '#f7f7f8',
+      title: 'Orikite', backgroundColor: '#f7f7f8',
       icon: path.join(__dirname, 'logo.png'),
       ...windowsTitleBar, webPreferences: preferences,
     });
@@ -188,11 +194,20 @@ function secureWindow(window) {
   window.on('close', event => { if (!quitting) { event.preventDefault(); window.hide(); } });
   window.on('closed', () => pages.delete(window));
   window.webContents.on('will-navigate', (event, url) => {
+    if (ownsURL(url) && new URL(url).pathname === '/api/auth/oauth/authorize') {
+      event.preventDefault();
+      shell.openExternal(url);
+      return;
+    }
     if (ownsURL(url) || url === statusURL) return;
     event.preventDefault();
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
   });
   window.webContents.setWindowOpenHandler(({ url }) => {
+    if (ownsURL(url) && new URL(url).pathname === '/api/auth/oauth/authorize') {
+      shell.openExternal(url);
+      return { action: 'deny' };
+    }
     if (ownsURL(url)) {
       window.webContents.executeJavaScript(`window.EduNavigation?.navigate(${JSON.stringify(url)})`).catch(() => {});
       return { action: 'deny' };
@@ -375,20 +390,20 @@ async function start() {
   const image = nativeImage.createFromPath(path.join(__dirname, 'logo.png')).resize({ width: 20, height: 20 });
   if (process.platform === 'darwin') image.setTemplateImage(true);
   tray = new Tray(image);
-  tray.setToolTip('EduPilot · AI 学习向导');
+  tray.setToolTip('Orikite · AI 学习向导');
   tray.on('click', showWindow);
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: '打开 EduPilot', click: showWindow },
+    { label: '打开 Orikite', click: showWindow },
     { label: '重新连接', click: () => { if (connection.mode === 'cloud') connectToCloud(connection.cloudUrl); else service?.restart(); } },
     ...(!connection.lockedByEnv ? [{ label: '切换云端 / 本地模式…', click: openConnectionSetup }] : []),
     { type: 'separator' },
     { label: '打开学习数据文件夹', click: () => shell.openPath(path.join(userData, 'data')) },
     { label: '更改学习数据位置…', click: chooseNewStorageLocation },
     { type: 'separator' },
-    { label: '退出 EduPilot', click: () => app.quit() },
+    { label: '退出 Orikite', click: () => app.quit() },
   ]));
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'EduPilot', submenu: [
+    { label: 'Orikite', submenu: [
       { label: '显示工作台', click: showWindow },
       { label: '重新连接', click: () => { if (connection.mode === 'cloud') connectToCloud(connection.cloudUrl); else service?.restart(); } },
       ...(!connection.lockedByEnv ? [{ label: '切换云端 / 本地模式…', click: openConnectionSetup }] : []),
@@ -396,7 +411,7 @@ async function start() {
       { label: '打开学习数据文件夹', click: () => shell.openPath(path.join(userData, 'data')) },
       { label: '更改学习数据位置…', click: chooseNewStorageLocation },
       { type: 'separator' },
-      { role: 'quit', label: '退出 EduPilot' },
+      { role: 'quit', label: '退出 Orikite' },
     ] },
     { label: '编辑', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: '视图', submenu: [{ role: 'reload' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' }] },
@@ -425,7 +440,7 @@ else {
     (service ? service.stop() : Promise.resolve()).finally(() => { tray?.destroy(); app.quit(); });
   });
   app.whenReady().then(start).catch(error => {
-    dialog.showErrorBox('EduPilot 无法启动', error.message);
+    dialog.showErrorBox('Orikite 无法启动', error.message);
     app.quit();
   });
 }

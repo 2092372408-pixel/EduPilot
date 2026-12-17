@@ -7,16 +7,16 @@
   const state = {
     data: null, fresh: false, filter: 'all', moreSkills: false, loading: false, active: true,
     revision: 0, controller: null, shareRevision: 0, shareIds: new Set(), shareResult: null, previewUrl: null,
-    shareTheme: 'paper', shareAspect: 'portrait', shareMotto: '', customBgDataUrl: '', customScrim: 'dark',
+    shareTheme: 'aurora', shareAspect: 'portrait', shareMotto: '', customBgDataUrl: '', customScrim: 'dark',
   };
   const words = {
     zh: {
       eyebrow: 'MY LEARNING', title: '学习主页', myHome: '我的学习主页', greeting: '你好，{name}',
       intro: '把教材变成课程，把学习积累成看得见的进步。', openWorkspace: '学习空间',
-      share: '分享名片', editName: '个人资料与画像', overview: '学习概览', activeCourses: '在学课程', studiedTopics: '已学知识点', masteredTopics: '复习通过',
+      share: '学习海报', editName: '个人资料与画像', overview: '学习概览', activeCourses: '在学课程', studiedTopics: '已学知识点', masteredTopics: '复习通过',
       loading: '正在整理你的学习进度…', retry: '重新加载', loadError: '暂时无法更新学习主页，请重试。', refreshed: '学习主页已更新。',
       courseBusy: '当前对话正在处理中，完成后即可切换课程。',
-      startLearning: '开始学习', next: '继续一点点', begin: '从这里开始', continue: '继续学习', openCourse: '打开课程',
+      startLearning: '开始学习', next: '接着上次学', begin: '从这里开始', continue: '继续学习', openCourse: '打开课程',
       nextTopic: '下一步 · {topic}', allComplete: '这门课的复习已全部通过，随时可以回顾。', materialCourse: '围绕自己的材料提问，逐步建立理解。',
       noCoursesTitle: '从一份教材，开启新的学习', noCoursesNote: '导入自己的资料，或先试一道 Python 诊断题。',
       tryPractice: '做一道 Python 诊断题', tryPracticeNote: '运行、订正，再试一道新题', importMaterials: '带上自己的教材', importNote: '从一份 PDF，开始一门课程',
@@ -29,12 +29,12 @@
       skillsStart: '体验 Python 课程', showMore: '展开更多领域', showLess: '收起领域', extraSkills: '还有 {n} 个已掌握知识点',
       footer: '教材 · 练习 · 进度 · 你的知识网络', project: '项目主页 ↗',
       close: '关闭', nickname: '怎么称呼你？', saveName: '保存昵称', savingName: '正在保存…', nameError: '请输入 1–20 字的昵称。', saveError: '昵称暂时未能保存，请重试。', nameSaved: '昵称已更新。',
-      shareTitle: '定制并分享你的学习名片', bgTheme: '视觉风格与背景', uploadBg: '上传自定义背景图', clearBg: '移除背景图',
+      shareTitle: '我的学习海报', bgTheme: '视觉风格与背景', uploadBg: '上传自定义背景图', clearBg: '移除背景图',
       scrimLabel: '文字叠加风格：', scrimDark: '深色遮罩', scrimLight: '浅色通透',
       aspectLabel: '卡片版式', aspectPortrait: '竖版海报', aspectLandscape: '横版名片', mottoLabel: '卡片寄语（可选）',
       selectCourses: '展示课程（最多 4 门）', showNickname: '显示我的昵称',
-      shareHint: '导出的高清 PNG 附带项目入口二维码，可直接保存分享。', generating: '正在生成学习名片…', previewAlt: '学习名片预览', systemShare: '系统分享', saveImage: '保存高清图片',
-      selectOne: '请选择至少一门课程。', shareError: '图片暂时未能生成，请重试。', shareLimit: '最多选择 4 门课程。', saved: '图片已准备好保存。', shareSheetTitle: '我的 EduPilot 学习名片', shareText: '和我一起，把教材变成课程，把学习积累成进步。', nativeError: '分享未能完成，可以保存图片后分享。',
+      shareHint: '海报展示本月学习日期，二维码仅打开 Orikite 主页。', generating: '正在生成学习名片…', previewAlt: '学习名片预览', systemShare: '系统分享', saveImage: '保存高清图片',
+      selectOne: '请选择至少一门课程。', shareError: '图片暂时未能生成，请重试。', shareLimit: '最多选择 4 门课程。', saved: '图片已准备好保存。', shareSheetTitle: '我的 Orikite 学习名片', shareText: '和我一起，把教材变成课程，把学习积累成进步。', nativeError: '分享未能完成，可以保存图片后分享。',
       bgTooLarge: '图片格式不支持或加载失败，请选择 PNG / JPG / WebP。',
     },
     en: {
@@ -60,8 +60,8 @@
       scrimLabel: 'Text overlay:', scrimDark: 'Dark scrim', scrimLight: 'Light frost',
       aspectLabel: 'Layout', aspectPortrait: 'Portrait Poster', aspectLandscape: 'Landscape Card', mottoLabel: 'Card Motto (optional)',
       selectCourses: 'Courses to show (up to 4)', showNickname: 'Show my name',
-      shareHint: 'Exports a crisp PNG card with a project QR code ready to share.', generating: 'Creating your learning card…', previewAlt: 'Learning card preview', systemShare: 'Share', saveImage: 'Save HD PNG',
-      selectOne: 'Select at least one course.', shareError: 'The image could not be created. Please try again.', shareLimit: 'Choose up to 4 courses.', saved: 'Your image is ready to save.', shareSheetTitle: 'My EduPilot learning card', shareText: 'Turn your materials into courses. Build visible learning progress with me.', nativeError: 'Sharing could not be completed. You can save the image and share it.',
+      shareHint: 'Includes your study dates this month. The QR code opens the Orikite homepage.', generating: 'Creating your learning card…', previewAlt: 'Learning card preview', systemShare: 'Share', saveImage: 'Save HD PNG',
+      selectOne: 'Select at least one course.', shareError: 'The image could not be created. Please try again.', shareLimit: 'Choose up to 4 courses.', saved: 'Your image is ready to save.', shareSheetTitle: 'My Orikite learning card', shareText: 'Turn your materials into courses. Build visible learning progress with me.', nativeError: 'Sharing could not be completed. You can save the image and share it.',
       bgTooLarge: 'Unsupported image format. Choose PNG, JPG, or WebP.',
     },
   };
@@ -74,7 +74,7 @@
   function announce(text) { $('homeAnnouncement').textContent = text; }
   function localize() {
     document.documentElement.lang = language() === 'en' ? 'en' : 'zh-CN';
-    document.title = 'EduPilot · ' + tr('title');
+    document.title = 'Orikite · ' + tr('title');
     document.querySelectorAll('[data-home]').forEach(el => { el.textContent = tr(el.dataset.home); });
     for (const attr of ['aria', 'alt']) document.querySelectorAll('[data-home-' + attr + ']').forEach(el => el.setAttribute(attr === 'aria' ? 'aria-label' : 'alt', tr(el.getAttribute('data-home-' + attr))));
     $('homeSearch').placeholder = tr('searchCourses');
@@ -99,27 +99,16 @@
     $('homeNativeShare').disabled = true;
     $('homeShareStatus').textContent = '';
   }
+  function practiceHref(course, kp) {
+    return '/choice.html?' + new URLSearchParams({ course, kp });
+  }
   async function buildGuestHomeData() {
     const res = await (window.eduFetch || fetch)('/api/guest/catalog?lang=' + language());
     if (!res.ok) throw Object.assign(new Error('guest_failed'), { status: res.status });
     const cat = await res.json();
-    let guestState = {};
-    try { guestState = JSON.parse(localStorage.getItem('edupilot_guest_state_v1') || '{}') || {}; } catch (_) {}
+    const guestState = GuestPractice.read();
     const course = cat.course;
-    const kps = [];
-    for (const ch of course?.chapters || []) {
-      for (const kp of ch.knowledgePoints || []) kps.push(kp);
-    }
-    const localKps = guestState.courseLearning?.[course.id]?.kps || {};
-    let studiedTopics = 0;
-    let masteredTopics = 0;
-    let firstUnfinished = null;
-    for (const kp of kps) {
-      const rec = localKps[kp.id];
-      if (rec && rec.phase && rec.phase !== 'not_started') studiedTopics += 1;
-      if (rec && rec.phase === 'mastered') masteredTopics += 1;
-      else if (!firstUnfinished) firstUnfinished = kp;
-    }
+    const { topics: kps, studied: studiedTopics, mastered: masteredTopics, next } = GuestPractice.progress(course, cat.quizzes);
     const courseCard = {
       id: course.id,
       title: course.title,
@@ -131,9 +120,8 @@
       masteredTopics,
       dueCount: 0,
       status: masteredTopics === kps.length && kps.length ? 'completed' : (studiedTopics > 0 ? 'learning' : 'not_started'),
-      nextTopic: firstUnfinished
-        ? { title: firstUnfinished.title, href: '/?course=' + encodeURIComponent(course.id) + '&kp=' + encodeURIComponent(firstUnfinished.id) }
-        : (kps[0] ? { title: kps[0].title, href: '/?course=' + encodeURIComponent(course.id) + '&kp=' + encodeURIComponent(kps[0].id) } : null),
+      topics: kps,
+      nextTopic: next ? { title: next.title, href: practiceHref(course.id, next.id) } : null,
       href: '/?course=' + encodeURIComponent(course.id),
     };
     return {
@@ -170,6 +158,18 @@
         }
       }
       if (revision !== state.revision || !state.active) return;
+      document.querySelector('.home-shortcuts').hidden = Boolean(data.localOnlyTools || data.guestMode);
+      if (data.localOnlyTools && !data.guestMode && data.courses.length) {
+        const course = data.courses[0];
+        const scope = uid + '@' + course.id;
+        const params = new URLSearchParams({ sessionId: scope, lang: language() });
+        const [snapshot, list] = await Promise.all([
+          request('/api/course?' + params, { signal: controller.signal }),
+          request('/api/conversations?' + params, { signal: controller.signal }),
+        ]).catch(() => []);
+        if (revision !== state.revision || !state.active) return;
+        if (snapshot && list) course.resume = StudyResume.checkpoint(snapshot, list.conversations, scope);
+      }
       state.data = data;
       state.fresh = true;
       state.loading = false;
@@ -180,6 +180,9 @@
       if ($('homeShareDialog').open) {
         const existing = new Set(data.courses.map(course => course.id));
         state.shareIds = new Set([...state.shareIds].filter(id => existing.has(id)));
+        const log = await request('/api/study-planner?uid=' + encodeURIComponent(uid), { signal:controller.signal }).catch(() => null);
+        if (revision !== state.revision || !state.active) return;
+        state.sharePlanner = log?.planner;
         renderShareChoices();
         await renderShare();
       }
@@ -212,18 +215,75 @@
     $('homeStudied').textContent = number(data.summary.studiedTopics);
     $('homeMastered').textContent = number(data.summary.masteredTopics);
     $('homeCourseSummary').textContent = tr('courseSummary', { courses: data.courses.length, completed: number(data.summary.completedCourses) });
-    renderNext(); renderCourses(); renderSkills();
+    const guest = Boolean(data.guestMode);
+    document.body.classList.toggle('guest-home', guest);
+    $('homeShare').hidden = guest;
+    $('guestLogin').hidden = !guest;
+    $('guestLogin').textContent = language() === 'en' ? 'Sign in' : '登录';
+    $('homeSkills').closest('section').hidden = !data.domains?.length;
+    document.querySelector('.home-course-tools').hidden = data.courses.length < 2;
+    renderNext();
+    if (guest) renderGuestTopics(data.courses[0]);
+    else { renderCourses(); renderSkills(); }
+  }
+  function renderGuestTopics(course) {
+    const en = language() === 'en';
+    $('homeGreeting').textContent = state.data.profile.nickname === (en ? 'Guest' : '体验用户')
+      ? (en ? 'Welcome to Orikite' : '欢迎来到 Orikite') : tr('greeting', { name: state.data.profile.nickname });
+    $('homeCoursesTitle').textContent = en ? 'Course outline' : '课程大纲';
+    $('homeCourseSummary').textContent = en ? 'Practice is saved on this device' : '体验模式下，练习进度保存在本机';
+    const rows = course.topics.map((topic, i) => {
+      const href = topic.count ? practiceHref(course.id, topic.id) : '/knowledge-graph.html';
+      const row = link('', href, 'home-topic');
+      const done = topic.count && topic.answered === topic.count;
+      row.classList.toggle('practiced', !!done);
+      row.append(node('span', 'topic-index', done ? '✓' : String(i + 1).padStart(2, '0')),
+        node('strong', '', topic.title), node('span', 'topic-count', topic.count
+          ? topic.answered + ' / ' + topic.count + (en ? ' questions' : ' 题') : (en ? 'View map' : '查看图谱')),
+        node('span', 'topic-open', '›'));
+      return row;
+    });
+    $('homeCourses').replaceChildren(...rows);
+    const practiced = course.topics.reduce((sum, t) => sum + t.answered, 0);
+    const total = course.topics.reduce((sum, t) => sum + t.count, 0);
+    const stat = $('homeActiveCourses');
+    stat.textContent = practiced + ' / ' + total;
+    stat.nextElementSibling.textContent = en ? 'Questions tried' : '已练题目';
+    $('homeMastered').textContent = course.topics.length;
+    $('homeMastered').nextElementSibling.textContent = en ? 'Total topics' : '全部知识点';
   }
   function renderNext() {
     const courses = state.data.courses;
     const remembered = localStorage.getItem('eduowl_course');
-    const selected = courses.find(course => course.id === remembered && course.status === 'learning') || courses.find(course => course.status === 'learning') || courses.find(course => course.id === remembered) || courses[0];
+    const selected = courses.find(course => course.resume) || courses.find(course => course.id === remembered && course.status === 'learning') || courses.find(course => course.status === 'learning') || courses.find(course => course.id === remembered) || courses[0];
     const content = node('div', 'home-next-text');
     content.append(node('p', 'home-eyebrow', tr(selected?.studiedTopics ? 'next' : 'begin')));
     const title = node('h2', '', selected?.title || tr('noCoursesTitle')); title.id = 'homeNextTitle'; content.append(title);
     const subtitle = selected ? (selected.nextTopic ? tr('nextTopic', { topic: selected.nextTopic.title }) : tr(selected.status === 'completed' ? 'allComplete' : 'materialCourse')) : tr('noCoursesNote');
     content.append(node('p', '', subtitle));
     const action = link(tr(selected ? (selected.studiedTopics ? 'continue' : 'openCourse') : 'importMaterials'), selected?.nextTopic?.href || selected?.href || '/upload.html', 'home-button home-primary');
+    if (state.data.guestMode) {
+      const en = language() === 'en';
+      action.textContent = selected.studiedTopics ? (en ? 'Continue practice' : '继续练习') : (en ? 'Start practice' : '开始练习');
+    }
+    const resume = selected?.resume;
+    if (resume) {
+      const en = language() === 'en';
+      const params = new URLSearchParams({ course: selected.id, lang: language() });
+      if (resume.topic) params.set('kp', resume.topic.id);
+      if (resume.practice) {
+        const position = (resume.practice.index + 1) + ' / ' + resume.topic.quiz.length;
+        content.lastElementChild.textContent = resume.topic.title + ' · ' + (en ? 'Question ' + position : '第 ' + position + ' 题');
+        action.href = '/choice.html?' + params;
+        action.textContent = en ? 'Resume practice' : '继续练习';
+      } else if (resume.chat) {
+        params.set('resume', 'chat');
+        action.href = '/?' + params;
+        content.lastElementChild.textContent = resume.chat.title;
+        action.textContent = en ? 'Continue chat' : '继续对话';
+      }
+    }
+    action.append(node('span', 'action-arrow', '→'));
     $('homeNext').replaceChildren(content, action);
   }
   function progress(course) {
@@ -363,6 +423,7 @@
     const revision = state.shareRevision;
     try {
       const snapshot = window.EduHomeShare.buildSnapshot(state.data, {
+        planner: state.sharePlanner,
         courseIds: [...state.shareIds],
         showName: $('homeShowName').checked,
         lang: language(),
@@ -395,7 +456,7 @@
     const started = state.data.courses.filter(course => course.studiedTopics > 0 || course.masteredTopics > 0);
     state.shareIds = new Set((started.length ? started : state.data.courses).slice(0, 4).map(course => course.id));
     $('homeShowName').checked = true;
-    if (!state.shareMotto && state.data.profile?.bio) state.shareMotto = state.data.profile.bio;
+    state.sharePlanner = null;
     if ($('homeShareMotto')) $('homeShareMotto').value = state.shareMotto;
     renderShareThemes();
     updateCustomBgControls();
@@ -489,10 +550,10 @@
   window.addEventListener('edu:navigation-status', event => {
     if (event.detail?.code === 'course_busy') { $('homeNavigationNotice').textContent = tr('courseBusy'); $('homeNavigationNotice').hidden = false; }
   });
-  window.addEventListener('edu:view-state', event => {
+  window.addEventListener('edu:activate', event => {
     const active = event.detail?.active !== false; state.active = active;
-    if (!active) { state.controller?.abort(); return; }
-    if (!state.data && !state.loading) load();
+    if (!active) { state.controller?.abort(); state.loading = false; return; }
+    if (event.detail.refresh || (!state.data && !state.loading)) load();
   });
   window.addEventListener('storage', event => { if (event.key === 'eduowl_course' && state.data) renderNext(); });
   window.addEventListener('message', event => {

@@ -123,3 +123,54 @@
 @media(max-width:1100px) { .kg-workspace { grid-template-columns: minmax(0, 1fr) 300px; } .kg-shell { padding: 20px 20px; } .kg-detail { padding: 16px; } }
 @media(max-width:850px) { .kg-workspace { grid-template-columns: 1fr; } .kg-detail { position: static; max-height: none; } .kg-detail-empty { padding: 18px 0; } .kg-empty-mark { display: none; } .kg-stats { grid-template-columns: repeat(2, 1fr); gap: 12px 0; } .kg-stat:nth-child(3) { border-left: 0; padding-left: 0; } .kg-recommendations { grid-template-columns: 1fr; } .kg-recommendation { border-right: 0; border-bottom: 1px solid var(--kg-line); } .kg-recommendation:last-child { border-bottom: 0; } .kg-section-title { align-items: start; flex-direction: column; gap: 4px; } .kg-viewport { height: 440px; } }
 @media(max-width:520px) { .kg-shell { padding: 18px 14px; } .kg-heading { align-items: start; gap: 12px; } .kg-heading h1 { font-size: 21px; } .kg-heading > .kg-btn { font-size: 11px; padding: 6px 10px; flex-shrink: 0; } .kg-toolbar { padding: 10px; gap: 8px; } .kg-toolbar label { min-width: 0; flex: 1; } .kg-toolbar .kg-search { flex: 1 0 100%; } .kg-view-switch { margin-left: auto; } .kg-legend { gap: 10px; } .kg-map-head { align-items: start; } .kg-viewport { height: 380px; } }
+
+.kg-page { --kg-accent: var(--primary); --kg-soft: var(--primary-light); --kg-line: var(--border); background: var(--bg); }
+.kg-page .kg-panel, .kg-page .kg-recommendations { border-radius: 16px; background: var(--panel); }
+.kg-page .kg-recommendation { background: var(--panel); color: var(--text); }
+.kg-page .kg-recommendation:hover { background: var(--primary-light); }
+.kg-stat strong { color: var(--primary); }
+
+.kg-heading h1 { font-size: 26px; }
+.kg-page :is(.kg-heading h1, .kg-detail h2, .kg-detail-section h3, .kg-section-title h2, .kg-key-points) { color: var(--text); }
+.kg-page :is(.kg-heading p, .kg-detail-section p, .kg-node-summary, .kg-toolbar label) { color: var(--text-2); }
+.kg-page :is(.kg-heading p, .kg-detail-section p, .kg-node-summary, .kg-key-points li) { font-size: 14px; line-height: 1.7; }
+.kg-page :is(.kg-toolbar input, .kg-toolbar select, .kg-form textarea, .kg-form input, .kg-form select, .kg-btn) { min-height: 38px; border-radius: 10px; color: var(--text); background: var(--panel); border-color: var(--border-strong); font-size: 13px; }
+.kg-page .kg-btn.kg-primary { background: var(--primary-dark); border-color: transparent; color: white; }
+.kg-page .kg-recommendation { padding: 15px 18px; }
+.kg-recommendation strong { font-size: 15px; }
+.kg-page .kg-viewport { background-color: var(--panel); background-image: radial-gradient(var(--border-strong) .85px, transparent .85px); }
+.kg-page .kg-card, .kg-course-card { fill: var(--panel); stroke: var(--border-strong); }
+.kg-page :is(.kg-title, .kg-chapter-title, .kg-course-title) { fill: var(--text); font-size: 14px; }
+.kg-page :is(.kg-meta, .kg-course-sub) { fill: var(--text-2); font-size: 12px; }
+.kg-page .kg-chapter-card { fill: var(--bg); stroke: var(--border); }
+.kg-node[data-kind="concept"]:is(:hover, :focus, [aria-pressed="true"]) .kg-card { fill: var(--primary-light); stroke: var(--primary); }
+#kgGraph.has-focus .kg-edge[data-selected="true"] { stroke: var(--primary); }
+.kg-detail-actions .kg-btn { display: inline-flex; align-items: center; justify-content: center; flex: 1 0 auto; font-weight: 600; }
+.kg-page .kg-detail-section h3 { font-size: 15px; }
+.kg-page .kg-detail-section .kg-muted { font-size: 12px; }
+
+.kg-page .kg-list-row { padding: 14px 12px; color: var(--text); border-color: var(--border); }
+.kg-page .kg-list-row:hover { background: var(--bg); }
+.kg-page .kg-list-row[aria-pressed="true"] { background: var(--primary-light); color: var(--primary); border-radius: 12px; border-color: transparent; }
+.kg-page .kg-list-row strong { font-size: 15px; }
+.kg-page :is(.kg-list-row small, .kg-list-row > span:last-child, .kg-breadcrumb, .kg-form label, .kg-note-bottom span, .kg-connection small, .kg-detail-section .kg-muted, .kg-footer, .kg-empty) { font-size: 13px; line-height: 1.6; color: var(--text-2); }
+.kg-page .kg-status-badge { background: var(--primary-light); border: 0; color: var(--primary); border-radius: 8px; font-size: 13px; padding: 4px 10px; }
+.kg-page .kg-connection { padding: 12px 14px; background: var(--bg); border: 0; border-radius: 12px; margin-bottom: 8px; }
+.kg-page .kg-connection button { font-size: 14px; font-weight: 600; color: var(--primary); overflow-wrap: anywhere; }
+.kg-page .kg-connection .kg-remove { color: var(--text-2); font-size: 13px; }
+.kg-page .kg-form { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.kg-page .kg-form :is(input, select, textarea) { min-width: 0; font-size: 14px; padding: 10px 12px; }
+.kg-page .kg-form textarea { min-height: 122px; }
+.kg-page .kg-form .kg-btn { font-size: 14px; font-weight: 600; color: var(--primary); background: var(--primary-light); border: 0; padding: 10px 16px; }
+.kg-page .kg-form .kg-btn:hover { background: var(--primary); color: white; }
+.kg-page .kg-detail-actions .kg-btn.kg-primary:hover { color: white; background: var(--primary); }
+
+.kg-viewport.kg-path { height:auto; max-height:540px; min-height:0; }
+.kg-path #kgGraph { min-width:560px; height:auto; }
+.kg-page .kg-view-switch button[aria-pressed=true]{background:var(--primary-light);color:var(--primary);font-weight:650}
+.kg-page .kg-view-switch button:disabled{opacity:.45}
+.kg-page .kg-map-note {background:var(--panel); color:var(--text-2); padding:4px 20px 14px;font-size:13px}
+.kg-path [data-svg-node]:is(:focus-visible,:hover) rect{stroke:var(--primary);stroke-width:2}
+
+.kg-heading #kgLessons{margin-left:auto}
+@media(max-width:620px){.kg-heading{flex-wrap:wrap}.kg-heading #kgLessons{margin-left:0}}

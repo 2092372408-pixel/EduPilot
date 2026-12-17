@@ -1,7 +1,7 @@
 /* Render gallery-grade customizable PNG learning cards (presets, custom backgrounds, portrait & landscape). */
 (function () {
   'use strict';
-  const projectUrl = 'https://github.com/2092372408-pixel/EduPilot';
+  const projectUrl = 'https://edupilot.online/';
   const list = value => Array.isArray(value) ? value : [];
   const cleanText = (value, length = 180) => typeof value === 'string'
     ? [...value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, length).join('') : '';
@@ -145,7 +145,55 @@
     return THEMES.find((t) => t.id === themeId) || THEMES[0];
   }
 
-  function buildSnapshot(data, { courseIds = [], showName = true, lang = 'zh', theme = 'paper', aspect = 'portrait', motto = '', customBgDataUrl = '', customScrim = 'dark' } = {}) {
+  function monthData(planner, offset = 0) {
+    const now = new Date(), date = new Date(now.getFullYear(), now.getMonth()+offset, 1);
+    const key = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+    const today = key(now), checked = new Set();
+    for (const [day,item] of Object.entries(planner?.studyDays || {})) {
+      if (day <= today && (item.checkedIn || item.minutes || item.sessions)) checked.add(day);
+    }
+    for (const task of planner?.tasks || []) if (task.done && !task.deleted && task.date <= today) checked.add(task.date);
+    const cursor = new Date(now);
+    if (!checked.has(today)) cursor.setDate(cursor.getDate()-1);
+    let streak = 0;
+    while (checked.has(key(cursor))) { streak++; cursor.setDate(cursor.getDate()-1); }
+    const start = (date.getDay()+6)%7;
+    const days = Array.from({length:new Date(date.getFullYear(),date.getMonth()+1,0).getDate()},(_,i)=>{
+      const value = key(new Date(date.getFullYear(),date.getMonth(),i+1));
+      return {num:i+1,active:checked.has(value),today:value===today,future:value>today};
+    });
+    return {date,start,days,streak,total:days.filter(d=>d.active).length,ready:!!planner};
+  }
+
+  const weekdays = en => en ? ['M','T','W','T','F','S','S'] : [...'一二三四五六日'];
+  const monthLabel = (date,en) => date.toLocaleDateString(en?'en-US':'zh-CN',{year:'numeric',month:'long'});
+  function calendar(el,planner,en,share) {
+    if (!el) return;
+    let offset = 0;
+    function paint() {
+      const {date,days,start,total} = monthData(planner,offset);
+      el.innerHTML = `<div class="ep-month-title"><strong>${monthLabel(date,en)}</strong>
+        <button aria-label="${en?'Previous month':'上个月'}" type="button" data-prev-month ${offset<=-11?'disabled':''}>‹</button>
+        <button aria-label="${en?'Next month':'下个月'}" type="button" data-next-month ${!offset?'disabled':''}>›</button></div>
+        <div class="ep-week">${weekdays(en).map(w=>'<small>'+w+'</small>').join('')}</div>
+        <div class="ep-days">${days.map((day,i)=>{
+          const col=(i+start)%7;
+          const left = day.active && col && days[i-1]?.active;
+          const right = day.active && col<6 && days[i+1]?.active;
+          return `<span class="${day.active?'hit':''} ${left?'prev':''} ${right?'next':''} ${day.future?'later':''}" ${day.today?'aria-current="date"':''} style="grid-column:${col+1}">
+            <b ${day.active ? `aria-label="${day.num} ${en?'checked in':'已打卡'}"` : ''}>${day.num}</b></span>`;
+        }).join('')}</div>
+        <div class="ep-month-foot"><span aria-live="polite">${en?total+(total===1?' day studied':' days studied'):'本月打卡 '+total+' 天'}</span>
+        <button type="button" data-streak-share>${en?'Share today’s card':'分享学习海报'} ↗</button></div>`;
+      el.querySelector('[data-prev-month]').onclick=()=>{offset--;paint();};
+      el.querySelector('[data-next-month]').onclick=()=>{offset++;paint();};
+      el.querySelector('[data-streak-share]').onclick=share;
+    }
+    paint();
+  }
+
+
+  function buildSnapshot(data, { planner, courseIds = [], showName = true, lang = 'zh', theme = 'paper', aspect = 'portrait', motto = '', customBgDataUrl = '', customScrim = 'dark' } = {}) {
     const catalog = new Map();
     for (const course of list(data?.courses)) if (course && typeof course.id === 'string' && !catalog.has(course.id)) catalog.set(course.id, course);
     const ids = [...new Set(list(courseIds))].filter(id => catalog.has(id)).slice(0, 4);
@@ -194,6 +242,7 @@
       customScrim: customScrim === 'light' ? 'light' : 'dark',
       generatedAt: Number.isFinite(date.getTime()) ? date.toISOString() : '',
       projectUrl,
+      month: monthData(planner),
       summary,
       courses,
       skills,
@@ -363,200 +412,116 @@
       hasCustomBg: !!customImg,
       customScrim: snapshot.customScrim,
     });
-    const mottoText = snapshot.motto || text.subtitle;
     const date = new Date(snapshot.generatedAt);
-    const dateLabel = Number.isFinite(date.getTime())
-      ? date.toLocaleDateString(snapshot.lang === 'en' ? 'en-US' : 'zh-CN', { year: 'numeric', month: 'short', day: 'numeric' })
-      : '';
-
     const canvas = document.createElement('canvas');
     let context = canvas.getContext('2d');
     if (!context) throw new Error(text.canvasError);
 
-    if (snapshot.aspect === 'landscape') {
-      canvas.width = 1440;
-      canvas.height = 900;
-      context = canvas.getContext('2d');
-      context.textBaseline = 'top';
-      paintBackground(context, canvas.width, canvas.height, palette, customImg, snapshot.customScrim);
+    const wide = snapshot.aspect === 'landscape';
+    canvas.width = wide ? 1440 : 1080;
+    canvas.height = wide ? 900 : 1440;
+    const en = snapshot.lang === 'en', m = snapshot.month;
+    const {ink, muted, cardBg, line} = palette;
+    const accent = palette.dark ? '#9bdbff' : ['paper','aurora'].includes(snapshot.theme) ? '#2854db' : palette.accent;
+    const label = (s,x,y,px,color=ink,weight=650,max=900,align='left') => {
+      context.textAlign=align;
+      font(context,px,weight);
+      context.fillStyle=color;
+      context.fillText(fit(context,String(s),max),x,y);
+    };
+    context.textBaseline='middle';
+    paintBackground(context,canvas.width,canvas.height,palette,customImg,snapshot.customScrim);
+    context.drawImage(logo,64,55,54,54);
+    label('Orikite',130,83,37);
+    const heroW = wide ? 642 : 950;
+    const flight = await imageAsset('/flight.svg',text.imageError);
+    context.drawImage(flight,wide?385:545,wide?80:24,wide?305:500,wide?211:346);
+    const owner = snapshot.nickname;
+    label(owner ? (en?owner+'’s streak':owner+' 的连续学习') : (en?'Study streak':'连续学习'),67,wide?165:176,32,muted,600,wide?340:475);
+    const days = m.ready ? String(m.streak) : '–';
+    const h = wide ? 269 : 300;
+    label(days,56,h,wide?140:172,accent,820,340);
+    const after = 75+Math.min(context.measureText(days).width,340);
+    label(en?(m.streak===1?'day':'days'):'天',after,h+30,44,ink,730,140);
+    const q = snapshot.motto || (en?'One day, one more step.':'今天，也为好奇心留了一点时间。');
+    font(context,wide?26:32,550);
+    wrap(context,q,heroW,2).forEach((s,i)=>label(s,66,(wide?374:428)+i*(wide?34:41),wide?26:32,muted,550,heroW));
 
-      const pad = 58;
-      // Outer editorial hairline border
-      rounded(context, 24, 24, canvas.width - 48, canvas.height - 48, 20, null, palette.line);
-
-      const leftW = 540;
-      const rightX = pad + leftW + 48;
-      const rightW = canvas.width - rightX - pad;
-
-      // Left Column: Brand, Identity, Motto, Stats, QR Footer
-      context.drawImage(logo, pad, pad, 40, 40);
-      font(context, 22, 650); context.fillStyle = palette.ink; context.fillText('EduPilot', pad + 52, pad + 8);
-      if (dateLabel) {
-        font(context, 16, 500); context.fillStyle = palette.subtle;
-        context.fillText(dateLabel, pad + 52, pad + 34);
+    const cx = wide?741:58, cy = wide?58:514, cw = wide?642:964, ch = wide?574:466;
+    rounded(context,cx,cy,cw,ch,38,cardBg,line);
+    label(monthLabel(m.date,en),cx+38,cy+54,34,ink,700,315);
+    label(m.ready?(en?m.total+(m.total===1?' day studied':' days studied'):'本月打卡 '+m.total+' 天'):(en?'Calendar unavailable':'日历暂不可用'),cx+cw-37,cy+54,25,accent,660,cw-373,'right');
+    const dx=(cw-62)/7, rows = Math.ceil((m.start+m.days.length)/7), dy=(ch-152)/rows;
+    const mid = col => cx+31+dx*(col+.5);
+    weekdays(en).forEach((s,i)=>label(s,mid(i),cy+111,22,muted,550,60,'center'));
+    const colors=['#345de2','#7352d8','#007e75','#b95326','#1c68c4','#604ec4'];
+    m.days.forEach((d,i)=>{
+      const row=Math.floor((m.start+i)/7), col=(m.start+i)%7;
+      const x=mid(col),y=cy+137+dy*(row+.5),r=Math.min(29,dy*.435);
+      if (d.active) {
+        const left=col && m.days[i-1]?.active, right=col<6 && m.days[i+1]?.active;
+        const color=colors[row];
+        context.fillStyle=color;
+        if (left) context.fillRect(x-dx/2-1,y-r,dx/2+1,r*2);
+        if (right) context.fillRect(x,y-r,dx/2+1,r*2);
+        rounded(context,x-r,y-r,2*r,2*r,r,color);
       }
+      if (d.today) {context.beginPath();context.arc(x,y,r,0,2*Math.PI);context.strokeStyle='#ff9349';context.lineWidth=4;context.stroke();}
+      context.globalAlpha = d.future ? .42 : 1;
+      label(d.num,x,y+1,wide?25:26,d.active?'#fff':ink,d.active?740:500,64,'center');
+      context.globalAlpha=1;
+    });
 
-      font(context, 13, 600); context.fillStyle = palette.subtle;
-      context.fillText(text.eyebrow, pad, 148);
-      font(context, 42, 680); context.fillStyle = palette.ink;
-      const tLines = wrap(context, snapshot.nickname ? text.named(snapshot.nickname) : text.title, leftW, 2);
-      tLines.forEach((line, i) => context.fillText(line, pad, 178 + i * 52));
-      const subY = 178 + tLines.length * 52 + 14;
-      font(context, 20, 450); context.fillStyle = palette.muted;
-      wrap(context, mottoText, leftW, 2).forEach((line, i) => context.fillText(line, pad, subY + i * 30));
+    const top = wide?467:1017;
+    label(en?'Course progress':'学习进度',66,top,30,ink,700,310);
+    label(en?snapshot.summary.masteredTopics+' mastered':'掌握 '+snapshot.summary.masteredTopics+' 个知识点',heroW+55,top,24,accent,650,280,'right');
+    const entries = snapshot.courses;
+    const step = Math.min(78,(wide?178:166)/Math.max(1,entries.length));
+    entries.forEach((course,i)=>{
+      const y=top+48+i*step;
+      label(course.title,67,y,25,muted,580,heroW*.55);
+      const x=68+heroW*.57,w=heroW*.27;
+      rounded(context,x,y-6,w,12,6,line);
+      if(course.progressPercent) rounded(context,x,y-6,Math.max(12,w*course.progressPercent/100),12,6,accent);
+      label(course.progressPercent+'%',heroW+54,y,24,ink,700,90,'right');
+    });
+    if (!entries.length) label(text.emptyCourses,66,top+52,25,muted,500,heroW);
+    const foot=wide?690:1228;
+    context.fillStyle=line;context.fillRect(64,foot,canvas.width-128,2);
+    const skill = snapshot.skills[0]?.title || snapshot.domains[0]?.title;
+    label(skill ? (snapshot.skills.length ? (en?'Mastered · ':'已掌握 · '):(en?'Exploring · ':'正在学 · '))+skill : (en?'Learn with me on Orikite':'和我一起，在 Orikite 学习'),66,foot+77,32,ink,680,canvas.width-340);
+    label(en?'Scan to start   /   edupilot.online':'扫码进入主页   /   edupilot.online',66,foot+133,25,muted,500,canvas.width-320);
+    drawQrBlock(context,qr,canvas.width-245,foot+15,184);
 
-      const statsY = 398;
-      rounded(context, pad, statsY, leftW, 118, 14, palette.cardBg, palette.line);
-      const stats = [[snapshot.summary.courses, text.courses], [snapshot.summary.studiedTopics, text.studied], [snapshot.summary.masteredTopics, text.mastered]];
-      stats.forEach(([num, lbl], idx) => {
-        const sx = pad + 26 + idx * (leftW / 3);
-        if (idx) { context.fillStyle = palette.line; context.fillRect(sx - 20, statsY + 24, 1, 70); }
-        font(context, 38, 660); context.fillStyle = palette.ink; context.fillText(String(num), sx, statsY + 20);
-        font(context, 15, 500); context.fillStyle = palette.subtle; context.fillText(fit(context, lbl, leftW / 3 - 34), sx, statsY + 74);
-      });
-
-      const footY = canvas.height - pad - 134;
-      rounded(context, pad, footY, leftW, 134, 14, palette.cardSoft, palette.line);
-      drawQrBlock(context, qr, pad + leftW - 122, footY + 11, 112);
-      font(context, 18, 620); context.fillStyle = palette.ink; context.fillText(text.scan, pad + 22, footY + 24);
-      font(context, 14, 450); context.fillStyle = palette.muted;
-      wrap(context, text.footer, leftW - 166, 2).forEach((line, i) => context.fillText(line, pad + 22, footY + 56 + i * 22));
-      font(context, 13, 500); context.fillStyle = palette.subtle;
-      context.fillText(fit(context, projectUrl, leftW - 166), pad + 22, footY + 104);
-
-      // Right Column: Courses & Mastered Pills
-      font(context, 16, 620); context.fillStyle = palette.subtle;
-      context.fillText(text.courseSection, rightX, pad + 10);
-      if (!snapshot.courses.length) {
-        rounded(context, rightX, pad + 44, rightW, 110, 14, palette.cardBg, palette.line);
-        font(context, 18); context.fillStyle = palette.muted; context.fillText(text.emptyCourses, rightX + 24, pad + 86);
-      }
-      snapshot.courses.slice(0, 4).forEach((c, idx) => {
-        const cy = pad + 42 + idx * 102;
-        rounded(context, rightX, cy, rightW, 90, 14, palette.cardBg, palette.line);
-        font(context, 21, 600); context.fillStyle = palette.ink;
-        context.fillText(fit(context, c.title, rightW - 110), rightX + 22, cy + 16);
-        context.textAlign = 'right';
-        font(context, 18, 650); context.fillStyle = palette.accent;
-        context.fillText(c.progressPercent + '%', rightX + rightW - 22, cy + 18);
-        context.textAlign = 'left';
-        font(context, 15, 450); context.fillStyle = palette.subtle;
-        context.fillText(fit(context, text.progress(c.masteredTopics, c.totalTopics), rightW - 44), rightX + 22, cy + 46);
-        rounded(context, rightX + 22, cy + 72, rightW - 44, 5, 3, palette.line);
-        if (c.progressPercent) rounded(context, rightX + 22, cy + 72, (rightW - 44) * c.progressPercent / 100, 5, 3, palette.accent);
-      });
-
-      const pillsY = 500;
-      const pillItems = snapshot.skills.length ? snapshot.skills : snapshot.domains;
-      const pillHeading = snapshot.skills.length ? text.skillSection : text.domainSection;
-      font(context, 16, 620); context.fillStyle = palette.subtle;
-      context.fillText(pillHeading, rightX, pillsY);
-      if (!pillItems.length) {
-        font(context, 17); context.fillStyle = palette.muted; context.fillText(text.emptySkills, rightX, pillsY + 42);
-      } else {
-        const colW = (rightW - 14) / 2;
-        pillItems.slice(0, 6).forEach((item, idx) => {
-          const px = rightX + (idx % 2) * (colW + 14);
-          const py = pillsY + 34 + Math.floor(idx / 2) * 58;
-          rounded(context, px, py, colW, 46, 10, palette.pillBg, palette.line);
-          font(context, 17, 550); context.fillStyle = palette.pillInk;
-          context.fillText(fit(context, item.title, colW - 28), px + 14, py + 13);
-        });
-      }
-    } else {
-      // Portrait Editorial Card (1080px wide)
-      canvas.width = 1080;
-      const padding = 68, width = canvas.width - padding * 2;
-      font(context, 46, 680);
-      const titleLines = wrap(context, snapshot.nickname ? text.named(snapshot.nickname) : text.title, width, 2);
-      font(context, 22);
-      const subtitleLines = wrap(context, mottoText, width, 2);
-      const heroEnd = 178 + titleLines.length * 58 + 14 + subtitleLines.length * 34;
-      const statsY = heroEnd + 30;
-      const courseY = statsY + 128 + 38;
-      const courseEnd = courseY + 44 + (snapshot.courses.length ? snapshot.courses.length * 100 + (snapshot.courses.length - 1) * 12 : 84);
-      const pillItems = [...snapshot.skills.slice(0, 6), ...snapshot.domains.slice(0, 4)].slice(0, 6);
-      const tagRows = items => Math.ceil(items.length / 3);
-      const skillsHeight = pillItems.length ? 46 + tagRows(pillItems) * 48 + (tagRows(pillItems) - 1) * 12 + 20 : 54;
-      const contentEnd = courseEnd + 34 + skillsHeight;
-      canvas.height = Math.max(1180, contentEnd + 228);
-
-      context = canvas.getContext('2d');
-      context.textBaseline = 'top';
-      paintBackground(context, canvas.width, canvas.height, palette, customImg, snapshot.customScrim);
-      rounded(context, 24, 24, canvas.width - 48, canvas.height - 48, 22, null, palette.line);
-
-      context.drawImage(logo, padding, 54, 42, 42);
-      font(context, 24, 650); context.fillStyle = palette.ink; context.fillText('EduPilot', padding + 54, 62);
-      font(context, 18, 500); context.fillStyle = palette.subtle; context.textAlign = 'right';
-      context.fillText(dateLabel, canvas.width - padding, 66); context.textAlign = 'left';
-      context.fillStyle = palette.line; context.fillRect(padding, 122, width, 1);
-
-      font(context, 14, 620); context.fillStyle = palette.subtle; context.fillText(text.eyebrow, padding, 146);
-      font(context, 46, 680); context.fillStyle = palette.ink;
-      titleLines.forEach((line, idx) => context.fillText(line, padding, 178 + idx * 58));
-      font(context, 22, 450); context.fillStyle = palette.muted;
-      subtitleLines.forEach((line, idx) => context.fillText(line, padding, 178 + titleLines.length * 58 + 14 + idx * 34));
-
-      rounded(context, padding, statsY, width, 128, 16, palette.cardBg, palette.line);
-      const stats = [[snapshot.summary.courses, text.courses], [snapshot.summary.studiedTopics, text.studied], [snapshot.summary.masteredTopics, text.mastered]];
-      stats.forEach(([num, lbl], idx) => {
-        const x = padding + 30 + idx * (width / 3);
-        if (idx) { context.fillStyle = palette.line; context.fillRect(x - 30, statsY + 26, 1, 76); }
-        font(context, 42, 680); context.fillStyle = palette.ink; context.fillText(String(num), x, statsY + 20);
-        font(context, 17, 500); context.fillStyle = palette.subtle; context.fillText(fit(context, lbl, width / 3 - 44), x, statsY + 80);
-      });
-
-      font(context, 18, 620); context.fillStyle = palette.subtle; context.fillText(text.courseSection, padding, courseY);
-      if (!snapshot.courses.length) {
-        rounded(context, padding, courseY + 44, width, 84, 14, palette.cardBg, palette.line);
-        font(context, 20); context.fillStyle = palette.muted; context.fillText(text.emptyCourses, padding + 24, courseY + 74);
-      }
-      snapshot.courses.forEach((course, idx) => {
-        const y = courseY + 44 + idx * 112;
-        rounded(context, padding, y, width, 100, 14, palette.cardBg, palette.line);
-        font(context, 23, 600); context.fillStyle = palette.ink;
-        context.fillText(fit(context, course.title, width - 130), padding + 24, y + 18);
-        context.textAlign = 'right';
-        font(context, 20, 660); context.fillStyle = palette.accent;
-        context.fillText(course.progressPercent + '%', padding + width - 24, y + 20);
-        context.textAlign = 'left';
-        font(context, 17, 450); context.fillStyle = palette.subtle;
-        context.fillText(fit(context, text.progress(course.masteredTopics, course.totalTopics), width - 48), padding + 24, y + 51);
-        rounded(context, padding + 24, y + 80, width - 48, 5, 3, palette.line);
-        if (course.progressPercent) rounded(context, padding + 24, y + 80, (width - 48) * course.progressPercent / 100, 5, 3, palette.accent);
-      });
-
-      const sectionY = courseEnd + 34;
-      const skillTitle = snapshot.skills.length ? text.skillSection : text.domainSection;
-      font(context, 18, 620); context.fillStyle = palette.subtle; context.fillText(skillTitle, padding, sectionY);
-      if (!pillItems.length) {
-        font(context, 19); context.fillStyle = palette.muted; context.fillText(text.emptySkills, padding, sectionY + 38);
-      } else {
-        const gap = 12, colW = (width - gap * 2) / 3;
-        pillItems.forEach((item, idx) => {
-          const px = padding + (idx % 3) * (colW + gap), py = sectionY + 38 + Math.floor(idx / 3) * 60;
-          rounded(context, px, py, colW, 48, 10, palette.pillBg, palette.line);
-          font(context, 18, 550); context.fillStyle = palette.pillInk;
-          context.fillText(fit(context, item.title, colW - 28), px + 14, py + 14);
-        });
-      }
-
-      const footerY = canvas.height - 196;
-      rounded(context, padding, footerY, width, 146, 16, palette.cardSoft, palette.line);
-      drawQrBlock(context, qr, padding + width - 134, footerY + 12, 122);
-      font(context, 22, 650); context.fillStyle = palette.ink; context.fillText('EduPilot', padding + 26, footerY + 24);
-      font(context, 17, 450); context.fillStyle = palette.muted;
-      wrap(context, text.footer, width - 196, 2).forEach((line, idx) => context.fillText(line, padding + 26, footerY + 60 + idx * 24));
-      font(context, 15, 500); context.fillStyle = palette.subtle; context.fillText(projectUrl, padding + 26, footerY + 110);
-      font(context, 13, 500); context.fillStyle = palette.subtle; context.textAlign = 'center';
-      context.fillText(text.scan, padding + width - 73, footerY + 136); context.textAlign = 'left';
-    }
 
     const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error(text.canvasError)), 'image/png'));
     const day = Number.isFinite(date.getTime()) ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` : 'progress';
-    return { canvas, blob, filename: `EduPilot-card-${snapshot.theme}-${day}.png` };
+    return { canvas, blob, filename: `Orikite-card-${snapshot.theme}-${day}.png` };
   }
 
-  window.EduHomeShare = { projectUrl, THEMES, buildSnapshot, render };
+  function celebrate(button) {
+    if (!button?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const rect = button.getBoundingClientRect();
+    const colors = ['#ffb42e', '#19bcad', '#796cff', '#ff716a', '#4c94ff'];
+    const origin = Math.max(82, Math.min(innerWidth - 82, rect.left + rect.width / 2));
+    const y = Math.max(105, rect.top + rect.height / 2);
+    for (let i = 0; i < 42; i++) {
+      const burst = i % 3, angle = i * 2.4, r = 38 + (i % 5) * 10;
+      const x = Math.cos(angle) * r, dy = Math.sin(angle) * r;
+      const dot = document.createElement('i');
+      dot.setAttribute('aria-hidden', 'true');
+      dot.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;width:5px;height:9px;border-radius:3px;'
+        + 'background:' + colors[i % colors.length] + ';left:' + (origin + (burst - 1) * 36) + 'px;top:' + y + 'px';
+      document.body.append(dot);
+      const launch = -34 - (burst === 1 ? 38 : 0);
+      dot.animate([
+        { transform: 'scale(.25)', opacity: 0 },
+        { transform: 'translateY(' + launch + 'px)', opacity: 1, offset: .24 },
+        { transform: 'translate(' + x + 'px,' + (launch + dy) + 'px) rotate(' + i * 40 + 'deg)', opacity: 1, offset: .61 },
+        { transform: 'translate(' + x * 1.2 + 'px,' + (launch + dy + 44) + 'px) rotate(' + i * 65 + 'deg) scale(.4)', opacity: 0 }
+      ], { duration: 880 + (i % 4) * 65, delay: burst * 128, fill: 'both' }).finished.finally(() => dot.remove());
+    }
+  }
+
+  window.EduHomeShare = { celebrate, projectUrl, THEMES, buildSnapshot, render, calendar, monthData };
 })();

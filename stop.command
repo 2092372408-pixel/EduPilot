@@ -8,7 +8,7 @@ PORT="${PORT:-8787}"
 NODE="$PROJECT_ROOT/runtime/node"
 [[ -x "$NODE" ]] || NODE="$(command -v node || true)"
 if [[ ! -f "$PID_FILE" || ! -f "$INSTANCE_FILE" || -z "$NODE" ]]; then
-  echo "EduPilot is not running from this installation."
+  echo "Orikite is not running from this installation."
   exit 0
 fi
 PID="$(<"$PID_FILE")"
@@ -26,4 +26,4 @@ if ! printf '%s' "$response" | "$NODE" -e 'let s="";process.stdin.on("data",x=>s
 fi
 kill "$PID"
 rm -f "$PID_FILE"
-echo "EduPilot stopped."
+echo "Orikite stopped."

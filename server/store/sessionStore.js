@@ -15,6 +15,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { compactSession } = require('../cloud-storage');
 const Database = require('better-sqlite3');
 const { randomUUID } = require('crypto');
 
@@ -55,7 +56,7 @@ function loadAll() {
   const sessions = new Map();
   for (const row of rows) {
     try {
-      const s = JSON.parse(row.data);
+      const s = compactSession(JSON.parse(row.data));
       const version = scopeVersion(scopeIdOf(s.id));
       s.scopeGeneration = version.generation;
       s.scopeRevision = version.revision;
@@ -109,7 +110,7 @@ function writeRow(id, data) {
   db.prepare(`
     INSERT INTO sessions (id, data, updated_at) VALUES (?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at
-  `).run(id, JSON.stringify(data), Date.now());
+  `).run(id, JSON.stringify(compactSession(data)), Date.now());
 }
 
 function read(id) {

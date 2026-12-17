@@ -1,4 +1,4 @@
-# EduPilot Community Launch Kit
+# Orikite Community Launch Kit
 
 This page contains concise, factual copy for GitHub discovery and community submissions. Keep claims aligned with the latest released version.
 
@@ -14,7 +14,7 @@ This page contains concise, factual copy for GitHub discovery and community subm
 
 ## Short description
 
-EduPilot is a Windows and macOS AI learning workspace that turns personal study materials into structured courses, connects learning with executable practice, and tracks progress through a personal knowledge graph and shareable learning home.
+Orikite is a Windows and macOS AI learning workspace that turns personal study materials into structured courses, connects learning with executable practice, and tracks progress through a personal knowledge graph and shareable learning home.
 
 ## One-line descriptions for curated lists
 
@@ -57,9 +57,9 @@ Suggested category: **Practise and get tested** or **Follow a path**, depending 
 
 Suggested entry:
 
-- **[EduPilot](https://github.com/2092372408-pixel/EduPilot)**: A Windows/macOS learning workspace that turns personal study materials into structured courses, guides learners through preview, study and review, and checks understanding with executable Python practice and progress tracking. `self-hosted`
+- **[Orikite](https://github.com/2092372408-pixel/EduPilot)**: A Windows/macOS learning workspace that turns personal study materials into structured courses, guides learners through preview, study and review, and checks understanding with executable Python practice and progress tracking. `self-hosted`
 
-Why it fits: the list's stated criteria prioritize tools that let learners manipulate something or test what they know. EduPilot's executable diagnostic exercises and review flow are the strongest fit. Do not describe it as a browser tool.
+Why it fits: the list's stated criteria prioritize tools that let learners manipulate something or test what they know. Orikite's executable diagnostic exercises and review flow are the strongest fit. Do not describe it as a browser tool.
 
 ### Awesome LangGraph & LangChain Ecosystem
 

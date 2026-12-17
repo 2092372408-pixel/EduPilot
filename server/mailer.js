@@ -27,8 +27,8 @@ function defaultFrom(provider) {
   const raw = String(process.env.MAIL_FROM || '').trim();
   if (raw) return raw;
   const smtpUser = String(process.env.SMTP_USER || '').trim();
-  if (provider === 'smtp' && smtpUser.includes('@')) return `EduPilot <${smtpUser}>`;
-  return 'EduPilot <noreply@edupilot.local>';
+  if (provider === 'smtp' && smtpUser.includes('@')) return `Orikite <${smtpUser}>`;
+  return 'Orikite <noreply@edupilot.local>';
 }
 
 function extractEmailAddress(raw) {
@@ -341,13 +341,13 @@ function escapeHtml(s) {
 async function sendVerificationEmail({ to, code, ttlMinutes = 10, purpose = 'register' } = {}) {
   const cleanCode = String(code || '').trim();
   const isReset = purpose === 'reset_password';
-  const subject = isReset ? `EduPilot 重置密码验证码：${cleanCode}` : `EduPilot 注册验证码：${cleanCode}`;
+  const subject = isReset ? `Orikite 重置密码验证码：${cleanCode}` : `Orikite 注册验证码：${cleanCode}`;
   const actionLine = isReset
-    ? `你正在重置 EduPilot 账号密码，邮箱验证码为：${cleanCode}`
-    : `你正在注册 EduPilot 学习账号，邮箱验证码为：${cleanCode}`;
+    ? `你正在重置 Orikite 账号密码，邮箱验证码为：${cleanCode}`
+    : `你正在注册 Orikite 学习账号，邮箱验证码为：${cleanCode}`;
   const htmlActionLine = isReset
-    ? '你正在重置 EduPilot 账号密码，请填写以下 6 位邮箱验证码：'
-    : '你正在注册 EduPilot 学习账号，请填写以下 6 位邮箱验证码：';
+    ? '你正在重置 Orikite 账号密码，请填写以下 6 位邮箱验证码：'
+    : '你正在注册 Orikite 学习账号，请填写以下 6 位邮箱验证码：';
   const text = [
     '你好，',
     '',
@@ -358,7 +358,7 @@ async function sendVerificationEmail({ to, code, ttlMinutes = 10, purpose = 'reg
   ].join('\n');
   const html = `
 <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif;max-width:480px;margin:24px auto;padding:24px;border:1px solid #e4e4e7;border-radius:6px;background:#ffffff;color:#111111;">
-  <div style="font-size:14px;font-weight:650;letter-spacing:-0.2px;margin-bottom:14px;">EduPilot</div>
+  <div style="font-size:14px;font-weight:650;letter-spacing:-0.2px;margin-bottom:14px;">Orikite</div>
   <p style="font-size:14px;line-height:1.6;color:#27272a;margin:0 0 16px;">${htmlActionLine}</p>
   <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:28px;font-weight:700;letter-spacing:6px;padding:14px 18px;background:#fafafa;border:1px solid #e4e4e7;border-radius:4px;text-align:center;color:#111111;margin:0 0 16px;">${escapeHtml(cleanCode)}</div>
   <p style="font-size:12.5px;line-height:1.6;color:#71717a;margin:0;">验证码 ${Number(ttlMinutes) || 10} 分钟内有效，仅限本次操作使用。如非本人操作，请忽略此邮件。</p>

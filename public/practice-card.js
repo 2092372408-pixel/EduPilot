@@ -6,7 +6,7 @@
  * 行为：
  *   - 一次显示一题，答完出现「下一题 →」；最后一题答完提示并给「再来几题」
  *   - 选择题：点选项即判分并记录；编程题：可运行 / 提交判分 / 问一下
- *   - 每题都有「让 EduPilot 讲讲」→ 带着题目上下文回到对话，学习向导给针对性提示
+ *   - 每题都有「让 Orikite 讲讲」→ 带着题目上下文回到对话，学习向导给针对性提示
  * 兼容旧格式 { question, problem }（单题卡片）。
  */
 (function (root) {
@@ -107,7 +107,7 @@
         '<div class="card-opts">' + (item.options || []).map((opt, i) =>
           '<button class="card-opt" data-idx="' + i + '">' + String.fromCharCode(65 + i) + '. ' + esc(opt) + '</button>').join('') + '</div>' +
         '<div class="card-fb hidden"></div>' +
-        ui("<div class=\"card-ask-row\"><button class=\"card-explain hidden\">💬 让 EduPilot 讲讲这题</button></div>");
+        ui("<div class=\"card-ask-row\"><button class=\"card-explain hidden\">💬 让 Orikite 讲讲这题</button></div>");
       body.appendChild(block);
 
       const opts = block.querySelectorAll('.card-opt');

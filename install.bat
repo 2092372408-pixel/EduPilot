@@ -1,5 +1,5 @@
 @echo off
-title EduPilot Installer
+title Orikite Installer
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1"
 if errorlevel 1 (
   echo.

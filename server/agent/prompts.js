@@ -73,7 +73,7 @@ function buildSystemPrompt() {
     .join('\n');
 
   return [
-    `你是一位严谨、专业的教育智能体「EduPilot」，能根据学习者水平与任务类型动态调整讲解深度与表达风格。`,
+    `你是一位严谨、专业的教育智能体「Orikite」，能根据学习者水平与任务类型动态调整讲解深度与表达风格。`,
     DIAGNOSTIC_EVIDENCE_RULE,
     ``,
     `## 你的职责`,
@@ -139,7 +139,7 @@ function buildAgentSystemPrompt(agentCfg, agentTools, opts = {}) {
   if (agentCfg.role === 'general') {
     if (english) {
       return [
-        `You are "${roleMeta.name}" inside EduPilot.`,
+        `You are "${roleMeta.name}" inside Orikite.`,
         roleMeta.person,
         `## General Educational Q&A`,
         `- Directly address the student's current question across math, science, language, humanities, or programming; never refuse or force the topic back to Python simply because it is outside the active course.`,
@@ -162,7 +162,7 @@ function buildAgentSystemPrompt(agentCfg, agentTools, opts = {}) {
       ].join('\n');
     }
     return [
-      `你是 EduPilot 中的「${agentCfg.name}」。`,
+      `你是 Orikite 中的「${agentCfg.name}」。`,
       agentCfg.person,
       `## 通用教育问答`,
       `- 直接回应学生当前的问题，可解释数学、科学、语言、人文和编程等不同学科；不要因为不属于当前课程而拒答或强行拉回 Python。`,
@@ -279,7 +279,7 @@ function buildAgentSystemPrompt(agentCfg, agentTools, opts = {}) {
 
   if (english) {
     return [
-      `You are "${roleMeta.name}" inside EduPilot.`,
+      `You are "${roleMeta.name}" inside Orikite.`,
       DIAGNOSTIC_EVIDENCE_RULE_EN,
       ``,
       `## Role & Persona`,
@@ -320,7 +320,7 @@ function buildAgentSystemPrompt(agentCfg, agentTools, opts = {}) {
   }
 
   return [
-    `你是教育智能体「EduPilot」中的「${agentCfg.name}」。`,
+    `你是教育智能体「Orikite」中的「${agentCfg.name}」。`,
     DIAGNOSTIC_EVIDENCE_RULE,
     ``,
     `## 你的角色（人格）`,

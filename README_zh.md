@@ -1,16 +1,20 @@
 <p align="right"><a href="README.md">English</a> · <strong>简体中文</strong></p>
 
-# EduPilot
+# Orikite 知鸢
+
+原 EduPilot，网址仍为 **[edupilot.online](https://edupilot.online/?lang=zh)**。请继续使用原来的登录方式访问课程和进度。
+
+**[下载 Windows / macOS 桌面版](https://github.com/2092372408-pixel/EduPilot/releases/latest) · [安装与升级](docs/桌面启动与退出说明.md)**
 
 **把手里的资料整理成课，做几道题检查理解，换到手机接着学。** 可以先从内置 Python 课程开始，也可以直接导入自己的讲义。
 
 **[打开电脑网页版](https://edupilot.online/?lang=zh)　·　[打开手机网页版](https://edupilot.online/mobile/?lang=zh)**
 
-打开浏览器即可使用，无需下载安装，EduPilot 不收取使用费。**AI 辅导按需开启**，需要自己的 API Key。验证密钥与后续调用可能产生模型服务商的费用。
+打开浏览器即可使用，无需下载安装，Orikite 不收取使用费。**AI 辅导按需开启**，需要自己的 API Key。验证密钥与后续调用可能产生模型服务商的费用。
 
-**[播放中文版 · 音乐与字幕 · 48 秒](https://edupilot.online/edupilot-zh.mp4?v=2)　·　[English demo](https://edupilot.online/edupilot-en.mp4?v=2)**
+**[播放中文版 · 音乐与字幕 · 48 秒](https://edupilot.online/edupilot-zh.mp4?v=3)　·　[English demo](https://edupilot.online/edupilot-en.mp4?v=3)**
 
-[![导入讲义、同步课程、练习和复习，换到手机续学、创建计划和打卡](docs/demos/learning-journey-zh.gif)](https://edupilot.online/edupilot-zh.mp4?v=2)
+[![导入讲义、同步课程、练习和复习，换到手机续学、创建计划和打卡](docs/demos/learning-journey-zh.gif)](https://edupilot.online/edupilot-zh.mp4?v=3)
 
 <p align="center">
   <a href="https://edupilot.online/?lang=zh"><img src="docs/screenshots/web/desktop-home-zh.png" width="76%" alt="电脑网页版学习主页，显示课程、下一步和学习日历"></a>
@@ -78,7 +82,7 @@
 
 ![API Key 配置页，密钥输入框为空](docs/screenshots/web/desktop-keys-zh.png)
 
-同一浏览器优先使用本机密钥。移除本机密钥后，如果账号保存了云端密钥，就会恢复使用它。验证与调用模型时，EduPilot 服务器会处理密钥。要彻底撤销密钥，请在签发平台停用。
+同一浏览器优先使用本机密钥。移除本机密钥后，如果账号保存了云端密钥，就会恢复使用它。验证与调用模型时，Orikite 服务器会处理密钥。要彻底撤销密钥，请在签发平台停用。
 
 </details>
 
@@ -93,7 +97,7 @@
 
 ## 技术实现
 
-EduPilot 目前主要通过 Web 提供服务。本页介绍线上版本，仓库中的源码快照和历史安装包可能与线上功能不同。
+本页介绍网页版。桌面版还支持本地单机模式，资料保存在这台电脑上。如需跨设备学习，请在两台设备上使用同一个云端账号。
 
 | 层次 | 实现 |
 | --- | --- |
@@ -110,12 +114,12 @@ Copyright © 2026 Qiu Yanzihan。项目采用 [EduPilot Noncommercial Source Lic
 
 引用网页版时可使用以下格式。
 
-> Qiu, Y. (2026). *EduPilot* [Web 应用]. https://edupilot.online/
+> Qiu, Y. (2026). *Orikite* [Web 应用]. https://edupilot.online/
 
 ```bibtex
-@misc{qiu2026edupilot,
+@misc{qiu2026orikite,
   author = {Qiu, Yanzihan},
-  title  = {{EduPilot}},
+  title  = {{Orikite}},
   year   = {2026},
   url    = {https://edupilot.online/},
   note   = {Web application. Source repository: https://github.com/2092372408-pixel/EduPilot}

@@ -20,14 +20,14 @@ function Stop-WithMessage([string]$message) {
 
 function Add-Shortcut {
   $desktop = [Environment]::GetFolderPath('DesktopDirectory')
-  $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desktop 'EduPilot.lnk'))
+  $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desktop 'Orikite.lnk'))
   $shortcut.TargetPath = Join-Path $InstallDir 'start.bat'
   $shortcut.WorkingDirectory = $InstallDir
-  $shortcut.Description = 'Start EduPilot and open the browser'
+  $shortcut.Description = 'Start Orikite and open the browser'
   $icon = Join-Path $InstallDir 'public\EduPilot.ico'
   if (Test-Path $icon) { $shortcut.IconLocation = $icon }
   $shortcut.Save()
-  Write-Host "Desktop shortcut created: $desktop\EduPilot.lnk"
+  Write-Host "Desktop shortcut created: $desktop\Orikite.lnk"
 }
 
 function Copy-Bundle {
@@ -74,7 +74,7 @@ if (Test-Path $existingProject) {
       Start-Sleep -Milliseconds 500
     }
     Copy-Bundle
-    Write-Host "Updated EduPilot at $InstallDir (settings and learning data preserved)."
+    Write-Host "Updated Orikite at $InstallDir (settings and learning data preserved)."
   }
   Add-Shortcut
   & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $InstallDir 'start.ps1') @browserOptions
@@ -97,7 +97,7 @@ if (Test-Path $bundleMarker) {
   New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
 
   try {
-    Write-Host 'Downloading EduPilot...'
+    Write-Host 'Downloading Orikite...'
     Invoke-WebRequest -UseBasicParsing -Uri $repoZip -OutFile $zipPath
     Expand-Archive -LiteralPath $zipPath -DestinationPath $tempRoot -Force
     $sourceDir = Get-ChildItem -LiteralPath $tempRoot -Directory | Where-Object { $_.Name -like 'EduPilot-*' } | Select-Object -First 1

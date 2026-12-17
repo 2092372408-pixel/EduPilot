@@ -8,14 +8,14 @@
   const courseId = params.get('course') || localStorage.getItem('eduowl_course') || 'python-intro';
   const sessionId = uid + '@' + courseId;
   const lang = () => window.eduLanguage?.() === 'en' ? 'en' : 'zh';
-  const state = { graph: null, guestMode: false, selected: params.get('node'), view: 'graph', zoom: 1, busy: false, loading: false, revision: 0, controller: null, active: true, noteDrafts: new Map() };
+  const state = { graph: null, guestMode: false, selected: params.get('node'), view: 'path', zoom: 1, busy: false, loading: false, revision: 0, controller: null, active: true, noteDrafts: new Map() };
   const words = {
     zh: {
       brand: '连接知识，找到下一步', back: '返回对话', eyebrow: 'YOUR LEARNING MAP', title: '个人知识图谱',
       subtitle: '把课程、知识点与自己的理解连起来。', refresh: '刷新学习记录', loading: '正在整理你的知识关联…',
       suggestions: '接下来可以学什么', suggestionsNote: '依据已有作答与复习记录推荐', search: '搜索知识点', course: '课程', status: '学习状态',
       allCourses: '全部课程', allStatus: '全部状态', not_started: '未开始', practicing: '学习中', review_passed: '复习验证通过', review_due: '待复习',
-      graph: '图谱', list: '列表', mapNote: '细线表示课程结构；箭头表示建议先学；虚线表示待确认或内容关联。选择知识点查看依据。',
+      path: '建议路线', graph: '完整图谱', list: '列表', mapNote: '细线表示章节归属，箭头指向后学的知识点，虚线表示内容关联。',
       selectTitle: '从一个知识点开始', selectText: '选择图中的知识点，查看学习记录、相关内容，或记下自己的理解。',
       learn: '回到课程学习', practice: '做一道诊断练习', evidence: '学习依据', evidenceNote: '首答通过记录与复习验证分别保留；笔记和关联不会改变学习成绩。',
       connections: '知识关联', connectTo: '关联到', relation: '关系', related: '内容相关', prerequisite: '建议先学当前知识点', applies_to: '当前知识用于目标知识',
@@ -41,7 +41,7 @@
       subtitle: 'Connect your courses, concepts and understanding.', refresh: 'Refresh progress', loading: 'Organizing your knowledge map…',
       suggestions: 'Where to go next', suggestionsNote: 'Based on recorded practice and review', search: 'Search concepts', course: 'Course', status: 'Learning status',
       allCourses: 'All courses', allStatus: 'All statuses', not_started: 'Not started', practicing: 'In progress', review_passed: 'Review check passed', review_due: 'Review due',
-      graph: 'Map', list: 'List', mapNote: 'Thin lines show course structure; arrows suggest prerequisites; dashed lines show associations. Select a concept to see the evidence.',
+      path: 'Study path', graph: 'Full map', list: 'List', mapNote: 'Thin lines show course structure; arrows suggest prerequisites; dashed lines show associations. Select a concept to see the evidence.',
       selectTitle: 'Start with one concept', selectText: 'Choose a concept to explore its progress and connections, or add your own understanding.',
       learn: 'Open course', practice: 'Try a diagnostic exercise', evidence: 'Learning evidence', evidenceNote: 'First-attempt checks and review assessments are separate. Notes and connections do not change your results.',
       connections: 'Connections', connectTo: 'Connect to', relation: 'Relationship', related: 'Related content', prerequisite: 'Study this concept first', applies_to: 'Apply this concept to the target',
@@ -72,7 +72,7 @@
   function showError(value) { $('kgError').textContent = value; $('kgError').hidden = !value; }
   function localize() {
     document.documentElement.lang = lang() === 'en' ? 'en' : 'zh-CN';
-    document.title = 'EduPilot · ' + tr('title');
+    document.title = 'Orikite · ' + tr('title');
     document.querySelectorAll('[data-kg]').forEach(node => { node.textContent = tr(node.dataset.kg); });
     $('kgBack').href = '/?course=' + encodeURIComponent(courseId) + '&lang=' + lang();
     $('kgSearch').placeholder = tr('search');
@@ -90,34 +90,15 @@
     }
     return result;
   }
+  function graphKey() {
+    return 'edupilot_graph:' + uid;
+  }
   function loadGuestState() {
-    try { return JSON.parse(localStorage.getItem('edupilot_guest_state_v1') || '{}') || {}; } catch (_) { return {}; }
+    try { return JSON.parse(localStorage.getItem(graphKey()) || '{}') || {}; } catch (_) { return {}; }
   }
   function saveGuestState(st) {
     st.updatedAt = new Date().toISOString();
-    localStorage.setItem('edupilot_guest_state_v1', JSON.stringify(st));
-  }
-  async function loadGuestGraph() {
-    const res = await (window.eduFetch || fetch)('/api/guest/catalog?lang=' + lang());
-    if (!res.ok) throw new Error(tr('loadError'));
-    const cat = await res.json();
-    const guest = loadGuestState();
-    const g = cat.graph;
-    for (const n of g.nodes || []) {
-      if (n.kind !== 'concept') continue;
-      n.href = '/?course=' + encodeURIComponent(n.courseId) + '&kp=' + encodeURIComponent(n.kpId);
-      n.practiceHref = '/learning-lab.html?course=' + encodeURIComponent(n.courseId);
-      n.note = guest.notes?.[n.id]?.text || '';
-      n.progress = {
-        status: 'not_started', quizTotal: 0, quizCorrect: 0, codingAttempts: 0, codingCorrect: 0,
-        independentChecks: 0, reviewPassed: false, evidenceRuleVersions: [],
-      };
-    }
-    for (const l of guest.links || []) {
-      g.edges.push({ ...l, editable: true, confirmed: true, provenance: 'personal' });
-    }
-    g.summary.personalLinks = (guest.links || []).length;
-    return g;
+    localStorage.setItem(graphKey(), JSON.stringify(st));
   }
   async function load() {
     if (state.busy) return;
@@ -136,15 +117,31 @@
         state.guestMode = false;
       } catch (err) {
         if (err.status === 401) {
-          graph = await loadGuestGraph();
           state.guestMode = true;
+          if (window.parent === window) location.replace('/preview.html?view=knowledge');
+          else window.parent.location.replace('/preview.html?view=knowledge');
+          return;
         } else {
           throw err;
         }
       }
       if (revision !== state.revision) return;
       state.graph = graph;
-      if (!selected()) state.selected = null;
+      if (graph.localNotes) {
+        if (window.parent !== window && window.parent.EduLessons) {
+          $('kgLessons').hidden = false;
+          $('kgLessons').onclick = () => window.parent.EduLessons.open(true);
+        }
+        const local = loadGuestState();
+        for (const node of graph.nodes) node.note = local.notes?.[node.id]?.text || '';
+        for (const link of local.links || []) {
+          if (link.relation === 'prerequisite' && TopicPath.cycle(graph.edges, link.source, link.target)) continue;
+          graph.edges.push({ ...link, editable: true, confirmed: true, provenance: 'personal' });
+        }
+        graph.summary.personalLinks = graph.edges.filter(e => e.provenance === 'personal').length;
+        $('kgNote').placeholder = lang() === 'en' ? 'Saved on this device' : '仅保存在这台设备上';
+      }
+      if (!selected()) state.selected = graph.recommendations?.[0]?.nodeId || graph.nodes.find(n => n.kind === 'concept')?.id || null;
       const currentFilter = $('kgCourse').value;
       $('kgCourse').replaceChildren(new Option(tr('allCourses'), 'all'));
       for (const course of graph.courses) $('kgCourse').append(new Option(course.title, course.id));
@@ -184,6 +181,10 @@
   }
   function select(id, reveal = false) {
     if (state.busy) return;
+    if (state.selected !== id) {
+      $('kgDetailContent').parentElement.scrollTop = 0;
+      $('kgLinkForm').reset();
+    }
     state.selected = id;
     const url = new URL(location.href); url.searchParams.set('node', id); history.replaceState(history.state, '', url);
     if (reveal) { $('kgSearch').value = ''; $('kgCourse').value = 'all'; $('kgStatus').value = 'all'; }
@@ -197,11 +198,23 @@
     const visible = matching.slice(0, 60);
     if (state.selected && matching.some(n => n.id === state.selected) && !visible.some(n => n.id === state.selected)) visible[visible.length - 1] = selected();
     $('kgVisibleCount').textContent = state.view === 'list' ? tr('listCount', { n: matching.length }) : tr('shown', { n: visible.length, total: matching.length });
-    $('kgGraphViewport').hidden = state.view !== 'graph'; $('kgList').hidden = state.view !== 'list';
-    $('kgGraphTab').setAttribute('aria-pressed', state.view === 'graph'); $('kgListTab').setAttribute('aria-pressed', state.view === 'list');
-    document.querySelector('.kg-zoom').hidden = state.view !== 'graph';
+    const available = matching.length === 7 && matching.every(n => n.courseId === 'python-intro') &&
+      state.graph.edges.some(e => e.provenance === 'curated_course_map');
+    const path = available && state.view === 'path';
+    $('kgPathTab').disabled = !available;
+    $('kgPathTab').setAttribute('aria-pressed', path);
+    $('kgGraphViewport').classList.toggle('kg-path', path);
+    document.querySelector('.kg-map-note').textContent = path
+      ? (lang() === 'en' ? 'Arrows show what to study next. Select a topic to see why.' : '沿箭头从左向右学习，选中节点查看先学理由。其他关联见完整图谱。') : tr('mapNote');
+    $('kgGraphViewport').hidden = state.view === 'list'; $('kgList').hidden = state.view !== 'list';
+    $('kgGraphTab').setAttribute('aria-pressed', !path && state.view !== 'list'); $('kgListTab').setAttribute('aria-pressed', state.view === 'list');
+    document.querySelector('.kg-zoom').hidden = state.view === 'list';
     renderList(matching);
     const graph = $('kgGraph'); graph.replaceChildren(svg('title', { id: 'kgSvgTitle' }, tr('title')));
+    if (path) {
+      TopicPath.draw(graph, visible, state.graph.edges, { selected:state.selected, choose:select, en:lang()==='en', zoom:state.zoom });
+      return;
+    }
     if (!visible.length) {
       graph.setAttribute('viewBox', '0 0 1000 500'); graph.setAttribute('height', '500');
       graph.append(svg('text', { x: 500, y: 220, 'text-anchor': 'middle', fill: '#7b8773', 'font-size': 15 }, tr('noMatch'))); return;
@@ -286,12 +299,12 @@
         const st = node.progress.status;
         group.setAttribute('data-status', st); group.setAttribute('role', 'button'); group.setAttribute('tabindex', '0');
         group.setAttribute('aria-pressed', node.id === state.selected); group.setAttribute('aria-label', node.title + ', ' + tr(st));
-        group.append(svg('rect', { class: 'kg-card', x: 0, y: -26, width: 284, height: 52, rx: 3 }));
+        group.append(svg('rect', { class: 'kg-card', x: 0, y: -26, width: 284, height: 52, rx: 10 }));
         group.append(svg('rect', { class: 'kg-stripe', x: 0, y: -26, width: 3.5, height: 52, rx: 1, fill: statusAccent[st] || '#c1c7be' }));
         group.append(svg('circle', { class: 'kg-port', cx: 0, cy: 0, r: 2.5 }));
         group.append(svg('circle', { class: 'kg-port', cx: 284, cy: 0, r: 2.5 }));
         group.append(svg('text', { class: 'kg-title', x: 14, y: -4 }, trim(node.title, 22)));
-        const metaText = tr(st) + (node.note ? ' · ' + tr('myNote') : '');
+        const metaText = tr(st) + (node.progress.quizTotal ? ' · ' + node.progress.quizCorrect + '/' + node.progress.quizTotal + (lang() === 'en' ? ' correct' : ' 答对') : '') + (node.note ? ' · ' + tr('myNote') : '');
         group.append(svg('text', { class: 'kg-meta', x: 14, y: 14 }, trim(metaText, 28)));
         group.addEventListener('click', () => select(id));
         group.addEventListener('mouseenter', () => setHoverFocus(id));
@@ -329,7 +342,13 @@
     $('kgNodeTitle').textContent = node.title; $('kgNodeStatus').textContent = tr(node.progress.status);
     $('kgNodeSummary').textContent = node.summary || tr('noSummary');
     $('kgKeyPoints').replaceChildren(...node.keyPoints.map(p => element('li', '', p)));
-    $('kgLearnLink').href = node.href + '&lang=' + lang();
+    if (state.guestMode) $('kgLearnLink').textContent = lang() === 'en' ? 'Practice this topic' : '练习此知识点';
+    if (state.graph.localNotes && !state.guestMode && node.courseId === 'python-intro') {
+      node.practiceHref = '/choice.html?' + new URLSearchParams({ course: node.courseId, kp: node.kpId });
+      $('kgPracticeLink').textContent = lang() === 'en' ? 'Practice questions' : '选择题练习';
+    }
+    if (!state.guestMode) $('kgLearnLink').textContent = lang() === 'en' ? 'Ask AI tutor' : '向 AI 导师提问';
+    $('kgLearnLink').href = node.href + '&lang=' + lang() + (state.guestMode ? '' : '&ask=1');
     $('kgPracticeLink').hidden = !node.practiceHref; if (node.practiceHref) $('kgPracticeLink').href = node.practiceHref + '&lang=' + lang();
     const progress = node.progress;
     $('kgNodeEvidence').textContent = tr('evidenceText', { total: progress.quizTotal, correct: progress.quizCorrect, coding: progress.codingAttempts || 0, codingCorrect: progress.codingCorrect || 0, independent: progress.independentChecks })
@@ -365,11 +384,11 @@
     if (!connections.length) $('kgConnections').append(element('p', 'kg-muted', tr('noConnections')));
   }
   async function mutate(url, method, body, message) {
-    if (state.busy || state.loading) return;
+    if (state.guestMode || state.busy || state.loading) return;
     state.busy = true; showError(''); announce(tr('saving'));
     document.querySelectorAll('.kg-form button,.kg-connection button,#kgRefresh').forEach(b => { b.disabled = true; });
     try {
-      if (state.guestMode) {
+      if (state.graph?.localNotes) {
         const guest = loadGuestState();
         if (!guest.notes) guest.notes = {};
         if (!Array.isArray(guest.links)) guest.links = [];
@@ -379,6 +398,10 @@
           state.noteDrafts.delete(body.nodeId);
         } else if (url === '/api/knowledge-graph/links' && method === 'POST') {
           if (body.source === body.target || !body.target) throw new Error(tr('invalid_relation'));
+          if (body.relation === 'prerequisite' && TopicPath.cycle(state.graph.edges, body.source, body.target)) throw new Error(tr('prerequisite_cycle'));
+          if (state.graph.edges.some(e => !e.editable && e.source === body.source && e.target === body.target && e.relation === body.relation && e.confirmed)) {
+            throw new Error(lang() === 'en' ? 'This link already exists.' : '课程中已经有这条关联。');
+          }
           const id = `guest-${body.source}->${body.target}:${body.relation || 'related'}`;
           const entry = { id, source: body.source, target: body.target, relation: body.relation || 'related', note: String(body.note || ''), updatedAt: Date.now() };
           const idx = guest.links.findIndex(l => l.id === id);
@@ -400,6 +423,7 @@
   }
   $('kgRefresh').addEventListener('click', load);
   $('kgSearch').addEventListener('input', renderMap); $('kgCourse').addEventListener('change', renderMap); $('kgStatus').addEventListener('change', renderMap);
+  $('kgPathTab').addEventListener('click', () => { state.view = 'path'; zoom(1); });
   $('kgGraphTab').addEventListener('click', () => { state.view = 'graph'; renderMap(); }); $('kgListTab').addEventListener('click', () => { state.view = 'list'; renderMap(); });
   function zoom(value) { state.zoom = Math.max(.75, Math.min(1.75, value)); $('kgZoomReset').textContent = Math.round(state.zoom * 100) + '%'; renderMap(); }
   $('kgZoomOut').addEventListener('click', () => zoom(state.zoom - .25)); $('kgZoomIn').addEventListener('click', () => zoom(state.zoom + .25)); $('kgZoomReset').addEventListener('click', () => zoom(1));

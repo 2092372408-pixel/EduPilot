@@ -192,7 +192,7 @@
 
   function localCopy() {
     document.querySelectorAll('[data-lab-text]').forEach(node => { node.textContent = tr(node.dataset.labText); });
-    document.title = 'EduPilot · ' + tr('title');
+    document.title = 'Orikite · ' + tr('title');
     $('labTopics').setAttribute('aria-label', tr('topicsLabel'));
     $('labProgress').setAttribute('aria-label', tr('progressLabel'));
     $('labCode').placeholder = tr('placeholder');

@@ -4,9 +4,9 @@ set -Eeuo pipefail
 REPO_ZIP="https://github.com/2092372408-pixel/EduPilot/archive/refs/heads/master.zip"
 BUNDLE_ROOT="$(cd "$(dirname "$0")" && pwd -P)"
 INSTALL_DIR="${EDUOWL_INSTALL_DIR:-$HOME/EduPilot}"
-APP_DIR="$HOME/Applications/EduPilot.app"
+APP_DIR="$HOME/Applications/Orikite.app"
 
-die() { echo "EduPilot installation failed: $1" >&2; exit 1; }
+die() { echo "Orikite installation failed: $1" >&2; exit 1; }
 
 copy_bundle() {
   mkdir -p "$INSTALL_DIR"
@@ -49,11 +49,11 @@ elif [[ ! -f "$INSTALL_DIR/package.json" ]]; then
   fi
   TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/edupilot-install.XXXXXX")"
   trap 'rm -rf "$TMP_ROOT"' EXIT
-  echo "Downloading EduPilot..."
+  echo "Downloading Orikite..."
   curl -fL --retry 3 --connect-timeout 15 "$REPO_ZIP" -o "$TMP_ROOT/edupilot.zip" || die "Could not download the project archive."
   unzip -q "$TMP_ROOT/edupilot.zip" -d "$TMP_ROOT" || die "Could not extract the project archive."
   SOURCE_DIR="$(find "$TMP_ROOT" -mindepth 1 -maxdepth 1 -type d -name 'EduPilot-*' -print -quit)"
-  [[ -n "$SOURCE_DIR" ]] || die "The archive did not contain EduPilot."
+  [[ -n "$SOURCE_DIR" ]] || die "The archive did not contain Orikite."
   mkdir -p "$(dirname "$INSTALL_DIR")"
   mv "$SOURCE_DIR" "$INSTALL_DIR"
 fi
@@ -61,16 +61,16 @@ fi
 [[ -f "$INSTALL_DIR/package.json" ]] || die "The package is incomplete."
 chmod +x "$INSTALL_DIR/start.command" "$INSTALL_DIR/stop.command"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" "$HOME/Desktop"
-printf '#!/bin/bash\n/bin/bash %q > %q 2>&1\nresult=$?\nif (( result != 0 )); then\n  /usr/bin/osascript -e '\''display dialog "EduPilot could not start. See the launch log in the installation folder." buttons {"OK"} default button "OK"'\'' >/dev/null 2>&1 || true\nfi\nexit "$result"\n' \
-  "$INSTALL_DIR/start.command" "$INSTALL_DIR/edu-agent-launch.log" > "$APP_DIR/Contents/MacOS/EduPilot"
-chmod +x "$APP_DIR/Contents/MacOS/EduPilot"
+printf '#!/bin/bash\n/bin/bash %q > %q 2>&1\nresult=$?\nif (( result != 0 )); then\n  /usr/bin/osascript -e '\''display dialog "Orikite could not start. See the launch log in the installation folder." buttons {"OK"} default button "OK"'\'' >/dev/null 2>&1 || true\nfi\nexit "$result"\n' \
+  "$INSTALL_DIR/start.command" "$INSTALL_DIR/edu-agent-launch.log" > "$APP_DIR/Contents/MacOS/Orikite"
+chmod +x "$APP_DIR/Contents/MacOS/Orikite"
 printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
   '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
   '<plist version="1.0"><dict>' \
   '<key>CFBundleIdentifier</key><string>org.edupilot.local</string>' \
-  '<key>CFBundleName</key><string>EduPilot</string>' \
-  '<key>CFBundleExecutable</key><string>EduPilot</string>' \
-  '<key>CFBundleIconFile</key><string>EduPilot</string>' \
+  '<key>CFBundleName</key><string>Orikite</string>' \
+  '<key>CFBundleExecutable</key><string>Orikite</string>' \
+  '<key>CFBundleIconFile</key><string>Orikite</string>' \
   '<key>CFBundlePackageType</key><string>APPL</string>' \
   '</dict></plist>' > "$APP_DIR/Contents/Info.plist"
 
@@ -81,8 +81,8 @@ for size in 16 32 128 256 512; do
   sips -s format png -z "$double" "$double" "$INSTALL_DIR/public/logo-mark.png" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
 done
 mv "$ICONSET" "$ICONSET.iconset"
-iconutil -c icns "$ICONSET.iconset" -o "$APP_DIR/Contents/Resources/EduPilot.icns"
+iconutil -c icns "$ICONSET.iconset" -o "$APP_DIR/Contents/Resources/Orikite.icns"
 rm -rf "$ICONSET.iconset"
-ln -sfn "$APP_DIR" "$HOME/Desktop/EduPilot.app"
-echo "EduPilot is installed. Open it from Desktop or Applications."
+ln -sfn "$APP_DIR" "$HOME/Desktop/Orikite.app"
+echo "Orikite is installed. Open it from Desktop or Applications."
 /bin/bash "$INSTALL_DIR/start.command" "$@"

@@ -47,8 +47,7 @@ function write(level, tag, msg, data) {
       at: new Date().toISOString(),
       level,
       tag,
-      msg: redactSecrets(msg),
-      data: sanitizeData(data),
+      ...(require('../cloud-storage').cloud ? {} : { msg: redactSecrets(msg), data: sanitizeData(data) }),
     };
     for (const k of Object.keys(entry)) if (entry[k] === undefined) delete entry[k];
     fs.appendFileSync(logFile(), JSON.stringify(entry) + '\n', 'utf8');

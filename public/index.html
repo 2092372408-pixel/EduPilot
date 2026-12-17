@@ -1,14 +1,18 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+  <script src="/study-resume.js"></script>
   <script src="ui-en.js?v=4"></script>
   <script src="i18n.js"></script>
   <script src="settings.js"></script>
+  <script src="/study-tracker.js" defer></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title data-ui="EduPilot · AI 学习向导">EduPilot · AI 学习向导</title>
+<title data-ui="Orikite · AI 学习向导">Orikite · AI 学习向导</title>
 <link rel="stylesheet" href="/vendor/driver-1.9.0/driver.css" />
-<link rel="stylesheet" href="/style.css?v=51" />
+<link rel="stylesheet" href="/style.css?v=54" />
+<link rel="stylesheet" href="/first-run.css" />
+<link rel="stylesheet" href="/lesson-reader.css" />
 <link rel="stylesheet" href="/course-manager.css" />
 <link rel="icon" type="image/png" href="/favicon.png" />
 <link rel="apple-touch-icon" href="/logo-mark.png" />
@@ -19,8 +23,8 @@
   <header class="mobile-topbar">
     <button id="mobileMenuBtn" class="rail-icon-btn" type="button" aria-label="打开导航" title="打开导航" data-ui-aria-label="打开导航"><svg class="icon" aria-hidden="true"><use href="/icons.svg#menu"></use></svg></button>
     <a class="brand" href="/home.html">
-      <div class="logo"><img src="/logo-mark.png" alt="EduPilot" width="22" height="22" /></div>
-      <h1>EduPilot</h1>
+      <div class="logo"><img src="/logo-mark.png" alt="Orikite" width="22" height="22" /></div>
+      <h1>Orikite</h1>
     </a>
     <button id="mobileAvatarBtn" class="mobile-avatar-btn" type="button" title="个人资料与设置" aria-label="个人资料与设置"><span id="mobileAvatar" class="user-avatar"></span></button>
   </header>
@@ -40,9 +44,9 @@
     <!-- ===== 现代 Agent 左侧可折叠图标栏（56px 极简图标栏 ↔ 248px 展开工作区） ===== -->
     <aside class="sidebar agent-rail" id="courseSidebar" aria-label="导航与课程" aria-hidden="false" data-ui-aria-label="导航与课程">
       <div class="rail-head">
-        <a class="brand rail-brand" href="/home.html" title="EduPilot">
-          <div class="logo"><img src="/logo-mark.png" alt="EduPilot" width="22" height="22" /></div>
-          <span class="rail-label rail-brand-name">EduPilot</span>
+        <a class="brand rail-brand" href="/home.html" title="Orikite">
+          <div class="logo"><img src="/logo-mark.png" alt="Orikite" width="22" height="22" /></div>
+          <span class="rail-label rail-brand-name">Orikite</span>
         </a>
         <button id="sidebarToggle" class="rail-icon-btn sidebar-toggle" type="button" aria-controls="courseSidebar" aria-expanded="true" aria-label="收起侧边栏" title="收起侧边栏" data-ui-aria-label="收起侧边栏" data-ui-title="收起侧边栏"><svg class="icon" aria-hidden="true"><use href="/icons.svg#sidebar"></use></svg></button>
       </div>
@@ -63,6 +67,10 @@
           <svg class="icon" aria-hidden="true"><use href="/icons.svg#chat"></use></svg>
           <span class="rail-label" data-ui="对话">对话</span>
         </a>
+        <button id="lessonLibrary" class="rail-item hidden" type="button" title="我的课件" data-ui-title="我的课件">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#upload"></use></svg>
+          <span class="rail-label" data-ui="我的课件">我的课件</span>
+        </button>
         <a id="practiceTab" class="rail-item" href="/learning-lab.html" title="练习（诊断 / 编程 / 选择题）" data-ui-title="练习">
           <svg class="icon" aria-hidden="true"><use href="/icons.svg#code"></use></svg>
           <span class="rail-label" data-ui="练习">练习</span>
@@ -83,7 +91,7 @@
           <div class="course-switch">
             <select id="courseSelect" title="切换课程" aria-label="切换课程" data-ui-title="切换课程" data-ui-aria-label="切换课程"></select>
             <div class="course-menu-wrap">
-              <button id="courseMenuBtn" class="rail-icon-btn" type="button" aria-haspopup="menu" aria-expanded="false" title="课程操作" aria-label="课程操作" data-ui-title="课程操作"><svg class="icon" aria-hidden="true"><use href="/icons.svg#more"></use></svg></button>
+              <button id="courseMenuBtn" class="rail-icon-btn" type="button" aria-haspopup="menu" aria-expanded="false" title="课程操作" aria-label="课程操作" data-ui-aria-label="课程操作" data-ui-title="课程操作"><svg class="icon" aria-hidden="true"><use href="/icons.svg#more"></use></svg></button>
               <div id="courseMenuPopover" class="rail-popover course-menu-popover hidden" role="menu">
                 <button id="addCourseBtn" class="rail-popover-item" type="button" role="menuitem"><svg class="icon" aria-hidden="true"><use href="/icons.svg#upload"></use></svg><span data-ui="导入教材">导入教材</span></button>
                 <button id="homeManageCourses" class="rail-popover-item" type="button" role="menuitem"><svg class="icon" aria-hidden="true"><use href="/icons.svg#book"></use></svg><span data-ui="管理全部课程">管理全部课程</span></button>
@@ -219,7 +227,10 @@
         <div class="now-learning">
           <span id="nowLabel" data-ui="选择一门课程开始">选择一门课程开始</span>
         </div>
-        <div class="chat-head-right"></div>
+        <div class="chat-head-right">
+          <select id="chatSessionPicker" hidden aria-label="切换对话"></select>
+          <button type="button" id="chatTopicPractice" class="btn-ghost" hidden>随堂练习</button>
+        </div>
       </div>
 
       <div id="guestMergeBar" class="guest-ribbon is-merge hidden" role="status">
@@ -350,9 +361,10 @@
   <div class="welcome-card profile-editor-card" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
     <button id="closeProfileBtn" class="btn-ghost profile-close" aria-label="关闭资料设置" data-ui-aria-label="关闭资料设置">✕</button>
     <h2 id="welcomeTitle" data-ui="个人资料与学习画像">个人资料与学习画像</h2>
-    <p class="welcome-sub" id="welcomeSub" data-ui="画像会实时注入智能体提示词，决定讲解深度、语气与排版方式。">画像会实时注入智能体提示词，决定讲解深度、语气与排版方式。</p>
+    <p class="welcome-sub" id="welcomeSub" data-ui="画像会实时注入智能体提示词，决定讲解深度、语气与排版方式。">导师会根据你的目标和偏好调整讲解方式。</p>
     <div class="profile-preview-row">
       <div id="profileAvatarPreview" class="profile-avatar-preview"></div>
+      <div class="profile-identity"><strong id="profileIdentity"></strong><small id="profileProgress"></small></div>
       <div class="profile-upload-actions">
         <button type="button" id="avatarUploadBtn" class="btn-ghost small" data-ui="上传自定义头像">上传自定义头像</button>
         <input type="file" id="avatarFileInput" accept="image/png,image/jpeg,image/webp" hidden />
@@ -434,7 +446,7 @@
 <div id="mistakeOverlay" class="overlay hidden">
   <div class="mistake-panel" role="dialog" aria-modal="true" aria-labelledby="mistakeTitle">
     <div class="mistake-head">
-      <h2 id="mistakeTitle" data-ui="📕 错题本">📕 错题本</h2>
+      <h2 id="mistakeTitle" data-ui="错题本">错题本</h2>
       <div class="mistake-head-actions">
         <button id="mistakeClearBtn" class="btn-ghost small" data-ui="清空">清空</button>
         <button id="mistakeCloseBtn" class="btn-ghost profile-close" aria-label="关闭错题本" data-ui-aria-label="关闭错题本">✕</button>
@@ -575,6 +587,23 @@
             <option value="chat" data-ui="学习对话">学习对话</option>
           </select>
         </div>
+        <div class="settings-field">
+          <span class="llm-label" data-ui="主题配色">主题配色</span>
+          <div class="theme-swatch-grid" role="group" aria-label="主题配色">
+            <button type="button" class="theme-swatch" data-theme-pick="ocean" aria-pressed="true"><span class="theme-swatch-dot" style="background:linear-gradient(135deg,#1e40af,#38bdf8)"></span><span>海湾</span></button>
+            <button type="button" class="theme-swatch" data-theme-pick="sage" aria-pressed="false"><span class="theme-swatch-dot" style="background:linear-gradient(135deg,#2d6a4f,#6ee7b7)"></span><span>森屿</span></button>
+            <button type="button" class="theme-swatch" data-theme-pick="amber" aria-pressed="false"><span class="theme-swatch-dot" style="background:linear-gradient(135deg,#b45309,#fbbf24)"></span><span>暮光</span></button>
+            <button type="button" class="theme-swatch" data-theme-pick="iris" aria-pressed="false"><span class="theme-swatch-dot" style="background:linear-gradient(135deg,#5b21b6,#a78bfa)"></span><span>星夜</span></button>
+            <button type="button" class="theme-swatch" data-theme-pick="midnight" aria-pressed="false"><span class="theme-swatch-dot" style="background:linear-gradient(135deg,#0f172a,#334155)"></span><span>暗夜</span></button>
+          </div>
+        </div>
+        <div class="settings-field">
+          <label class="llm-label" for="autoTrackStudyToggle" data-ui="学习时长统计">学习时长统计</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-2);cursor:pointer;">
+            <input type="checkbox" id="autoTrackStudyToggle" checked />
+            <span data-ui="后台自动记录每日活跃学习分钟数">后台自动记录每日活跃学习分钟数</span>
+          </label>
+        </div>
       </div>
     </div>
 
@@ -678,7 +707,7 @@
             <div class="sync-metric"><strong id="syncMetricCursor">0</strong><span data-ui="同步游标">同步游标</span></div>
             <div class="sync-metric"><strong id="syncMetricPending">0</strong><span data-ui="待推送队列">待推送队列</span></div>
             <div class="sync-metric"><strong id="syncMetricEntities">0</strong><span data-ui="云端实体">云端实体</span></div>
-            <div class="sync-metric"><strong id="syncMetricQuota">0 KB</strong><span data-ui="已用配额 / 15 MB">已用配额 / 15 MB</span></div>
+            <div class="sync-metric"><strong id="syncMetricQuota">0 KB</strong><span>同步数据已用 / 额度</span></div>
           </div>
           <div id="syncConflictAlert" class="sync-conflict-banner hidden">
             <span id="syncConflictBannerText">检测到离线编辑冲突，需确认保留版本。</span>
@@ -726,6 +755,7 @@
     </div>
 
     <div class="llm-actions settings-footer">
+      <div class="intro-info"><a href="/privacy.html" target="_blank" rel="noopener noreferrer">隐私政策</a><a href="/terms.html" target="_blank" rel="noopener noreferrer">服务条款</a></div>
       <button id="settingsSaveBtn" class="btn-primary" type="button" data-ui="完成">完成</button>
     </div>
   </div>
@@ -744,15 +774,19 @@
 </div>
 
 <script src="/avatar-svg.js"></script>
+<script src="/device-history.js"></script>
 <script src="/cloud-sync.js?v=1"></script>
 <script src="/markdown.js?v=45"></script>
 <script src="/progress.js?v=45"></script>
 <script src="/practice-card.js?v=45"></script>
 <script src="/vendor/driver-1.9.0/driver.js"></script>
-<script src="/onboarding.js?v=4"></script>
+<script src="/lesson-reader.js"></script>
+<script src="/model-keys.js"></script>
+<script src="/first-run.js?v=3"></script>
+<script src="/onboarding.js?v=5"></script>
 <script src="/course-manager.js"></script>
-<script src="/app.js?v=52"></script>
-<script src="/app-navigation.js?v=5"></script>
+<script src="/app.js?v=54"></script>
+<script src="/app-navigation.js?v=6"></script>
 
 </body>
 </html>

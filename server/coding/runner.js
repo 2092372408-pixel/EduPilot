@@ -112,6 +112,7 @@ function buildIsolatedEnv(tmpDir) {
 }
 
 function runCode(language, code, opts = {}) {
+  if (require('../cloud-storage').cloud) return Promise.resolve({ rejected: true, exitCode: null, stdout: '', stderr: '', error: '代码执行仅在桌面本地模式开放' });
   const lang = String(language || 'python').toLowerCase().trim();
   if (lang === 'python' || lang === 'py') return runPython(code, opts);
 
@@ -279,6 +280,7 @@ const MAX_CODE_CHARS = 120000;
  * @returns {Promise<{stdout, stderr, exitCode, timeout, error, rejected?}>}
  */
 function runPython(code, opts = {}) {
+  if (require('../cloud-storage').cloud) return Promise.resolve({ rejected: true, exitCode: null, stdout: '', stderr: '', error: '代码执行仅在桌面本地模式开放' });
   return new Promise((resolve) => {
     if (String(code || '').length > MAX_CODE_CHARS) {
       resolve({ stdout: '', stderr: '', exitCode: null, timeout: false, rejected: true, error: `代码超过 ${MAX_CODE_CHARS} 字符上限` });

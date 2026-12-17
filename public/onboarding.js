@@ -60,7 +60,7 @@
       action: '查看学习报告', target: 'reportLink',
     },
   ];
-  let storageKey = '', pending = false, tour = null, savedLayout = null;
+  let storageKey = '', pending = false, tour = null, savedLayout = null, quickTour = null;
   const app = document.querySelector('.app');
 
   function refresh() {
@@ -131,14 +131,15 @@
 
   function showPending() { if (pending) open(); }
   window.EduOnboarding = {
-    start(uid) {
+    start(uid, replay) {
+      quickTour = replay;
       // Keep the guided tour available on demand from the topbar without interrupting first use.
       storageKey = 'eduowl_onboarding:v2:' + uid;
       pending = false;
       $('tutorialBtn').disabled = false;
     },
-    isActive: () => !!tour?.isActive(),
-    resume() { setTimeout(showPending, 0); },
+    isActive: () => !!(tour?.isActive() || window.EduStart?.active()),
+    resume() { window.EduStart?.resume(); setTimeout(showPending, 0); },
   };
-  $('tutorialBtn').addEventListener('click', open);
+  $('tutorialBtn').addEventListener('click', () => quickTour ? quickTour() : open());
 })();

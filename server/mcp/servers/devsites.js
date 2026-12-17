@@ -21,7 +21,7 @@ const NAME = 'eduowl-devsites';
 const VERSION = '1.0.0';
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
 const TIMEOUT_MS = 20000;
-const UA = 'EduPilotBot/1.0 (+local teaching agent)';
+const UA = 'OrikiteBot/1.0 (+local teaching agent)';
 
 /**
  * 权威站点目录：id → { label, domains, category }

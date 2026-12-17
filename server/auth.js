@@ -95,10 +95,8 @@ function parseCookies(req) {
   return out;
 }
 
-function verifySessionCookie(req, installId = '') {
-  const cookies = parseCookies(req);
-  const raw = cookies[COOKIE_NAME];
-  if (!raw || !raw.includes('.')) return null;
+function verifySessionToken(raw, installId = '') {
+  if (!raw || typeof raw !== 'string' || !raw.includes('.')) return null;
   const [body, sig] = raw.split('.');
   if (!body || !sig) return null;
   const expected = crypto.createHmac('sha256', sessionSecret(installId)).update(body).digest('base64url');
@@ -134,6 +132,11 @@ function verifySessionCookie(req, installId = '') {
   } catch (_) {
     return null;
   }
+}
+
+function verifySessionCookie(req, installId = '') {
+  const cookies = parseCookies(req);
+  return verifySessionToken(cookies[COOKIE_NAME], installId);
 }
 
 function isHttpsRequest(req) {
@@ -179,10 +182,18 @@ function verifyInviteCode(code) {
   return equalSecret(code, expected);
 }
 
+// The public proxy overwrites this marker. Only the private loopback endpoint accepts admin access.
+function isPublicRequest(req) {
+  if (req?.headers?.['x-edupilot-public'] === '1') return true;
+  return process.env.EDUPILOT_PRIVATE_ADMIN === '1'
+    && !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req?.headers?.host || '');
+}
+
 function authenticate(req, { installId = '', host = process.env.HOST || '127.0.0.1' } = {}) {
   const cloud = isCloudAuthEnabled(host);
+  const publicOnly = isPublicRequest(req);
   const sessionUser = verifySessionCookie(req, installId);
-  if (sessionUser) {
+  if (sessionUser && (!publicOnly || (sessionUser.role === 'learner' && sessionUser.sessionId))) {
     return {
       ok: true,
       enabled: cloud,
@@ -193,7 +204,7 @@ function authenticate(req, { installId = '', host = process.env.HOST || '127.0.0
     };
   }
   const tok = requestToken(req);
-  if (tok && (verifyAdminToken(tok) || (configuredToken() && equalSecret(tok, configuredToken())))) {
+  if (!publicOnly && tok && (verifyAdminToken(tok) || (configuredToken() && equalSecret(tok, configuredToken())))) {
     const isAdmin = verifyAdminToken(tok);
     return {
       ok: true,
@@ -203,7 +214,18 @@ function authenticate(req, { installId = '', host = process.env.HOST || '127.0.0
       user: { uid: isAdmin ? 'admin' : 'token-user', username: isAdmin ? 'admin' : 'beta', displayName: isAdmin ? '管理员' : '测试用户', role: isAdmin ? 'admin' : 'learner' },
     };
   }
-  if (!cloud) {
+  const bearerSession = tok ? verifySessionToken(tok, installId) : null;
+  if (bearerSession && (!publicOnly || (bearerSession.role === 'learner' && bearerSession.sessionId))) {
+    return {
+      ok: true,
+      enabled: cloud,
+      via: 'bearer-session',
+      role: bearerSession.role,
+      sessionId: bearerSession.sessionId || null,
+      user: bearerSession,
+    };
+  }
+  if (!cloud && !publicOnly) {
     return { ok: true, enabled: false, via: 'local', role: 'admin', user: null };
   }
   return { ok: false, enabled: true, via: 'none', role: null, user: null };
@@ -234,11 +256,13 @@ module.exports = {
   isLoopbackAddress,
   isCloudAuthEnabled,
   signSession,
+  verifySessionToken,
   verifySessionCookie,
   sessionCookieHeader,
   clearSessionCookieHeader,
   verifyAdminToken,
   verifyInviteCode,
+  isPublicRequest,
   authenticate,
   isOwnedByLearner,
   challengeHeaders,

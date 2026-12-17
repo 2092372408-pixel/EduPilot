@@ -1,8 +1,10 @@
 /* Explicit UI localization. User-authored text is never traversed or replaced. */
 (function () {
   const requestedLanguage = new URLSearchParams(location.search).get('lang');
-  if (requestedLanguage === 'en' || requestedLanguage === 'zh') localStorage.setItem('eduowl_lang', requestedLanguage);
-  let language = localStorage.getItem('eduowl_lang') === 'en' ? 'en' : 'zh';
+  const explicit = requestedLanguage === 'en' || requestedLanguage === 'zh';
+  if (window === window.top && explicit) localStorage.setItem('eduowl_lang', requestedLanguage);
+  const automatic = document.documentElement.dataset?.autoLang || (/^zh/i.test(window.navigator?.language) ? 'zh' : 'en');
+  let language = explicit ? requestedLanguage : localStorage.getItem('eduowl_lang') || localStorage.getItem('edupilot_mobile_lang') || automatic;
   window.eduLanguage = () => language;
   window.eduUrl = (path) => {
     const url = new URL(path, location.href);
@@ -15,6 +17,15 @@
   window.eduFetch = (input, options = {}) => {
     const headers = new Headers(options.headers || (input instanceof Request ? input.headers : undefined));
     headers.set('Accept-Language', eduLanguage());
+    const url = new URL(input instanceof Request ? input.url : input, location.href);
+    if (url.origin === location.origin && url.pathname.startsWith('/api/')) {
+      const keys = window.EduKeys || (document.body?.classList.contains('app-embedded') && window.parent.EduKeys);
+      if (keys) {
+        const extra = keys.headers(url.pathname, url.origin);
+        for (const [name, value] of Object.entries(extra)) headers.set(name, value);
+        if (extra['X-EduPilot-Uid']) options = { ...options, redirect: 'error' };
+      }
+    }
     return fetch(input, { credentials: options.credentials || 'same-origin', ...options, headers });
   };
   window.applyUiLanguage = () => {

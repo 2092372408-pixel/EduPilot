@@ -14,10 +14,12 @@
 'use strict';
 
 const crypto = require('crypto');
+const { cloud, recentMessages } = require('../cloud-storage');
 const sessionStore = require('../store/sessionStore');
 const profileStore = require('../store/profiles');
 const memoryStore = require('../store/memoryStore');
 const userStore = require('../store/userStore');
+const plannerStore = require('../store/plannerStore');
 const {
   ENTITY_TYPES,
   ENTITY_TYPE_SET,
@@ -175,9 +177,46 @@ function registerDevice(database, uid, { deviceId, deviceName, platform, cursor 
 
 function userUsageBytes(database, uid) {
   const row = database.prepare(
-    "SELECT COALESCE(SUM(LENGTH(COALESCE(payload_json, ''))), 0) AS bytes, COUNT(*) AS count FROM sync_entities WHERE uid = ? AND deleted = 0"
+    "SELECT COALESCE(SUM(LENGTH(CAST(COALESCE(payload_json, '') AS BLOB))), 0) AS bytes, COUNT(*) AS count FROM sync_entities WHERE uid = ? AND deleted = 0"
   ).get(uid);
   return { bytes: Number(row?.bytes || 0), count: Number(row?.count || 0) };
+}
+
+// The server owns chat and learning. Clients may only submit planner and UI edits.
+function cloudPayload(type, key, value) {
+  if (!cloud || value == null) return value;
+  const { updatedAt } = value;
+  if (type === 'preferences' && key === 'study_planner') return plannerStore.normalizePlanner(value);
+  if (type === 'preferences' && key === 'ui') {
+    const result = { fieldUpdatedAt: {} };
+    for (const field of ['fontSize', 'density', 'layoutWidth', 'startPage', 'sendKey', 'theme', 'lang', 'autoTrackMinutes', 'showQuickChips']) {
+      const v = value[field];
+      if (typeof v === 'boolean' || (typeof v === 'string' && /^[a-zA-Z_-]{1,24}$/.test(v))) result[field] = v;
+      if (Number.isFinite(value.fieldUpdatedAt?.[field])) result.fieldUpdatedAt[field] = value.fieldUpdatedAt[field];
+    }
+    return result;
+  }
+  if (type === 'profile') return { nickname: value.nickname, avatar: value.avatar, updatedAt };
+  if (type === 'conversation') return { messages: recentMessages(value.messages), turnCount: value.turnCount, updatedAt };
+  if (type === 'course_learning') {
+    const kps = Object.fromEntries(Object.entries(value.kps || {}).map(([id, rec]) => [
+      id, { phase: rec.phase, quizTotal: rec.quizTotal, quizCorrect: rec.quizCorrect, lastActivity: rec.lastActivity },
+    ]));
+    return { currentKpId: value.currentKpId, kps, updatedAt };
+  }
+  return null;
+}
+
+function resetCourse(uid, courseId) {
+  const database = db();
+  database.transaction(() => {
+    const rows = database.prepare("SELECT entity_type, entity_key FROM sync_entities WHERE uid=? AND deleted=0 AND entity_type IN ('course_learning','conversation')").all(uid);
+    for (const { entity_type: type, entity_key: key } of rows) {
+      if (key.split('~')[0] !== courseId) continue;
+      hydratedChecksums.delete(uid + ':' + type + ':' + key);
+      upsertLedgerIfChanged(database, uid, type, key, null, { deleted: true, deviceId: 'reset' });
+    }
+  })();
 }
 
 function parseRow(row) {
@@ -193,7 +232,7 @@ function parseRow(row) {
     serverSeq: Number(row.server_seq),
     deleted: !!row.deleted,
     checksum: row.checksum,
-    payload,
+    payload: cloudPayload(row.entity_type, row.entity_key, payload),
     updatedAt: Number(row.updated_at),
     updatedByDevice: row.updated_by_device || null,
   };
@@ -239,7 +278,8 @@ function hasMeaningfulLearning(learning) {
 }
 
 function upsertLedgerIfChanged(database, uid, entityType, entityKey, payload, { deleted = false, updatedAt = Date.now(), deviceId = 'server-live' } = {}) {
-  const cleanPayload = deleted ? null : sanitizeSyncValue(payload);
+  const cleanPayload = deleted ? null : sanitizeSyncValue(cloudPayload(entityType, entityKey, payload));
+  if (cloud && !deleted && !cleanPayload) return false;
   const json = deleted ? null : JSON.stringify(cleanPayload);
   if (json && Buffer.byteLength(json, 'utf8') > MAX_ENTITY_BYTES) return false;
   const checksum = computeChecksum(cleanPayload);
@@ -247,7 +287,7 @@ function upsertLedgerIfChanged(database, uid, entityType, entityKey, payload, { 
     return false;
   }
   const existing = database.prepare(
-    'SELECT version, checksum, deleted, updated_at FROM sync_entities WHERE uid = ? AND entity_type = ? AND entity_key = ?'
+    'SELECT version, checksum, deleted, updated_at, LENGTH(CAST(payload_json AS BLOB)) AS bytes FROM sync_entities WHERE uid = ? AND entity_type = ? AND entity_key = ?'
   ).get(uid, entityType, entityKey);
 
   if (existing && existing.checksum === checksum && Boolean(existing.deleted) === Boolean(deleted)) {
@@ -255,10 +295,14 @@ function upsertLedgerIfChanged(database, uid, entityType, entityKey, payload, { 
   }
   const ts = toMs(updatedAt);
   // Prevent older live snapshot from clobbering newer synced state
-  if (existing && deviceId === 'server-live' && ts <= Number(existing.updated_at)) {
+  if (!cloud && existing && deviceId === 'server-live' && ts <= Number(existing.updated_at)) {
     return false;
   }
 
+  if (cloud && !deleted) {
+    const growth = Buffer.byteLength(json) - (existing?.deleted ? 0 : existing?.bytes || 0);
+    if (growth > 0 && userUsageBytes(database, uid).bytes + growth > MAX_USER_QUOTA_BYTES) return false;
+  }
   const seq = nextSeq(database, uid, Date.now());
   const version = existing ? Number(existing.version) + 1 : 1;
   database.prepare(`
@@ -345,14 +389,14 @@ function captureLiveUserState(uid) {
     }
 
     // 3. Knowledge Graph Notes & Links
-    if (hasTable(database, 'knowledge_notes')) {
+    if (!cloud && hasTable(database, 'knowledge_notes')) {
       const notes = database.prepare('SELECT node_id, course_id, text, updated_at FROM knowledge_notes WHERE owner = ?').all(uid);
       for (const n of notes) {
         const payload = { nodeId: n.node_id, courseId: n.course_id, text: n.text, updatedAt: Number(n.updated_at) };
         if (upsertLedgerIfChanged(database, uid, 'knowledge_note', n.node_id, payload, { updatedAt: n.updated_at })) changed += 1;
       }
     }
-    if (hasTable(database, 'knowledge_links')) {
+    if (!cloud && hasTable(database, 'knowledge_links')) {
       const links = database.prepare('SELECT id, source, target, source_course, target_course, relation, note, updated_at FROM knowledge_links WHERE owner = ?').all(uid);
       for (const l of links) {
         const payload = {
@@ -371,7 +415,7 @@ function captureLiveUserState(uid) {
 
     // 4. Memory items (core_blocks + archival)
     try { memoryStore.init(); } catch (_) {}
-    if (hasTable(database, 'core_blocks')) {
+    if (!cloud && hasTable(database, 'core_blocks')) {
       const blocks = database.prepare('SELECT scope, label, value, description, limit_chars, updated_at FROM core_blocks WHERE scope = ? OR scope LIKE ?')
         .all(uid, `${uid}@%`);
       for (const b of blocks) {
@@ -380,7 +424,7 @@ function captureLiveUserState(uid) {
         if (upsertLedgerIfChanged(database, uid, 'memory_item', key, payload, { updatedAt: b.updated_at })) changed += 1;
       }
     }
-    if (hasTable(database, 'archival')) {
+    if (!cloud && hasTable(database, 'archival')) {
       const facts = database.prepare('SELECT id, scope, type, text, importance, hits, source, provenance, confidence, status, version, supersedes_id, last_verified_at, created_at, updated_at, invalid_at FROM archival WHERE scope = ? OR scope LIKE ?')
         .all(uid, `${uid}@%`);
       for (const f of facts) {
@@ -389,6 +433,16 @@ function captureLiveUserState(uid) {
         if (upsertLedgerIfChanged(database, uid, 'memory_item', key, payload, { updatedAt: f.updated_at })) changed += 1;
       }
     }
+
+    // 5. Study Planner (streak days + tasks)
+    try {
+      const planner = plannerStore.readPlanner(uid);
+      if (planner) {
+        if (upsertLedgerIfChanged(database, uid, 'preferences', 'study_planner', planner, { updatedAt: planner.updatedAt })) {
+          changed += 1;
+        }
+      }
+    } catch (_) {}
   })();
   return changed;
 }
@@ -466,7 +520,7 @@ function applySyncedEntityToLiveState(uid, entityType, entityKey, payload, delet
 
     if (entityType === 'knowledge_note') {
       try { require('../knowledge'); } catch (_) {}
-      if (hasTable(database, 'knowledge_notes')) {
+      if (!cloud && hasTable(database, 'knowledge_notes')) {
         if (deleted) {
           database.prepare('DELETE FROM knowledge_notes WHERE owner = ? AND node_id = ?').run(uid, entityKey);
         } else if (payload && typeof payload === 'object') {
@@ -485,7 +539,7 @@ function applySyncedEntityToLiveState(uid, entityType, entityKey, payload, delet
 
     if (entityType === 'knowledge_link') {
       try { require('../knowledge'); } catch (_) {}
-      if (hasTable(database, 'knowledge_links')) {
+      if (!cloud && hasTable(database, 'knowledge_links')) {
         if (deleted) {
           database.prepare('DELETE FROM knowledge_links WHERE owner = ? AND id = ?').run(uid, entityKey);
         } else if (payload && typeof payload === 'object' && payload.source && payload.target) {
@@ -515,7 +569,7 @@ function applySyncedEntityToLiveState(uid, entityType, entityKey, payload, delet
     if (entityType === 'memory_item') {
       memoryStore.init();
       if (payload && payload.kind === 'core' && !deleted) {
-        if (String(payload.scope || '').startsWith(uid) && hasTable(database, 'core_blocks')) {
+        if ((payload.scope === uid || String(payload.scope || '').startsWith(uid + '@')) && hasTable(database, 'core_blocks')) {
           database.prepare(`
             INSERT INTO core_blocks (scope, label, value, description, limit_chars, updated_at)
             VALUES (?, ?, ?, ?, ?, ?)
@@ -523,7 +577,7 @@ function applySyncedEntityToLiveState(uid, entityType, entityKey, payload, delet
           `).run(payload.scope, payload.label, String(payload.value || ''), payload.description || null, Number(payload.limit_chars) || 1200, toMs(payload.updated_at));
         }
       } else if (payload && payload.kind === 'archival' && hasTable(database, 'archival')) {
-        if (String(payload.scope || '').startsWith(uid)) {
+        if ((payload.scope === uid || String(payload.scope || '').startsWith(uid + '@'))) {
           if (deleted) {
             database.prepare('UPDATE archival SET invalid_at = ?, status = ? WHERE id = ? AND scope = ?')
               .run(Date.now(), 'superseded', payload.id || entityKey.replace(/^archival:/, ''), payload.scope);
@@ -535,6 +589,7 @@ function applySyncedEntityToLiveState(uid, entityType, entityKey, payload, delet
                 text = excluded.text, hits = MAX(archival.hits, excluded.hits),
                 status = excluded.status, version = MAX(archival.version, excluded.version),
                 updated_at = excluded.updated_at, invalid_at = excluded.invalid_at
+              WHERE archival.scope = excluded.scope
             `).run(
               payload.id || entityKey.replace(/^archival:/, ''),
               payload.scope,
@@ -556,6 +611,12 @@ function applySyncedEntityToLiveState(uid, entityType, entityKey, payload, delet
           }
         }
       }
+      return;
+    }
+
+    if (entityType === 'preferences' && entityKey === 'study_planner' && !deleted && payload && typeof payload === 'object') {
+      plannerStore.savePlanner(uid, payload, { replace: false });
+      return;
     }
   } catch (e) {
     console.warn(`[sync] 同步回写实时状态失败 (${entityType}:${entityKey}):`, e.message);
@@ -624,7 +685,7 @@ function pullChanges(uid, { since = 0, limit = 100, deviceId = '', deviceName = 
   for (const r of pageRows) {
     const parsed = parseRow(r);
     if (excludeKeys && excludeKeys.has(`${parsed.entityType}:${parsed.entityKey}:${parsed.version}`)) continue;
-    changes.push(parsed);
+    if (!cloud || parsed.deleted || parsed.payload) changes.push(parsed);
   }
 
   const openConflictsCount = Number(
@@ -653,7 +714,11 @@ function validateMutation(m) {
   if (!ENTITY_TYPE_SET.has(entityType)) return { ok: false, error: `不支持的同步实体类型: ${entityType}` };
   if (!entityKey || /[\x00-\x1f]/.test(entityKey)) return { ok: false, error: '无效的同步实体标识' };
   const op = m.op === 'delete' ? 'delete' : 'upsert';
-  const payload = op === 'delete' ? null : sanitizeSyncValue(m.payload ?? null);
+  if (cloud && (entityType !== 'preferences' || !['ui', 'study_planner'].includes(entityKey) || op === 'delete')) {
+    return { ok: false, error: '此数据仅在本机保存或由学习服务更新' };
+  }
+  const payload = op === 'delete' ? null : sanitizeSyncValue(cloudPayload(entityType, entityKey, m.payload ?? null));
+  if (cloud && !payload) return { ok: false, error: '缺少同步内容' };
   const json = op === 'delete' ? null : JSON.stringify(payload);
   if (json && Buffer.byteLength(json, 'utf8') > MAX_ENTITY_BYTES) {
     return { ok: false, error: `单个同步实体体积超过 ${Math.round(MAX_ENTITY_BYTES / 1024)} KB 上限` };
@@ -664,7 +729,7 @@ function validateMutation(m) {
     entityKey,
     op,
     baseVersion: m.baseVersion != null ? Number(m.baseVersion) : null,
-    basePayload: m.basePayload !== undefined ? sanitizeSyncValue(m.basePayload) : undefined,
+    basePayload: m.basePayload !== undefined ? sanitizeSyncValue(cloudPayload(entityType, entityKey, m.basePayload)) : undefined,
     payload,
     json,
     mutationId: cleanStr(m.mutationId, 120) || null,
@@ -773,7 +838,9 @@ function pushMutations(uid, { deviceId = 'web-unknown', deviceName = '', platfor
         continue;
       }
 
-      const isFastForward = baseVersion != null && baseVersion === existing.version;
+      // A device may know the latest version while its planner still lacks another device's check-in.
+      const mergePlanner = cloud && entityType === 'preferences' && entityKey === 'study_planner' && !existing.deleted;
+      const isFastForward = !mergePlanner && baseVersion != null && baseVersion === existing.version;
       if (isFastForward) {
         const nextVer = existing.version + 1;
         const json = localDeleted ? null : JSON.stringify(payload);
@@ -802,7 +869,10 @@ function pushMutations(uid, { deviceId = 'web-unknown', deviceName = '', platfor
       }
 
       // Concurrent edit detected -> run semantic / 3-way merge
-      const mergeOutcome = mergeEntity({
+      const mergeOutcome = mergePlanner ? {
+        status: 'auto_merged',
+        merged: plannerStore.mergePlannerPayloads(payload, existing.payload),
+      } : mergeEntity({
         entityType,
         entityKey,
         base: basePayload,
@@ -889,6 +959,10 @@ function pushMutations(uid, { deviceId = 'web-unknown', deviceName = '', platfor
       const json = mergedDeleted ? null : JSON.stringify(mergedPayload);
       const oldBytes = existingRow.payload_json ? Buffer.byteLength(existingRow.payload_json, 'utf8') : 0;
       const newBytes = json ? Buffer.byteLength(json, 'utf8') : 0;
+      if (mergePlanner && newBytes > MAX_ENTITY_BYTES) {
+        results.push({ ok: false, status: 'quota_exceeded', error: `单个同步实体体积超过 ${Math.round(MAX_ENTITY_BYTES / 1024)} KB 上限`, entityType, entityKey, mutationId });
+        continue;
+      }
       if (runningBytes - oldBytes + newBytes > MAX_USER_QUOTA_BYTES) {
         results.push({ ok: false, status: 'quota_exceeded', error: '云端同步配额已满（15 MB）', entityType, entityKey, mutationId });
         continue;
@@ -957,6 +1031,7 @@ function exchangeSync(uid, { deviceId = 'web-unknown', deviceName = '', platform
     cursor: pullRes.cursor,
     latestSeq: pullRes.latestSeq,
     hasMore: pullRes.hasMore,
+    uid,
     results: pushRes.results,
     changes: pullRes.changes,
     conflicts: pushRes.conflicts,
@@ -970,13 +1045,13 @@ function listConflicts(uid, { status = 'open' } = {}) {
   const rows = status === 'all'
     ? database.prepare('SELECT * FROM sync_conflicts WHERE uid = ? ORDER BY created_at DESC LIMIT 100').all(uid)
     : database.prepare('SELECT * FROM sync_conflicts WHERE uid = ? AND status = ? ORDER BY created_at DESC LIMIT 100').all(uid, status);
-  return rows.map(parseConflictRow);
+  return cloud ? [] : rows.map(parseConflictRow);
 }
 
 function resolveConflict(uid, conflictId, { strategy, customPayload, deviceId = 'web-resolve' } = {}) {
   const database = db();
   const row = database.prepare('SELECT * FROM sync_conflicts WHERE id = ? AND uid = ?').get(String(conflictId || ''), uid);
-  if (!row) return { ok: false, status: 404, error: '冲突记录不存在或不属于当前账号' };
+  if (cloud || !row) return { ok: false, status: 404, error: '冲突记录不存在或不属于当前账号' };
   if (row.status !== 'open') return { ok: false, status: 409, error: '该冲突已处理完成' };
   const parsed = parseConflictRow(row);
   const resolved = resolveConflictStrategy({ conflict: parsed, strategy, customPayload });
@@ -1042,7 +1117,7 @@ function exportUserSyncBundle(uid) {
   const rows = database.prepare(
     'SELECT entity_type, entity_key, version, server_seq, deleted, checksum, payload_json, updated_at, updated_by_device FROM sync_entities WHERE uid = ? AND deleted = 0 ORDER BY entity_type, entity_key'
   ).all(uid);
-  const entities = rows.map(parseRow).map((item) => ({
+  const entities = rows.map(parseRow).filter(item => !cloud || item.payload).map((item) => ({
     entityType: item.entityType,
     entityKey: item.entityKey,
     version: item.version,
@@ -1065,6 +1140,7 @@ function importUserSyncBundle(uid, bundle, { deviceId = 'web-import', strategy =
   if (!bundle || typeof bundle !== 'object' || bundle.format !== 'edupilot-sync-backup/v1') {
     return { ok: false, status: 400, error: '无效的备份文件格式（需为 edupilot-sync-backup/v1）' };
   }
+  if (cloud && bundle.uid !== uid) return { ok: false, status: 403, error: '备份不属于当前账号' };
   if (!Array.isArray(bundle.entities)) {
     return { ok: false, status: 400, error: '备份文件缺少 entities 数据' };
   }
@@ -1187,7 +1263,7 @@ function adoptLocalData(targetUid, sourceLocalUid, { deviceId = 'local-adopt' } 
     }
   }
 
-  if (hasTable(database, 'knowledge_notes')) {
+  if (!cloud && hasTable(database, 'knowledge_notes')) {
     const notes = database.prepare('SELECT node_id, course_id, text, updated_at FROM knowledge_notes WHERE owner = ?').all(src);
     for (const n of notes) {
       mutations.push({
@@ -1199,7 +1275,7 @@ function adoptLocalData(targetUid, sourceLocalUid, { deviceId = 'local-adopt' } 
       });
     }
   }
-  if (hasTable(database, 'knowledge_links')) {
+  if (!cloud && hasTable(database, 'knowledge_links')) {
     const links = database.prepare('SELECT id, source, target, source_course, target_course, relation, note, updated_at FROM knowledge_links WHERE owner = ?').all(src);
     for (const l of links) {
       mutations.push({
@@ -1260,6 +1336,7 @@ module.exports = {
   MAX_ENTITY_BYTES,
   MAX_BATCH_MUTATIONS,
   MAX_USER_QUOTA_BYTES,
+  resetCourse,
   captureLiveUserState,
   applySyncedEntityToLiveState,
   recordLiveMutation,

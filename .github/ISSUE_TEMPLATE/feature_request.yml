@@ -16,7 +16,7 @@ body:
   - type: textarea
     id: proposal
     attributes:
-      label: What would you like EduPilot to do?
+      label: What would you like Orikite to do?
     validations:
       required: true
   - type: textarea

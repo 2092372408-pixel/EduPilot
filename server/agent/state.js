@@ -142,7 +142,7 @@ function registerQuizResult(learning, kpId, question, userAnswer, correct, expla
   rec.quizHistory.push({
     id: newRecordId(),
     question,
-    userAnswer,
+    userAnswer: require('../cloud-storage').cloud ? (String(userAnswer).trim().match(/^[A-D]$/i)?.[0] || '') : userAnswer,
     correct,
     explanation,
     at: new Date().toISOString(),

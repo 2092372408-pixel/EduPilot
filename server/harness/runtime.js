@@ -3,6 +3,8 @@
 // inside commitBusiness's short SQLite transaction.
 const { AsyncLocalStorage } = require('node:async_hooks');
 const { createHash, randomUUID } = require('node:crypto');
+const { cloud } = require('../cloud-storage');
+const personalModel = require('../agent/personal-model');
 const sessionStore = require('../store/sessionStore');
 const { callCore } = require('./python-core');
 const context = new AsyncLocalStorage();
@@ -56,7 +58,10 @@ function generation(scope) {
 }
 function current() { return context.getStore() || null; }
 function currentSignal() { return current()?.signal; }
-function configValue(name) { const ctx = current(); return ctx && Object.hasOwn(ctx.config, name) ? ctx.config[name] : process.env[name]; }
+function configValue(name) {
+  const ctx = current();
+  return ctx && Object.hasOwn(ctx.config, name) ? ctx.config[name] : personalModel.config()?.[name] ?? process.env[name];
+}
 function assertCurrent() {
   const ctx = current();
   if (!ctx) return null;
@@ -81,7 +86,7 @@ function publicRun(row, includeEvents = false) {
   const data = { runId: row.id, sessionId: row.session_id, courseId: row.course_id, kind: row.kind, status: row.status,
     stopReason: row.stop_reason, resumeOf: row.resume_of, budgetGroupId: row.budget_group_id,
     config: Object.fromEntries(['rulesVersion', 'LLM_MODEL', 'LLM_PROVIDER', 'ENGINE'].map(key => [key, safeText(savedConfig[key])])), budget: budgetOf(row.budget_group_id), createdAt: row.created_at, updatedAt: row.updated_at,
-    canResume: stateMatches && ['interrupted', 'failed', 'cancelled'].includes(row.status) && Date.now() < (budgetOf(row.budget_group_id)?.deadline || 0) };
+    canResume: !cloud && stateMatches && ['interrupted', 'failed', 'cancelled'].includes(row.status) && Date.now() < (budgetOf(row.budget_group_id)?.deadline || 0) };
   if (includeEvents) data.events = db().prepare('SELECT id,type,summary_json,created_at FROM harness_events WHERE run_id=? ORDER BY id LIMIT 1000').all(row.id)
     .map(item => ({ sequence: item.id, type: item.type, ...JSON.parse(item.summary_json), at: item.created_at }));
   return data;
@@ -103,11 +108,11 @@ function limits(input = {}) {
     deadline: Date.now() + bounded('timeoutMs', 120000, 300000) };
 }
 function configSnapshot() {
-  const base = process.env.LLM_BASE_URL || '';
+  const base = configValue('LLM_BASE_URL') || '';
   let safeBase = '';
   try { const url = new URL(base); url.username = ''; url.password = ''; url.search = ''; url.hash = ''; safeBase = url.toString(); } catch (_) {}
   return { rulesVersion: VERSION, LLM_BASE_URL: safeBase, endpointFingerprint: hash(base),
-    ...Object.fromEntries(['LLM_MODEL', 'LLM_PROVIDER', 'LLM_DISABLE_THINKING', 'LLM_MODE', 'EDUPILOT_TEST_MODE', 'ENGINE', 'EMBED_MODEL', 'EMBED_PROVIDER'].map(key => [key, process.env[key] || ''])) };
+    ...Object.fromEntries(['LLM_MODEL', 'LLM_PROVIDER', 'LLM_DISABLE_THINKING', 'LLM_MODE', 'EDUPILOT_TEST_MODE', 'ENGINE', 'EMBED_MODEL', 'EMBED_PROVIDER'].map(key => [key, configValue(key) || ''])) };
 }
 function finishReason(reason) { if (current()) current().stopReason = safeText(reason, 80); }
 async function withRun(options, fn) {
@@ -123,6 +128,7 @@ async function withRun(options, fn) {
   if (row) {
     if (row.input_hash !== inputHash) throw error('request_conflict', 'The same request ID was used with different content.');
     if (row.status === 'completed' && row.result_json) return { ...JSON.parse(row.result_json), harness: { ...publicRun(row), replayed: true } };
+    if (cloud && row.status === 'completed') throw error('request_completed', '请求已完成，请刷新查看最新记录。');
     if (row.status === 'running') throw error('run_active', 'This request is already running.');
     throw error('run_requires_resume', 'This request stopped. Use its explicit resume action.');
   }
@@ -139,14 +145,14 @@ async function withRun(options, fn) {
   const budget = old ? budgetOf(budgetId) : limits(options.limits);
   if (!budget || Date.now() >= budget.deadline) throw error('deadline_exceeded', 'The original deadline has passed; this run cannot receive a new budget.', 429);
   const config = old ? JSON.parse(old.config_json) : configSnapshot();
-  if (old && config.endpointFingerprint !== hash(process.env.LLM_BASE_URL || '')) throw error('resume_config_changed', 'The model endpoint changed. Start a new request with the new configuration.');
+  if (old && config.endpointFingerprint !== hash(configValue('LLM_BASE_URL') || '')) throw error('resume_config_changed', 'The model endpoint changed. Start a new request with the new configuration.');
   if (old && config.LLM_MODE === 'mock' && process.env.EDUPILOT_TEST_MODE !== '1') throw error('resume_config_changed', 'A scripted test run cannot resume in a product session.');
   const id = randomUUID(), now = Date.now(), gen = generation(scopeId);
   const state = sessionStore.scopeVersion?.(scopeId);
   database.transaction(() => {
     if (!old) database.prepare('INSERT INTO harness_budgets(id,scope_id,data) VALUES(?,?,?)').run(budgetId, scopeId, JSON.stringify(budget));
     database.prepare('INSERT INTO harness_runs(id,scope_id,session_id,course_id,trigger_id,input_hash,kind,input_json,config_json,budget_group_id,resume_of,generation,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .run(id, scopeId, String(options.sessionId || 'default'), String(options.courseId || 'python-intro'), triggerId, inputHash, options.kind || 'chat', JSON.stringify(input), JSON.stringify(config), budgetId, old?.id || null, gen, 'running', now, now);
+      .run(id, scopeId, String(options.sessionId || 'default'), String(options.courseId || 'python-intro'), triggerId, inputHash, options.kind || 'chat', cloud ? '{}' : JSON.stringify(input), JSON.stringify(config), budgetId, old?.id || null, gen, 'running', now, now);
     database.prepare('UPDATE harness_runs SET state_revision=?,state_generation=? WHERE id=?').run(state?.revision ?? null, state?.generation ?? null, id);
   })();
   const controller = new AbortController();
@@ -154,7 +160,7 @@ async function withRun(options, fn) {
   timeout.unref?.();
   const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
   const ctx = { id, scopeId, sessionId: String(options.sessionId || 'default'), courseId: String(options.courseId || 'python-intro'), generation: gen, budgetGroupId: budgetId,
-    deadline: budget.deadline, config: { ...config, LLM_BASE_URL: process.env.LLM_BASE_URL || '', LLM_API_KEY: process.env.LLM_API_KEY || '', DASHSCOPE_API_KEY: process.env.DASHSCOPE_API_KEY || '', SILICONFLOW_API_KEY: process.env.SILICONFLOW_API_KEY || '' }, signal, controller, closed: false, invalidated: false,
+    deadline: budget.deadline, config: { ...config, LLM_BASE_URL: configValue('LLM_BASE_URL') || '', LLM_API_KEY: configValue('LLM_API_KEY') || '', DASHSCOPE_API_KEY: process.env.DASHSCOPE_API_KEY || '', SILICONFLOW_API_KEY: process.env.SILICONFLOW_API_KEY || '' }, signal, controller, closed: false, invalidated: false,
     stopReason: null, queue: Promise.resolve(), step: 0 };
   active.set(id, ctx);
   event('run_started', { kind: options.kind || 'chat', resumeOf: old?.id }, id);
@@ -166,7 +172,7 @@ async function withRun(options, fn) {
       assertCurrent();
       const reason = ctx.stopReason || 'completed';
       database.transaction(() => {
-        database.prepare("UPDATE harness_runs SET status='completed',stop_reason=?,result_json=?,updated_at=? WHERE id=?").run(reason, JSON.stringify(result ?? {}), Date.now(), id);
+        database.prepare("UPDATE harness_runs SET status='completed',stop_reason=?,result_json=?,updated_at=? WHERE id=?").run(reason, cloud ? null : JSON.stringify(result ?? {}), Date.now(), id);
         event('run_stopped', { status: 'completed', stopReason: reason }, id);
       })();
       return { ...(result || {}), harness: publicRun(database.prepare('SELECT * FROM harness_runs WHERE id=?').get(id)) };
@@ -184,6 +190,7 @@ async function withRun(options, fn) {
       reported.harness = publicRun(database.prepare('SELECT * FROM harness_runs WHERE id=?').get(id));
       throw reported;
     } finally {
+      if (cloud) database.prepare('UPDATE harness_actions SET result_json=NULL WHERE run_id=?').run(id);
       ctx.closed = true;
       clearTimeout(timeout);
       // No detached model request may outlive its run. Already issued calls
@@ -233,7 +240,18 @@ function settle(ticket, usage, failed = false) {
   })();
 }
 async function meteredFetch(url, init = {}, label = 'model') {
-  if (!current()) return fetch(url, init);
+  const personal = label !== 'embedding' && personalModel.config();
+  async function send(options) {
+    if (!personal) return fetch(url, options);
+    if (!personal.LLM_API_KEY || new URL(url).origin !== new URL(personal.LLM_BASE_URL).origin) {
+      throw error('LLM_NOT_CONFIGURED', '请先配置个人 API Key。', 403);
+    }
+    const response = await fetch(url, { ...options, redirect: 'error' });
+    if (response.ok) return response;
+    await response.body?.cancel();
+    return new Response(null, { status: response.status });
+  }
+  if (!current()) return send(init);
   assertCurrent();
   let body; try { body = JSON.parse(init.body || '{}'); } catch (_) { body = {}; }
   const maxOutput = label === 'embedding' ? 0 : Math.max(1, Number(body.max_completion_tokens || body.max_tokens || body.max_output_tokens || body.parameters?.max_tokens || 4096));
@@ -243,7 +261,7 @@ async function meteredFetch(url, init = {}, label = 'model') {
   const reserveTokens = Math.ceil(cjk + (text.length - cjk) / 3) + maxOutput;
   const ticket = reserve('model', reserveTokens, label);
   let response;
-  try { response = await fetch(url, { ...init, signal: init.signal ? AbortSignal.any([init.signal, currentSignal()]) : currentSignal() }); }
+  try { response = await send({ ...init, signal: init.signal ? AbortSignal.any([init.signal, currentSignal()]) : currentSignal() }); }
   catch (err) { settle(ticket, null, true); throw err; }
   if (!response.body) { settle(ticket, null, true); return response; }
   const reader = response.body.getReader(), decoder = new TextDecoder();
@@ -370,6 +388,7 @@ function resumeOptions(runId, sessionId) {
   let row = ownedRun(runId, sessionId);
   for (let depth = 0; depth < 20; depth++) { const child = db().prepare('SELECT * FROM harness_runs WHERE resume_of=? ORDER BY created_at DESC LIMIT 1').get(row.id); if (!child) break; row = child; }
   if (row.status === 'running' || row.status === 'completed') return { existing: publicRun(row), result: row.result_json ? JSON.parse(row.result_json) : null };
+  if (cloud) throw error('run_not_resumable', '云端不保留原始输入，请重新发起请求。');
   if (!['interrupted', 'failed', 'cancelled'].includes(row.status)) throw error('run_not_resumable', 'This run cannot be resumed.');
   const state = sessionStore.scopeVersion?.(row.scope_id);
   if (state && (row.state_revision !== state.revision || row.state_generation !== state.generation)) throw error('resume_state_changed', 'Learning changed after this checkpoint. Start a new request.');

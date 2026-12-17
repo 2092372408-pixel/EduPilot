@@ -14,7 +14,7 @@ open_page() {
   if [[ "$NO_BROWSER" != '--no-browser' ]]; then open "$BASE_URL" >/dev/null 2>&1 || true; fi
 }
 
-die() { echo "EduPilot could not start: $1" >&2; exit 1; }
+die() { echo "Orikite could not start: $1" >&2; exit 1; }
 
 if [[ -x "$PROJECT_ROOT/runtime/node" ]]; then
   NODE="$PROJECT_ROOT/runtime/node"
@@ -38,7 +38,7 @@ ready() {
 }
 
 if ready; then
-  echo "EduPilot is already running: $BASE_URL"
+  echo "Orikite is already running: $BASE_URL"
   open_page
   exit 0
 fi
@@ -62,7 +62,7 @@ child=$!
 printf '%s' "$child" > "$PID_FILE"
 for ((attempt=0; attempt<30; attempt++)); do
   if ready; then
-    echo "EduPilot is ready: $BASE_URL"
+    echo "Orikite is ready: $BASE_URL"
     open_page
     exit 0
   fi

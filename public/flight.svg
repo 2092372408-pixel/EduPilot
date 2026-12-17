@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 370 256" fill="none">
+  <defs>
+    <linearGradient id="wing" x2=".7" y2="1">
+      <stop stop-color="#64efff"/><stop offset=".62" stop-color="#2490ff"/><stop offset="1" stop-color="#1645e4"/>
+    </linearGradient>
+    <linearGradient id="fold" x2="1" y2=".7">
+      <stop stop-color="#1359fc"/><stop offset="1" stop-color="#14228c"/>
+    </linearGradient>
+    <path id="star" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12"/>
+    <path id="cloud" d="M0 28q0-13 16-14C21-6 51-6 56 16Q72 15 74 28Z"/>
+  </defs>
+  <circle cx="222" cy="131" r="112" fill="#96c9ff" opacity=".22"/>
+  <circle cx="222" cy="131" r="92" stroke="#fff" stroke-width="1.2" opacity=".8"/>
+  <g fill="#fff"><use href="#cloud" transform="translate(65 61) scale(.9)"/><use href="#cloud" transform="translate(269 155) scale(1.23)"/><use href="#cloud" transform="translate(164 200) scale(.65)"/></g>
+  <path d="M3 198C117 252 151 124 88 143C40 157 105 239 191 146" stroke="#4584e8" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="5 8"/>
+  <path d="M100 98L314 38 225 184 186 137Z" fill="#7091f9" opacity=".17" transform="translate(3 9)"/>
+  <path d="M116 98L310 39 174 127Z" fill="url(#wing)"/>
+  <path d="M174 127L310 39 182 172Z" fill="url(#fold)"/>
+  <path d="M182 172L199 134 234 148Z" fill="#132885"/>
+  <path d="M190 135L310 39 240 182Z" fill="url(#wing)"/>
+  <path d="M174 127L310 39 190 135 182 172Z" fill="#a0dfff"/>
+  <path d="M190 135L310 39 197 139Z" fill="#e4faff"/>
+  <path d="M116 98L310 39 121 101Z" fill="#9decff"/>
+  <use href="#star" x="161" y="48" fill="#ffb52f"/><use href="#star" x="279" y="198" fill="#2775ff"/>
+  <use href="#star" transform="translate(308 123) scale(1.3)" fill="#ffbd30"/>
+  <use href="#star" transform="translate(119 175) scale(.65)" fill="#14bfc9"/>
+  <circle cx="197" cy="33" r="4" fill="#44bfdf"/><circle cx="319" cy="106" r="3" fill="#548ff5"/>
+</svg>

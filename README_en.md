@@ -1,16 +1,20 @@
 <p align="right"><strong>English</strong> · <a href="README_zh.md">简体中文</a></p>
 
-# EduPilot
+# Orikite
+
+Formerly EduPilot. Keep using **[edupilot.online](https://edupilot.online/?lang=en)** and your original sign-in method to access your courses and progress.
+
+**[Download for Windows / macOS](https://github.com/2092372408-pixel/EduPilot/releases/latest) · [Desktop setup (中文)](docs/桌面启动与退出说明.md)**
 
 **Turn your notes into a course, practice a few questions and pick up where you left off on your phone.** Start with the built-in Python course or bring your own reading material.
 
 **[Open on desktop](https://edupilot.online/?lang=en)　·　[Open on mobile](https://edupilot.online/mobile/?lang=en)**
 
-EduPilot is free to use in your browser. No installation or EduPilot subscription is required. **AI tutoring is optional.** Bring your own API key to chat. Your provider may charge for key verification and AI requests.
+Orikite is free to use in your browser. No installation or Orikite subscription is required. **AI tutoring is optional.** Bring your own API key to chat. Your provider may charge for key verification and AI requests.
 
-**[Play the 48-second demo with music and captions](https://edupilot.online/edupilot-en.mp4?v=2) · [中文版](https://edupilot.online/edupilot-zh.mp4?v=2)**
+**[Play the 48-second demo with music and captions](https://edupilot.online/edupilot-en.mp4?v=3) · [中文版](https://edupilot.online/edupilot-zh.mp4?v=3)**
 
-[![Turn notes into a course, practice, review your progress and resume on mobile](docs/demos/learning-journey-en.gif)](https://edupilot.online/edupilot-en.mp4?v=2)
+[![Turn notes into a course, practice, review your progress and resume on mobile](docs/demos/learning-journey-en.gif)](https://edupilot.online/edupilot-en.mp4?v=3)
 
 <p align="center">
   <a href="https://edupilot.online/?lang=en"><img src="docs/screenshots/web/desktop-home-en.png" width="76%" alt="Desktop Web with the current course, next topic and study calendar"></a>
@@ -71,14 +75,14 @@ Each provider starts with a recommended model. Pick another from the list or cho
 | Qwen · China | `qwen-plus` | [Alibaba Cloud Model Studio](https://bailian.console.aliyun.com/) |
 | OpenAI | `gpt-4.1-mini` | [OpenAI Platform](https://platform.openai.com/api-keys) |
 
-Model access depends on the provider, region and account. EduPilot sends a short verification request before saving. If it fails, check the issuing platform, model access and remaining balance. Never paste your key into a conversation or GitHub issue.
+Model access depends on the provider, region and account. Orikite sends a short verification request before saving. If it fails, check the issuing platform, model access and remaining balance. Never paste your key into a conversation or GitHub issue.
 
 <details>
 <summary>See the device and encrypted cloud options</summary>
 
 ![The two API key storage choices, with an empty key field](docs/screenshots/web/desktop-keys-en.png)
 
-A device key takes priority in that browser. Removing it reactivates a saved cloud key, if present. EduPilot processes the key on the server when verifying it or contacting the provider. To revoke it completely, disable it at the provider.
+A device key takes priority in that browser. Removing it reactivates a saved cloud key, if present. Orikite processes the key on the server when verifying it or contacting the provider. To revoke it completely, disable it at the provider.
 
 </details>
 
@@ -93,7 +97,7 @@ A device key takes priority in that browser. Removing it reactivates a saved clo
 
 ## How it works
 
-The hosted Web service is the main way to use EduPilot. This guide describes the hosted version. The source snapshot and historical installers in this repository can differ from the live site.
+This guide describes the hosted service. The desktop app can also run locally. Local courses stay on that computer. For cross-device study, use the same cloud account on both devices.
 
 | Layer | Implementation |
 | --- | --- |
@@ -110,12 +114,12 @@ Copyright © 2026 Qiu Yanzihan. The [EduPilot Noncommercial Source License 1.0](
 
 To cite the hosted service, use the following format.
 
-> Qiu, Y. (2026). *EduPilot* [Web application]. https://edupilot.online/
+> Qiu, Y. (2026). *Orikite* [Web application]. https://edupilot.online/
 
 ```bibtex
-@misc{qiu2026edupilot,
+@misc{qiu2026orikite,
   author = {Qiu, Yanzihan},
-  title  = {{EduPilot}},
+  title  = {{Orikite}},
   year   = {2026},
   url    = {https://edupilot.online/},
   note   = {Web application. Source repository: https://github.com/2092372408-pixel/EduPilot}

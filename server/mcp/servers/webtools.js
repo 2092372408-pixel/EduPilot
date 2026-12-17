@@ -32,7 +32,7 @@ const MAX_BYTES = 2 * 1024 * 1024;   // 响应体硬上限
 const DEFAULT_CHARS = 4000;          // 正文默认返回长度
 const FETCH_TIMEOUT_MS = 12000;
 const MAX_HOPS = 3;
-const UA = 'EduPilotBot/1.0 (+local teaching agent; contact: local)';
+const UA = 'OrikiteBot/1.0 (+local teaching agent; contact: local)';
 
 /* ---------------------------------- SSRF 防护 ---------------------------------- */
 

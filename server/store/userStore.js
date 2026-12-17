@@ -16,6 +16,12 @@ function db() {
   const database = sessionStore.init();
   if (!initialized) {
     database.exec(`
+      CREATE TABLE IF NOT EXISTS model_keys (
+        uid TEXT PRIMARY KEY REFERENCES users(uid) ON DELETE CASCADE,
+        provider TEXT NOT NULL,
+        envelope TEXT NOT NULL,
+        version INTEGER NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS users (
         uid            TEXT PRIMARY KEY,
         username       TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -93,10 +99,43 @@ function db() {
       );
       CREATE INDEX IF NOT EXISTS idx_security_audit_uid
         ON security_audit_logs(uid, id DESC);
+      CREATE TABLE IF NOT EXISTS external_identities (
+        provider TEXT NOT NULL,
+        issuer TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        uid TEXT NOT NULL REFERENCES users(uid),
+        PRIMARY KEY (provider, issuer, subject)
+      );
     `);
     initialized = true;
   }
   return database;
+}
+
+// Only call with claims verified by the server's OIDC client. Email is never an account key.
+function loginExternalIdentity({ provider, issuer, subject, displayName }) {
+  if (!['google', 'microsoft'].includes(provider) || !issuer || !subject) {
+    throw new Error('Invalid external identity');
+  }
+  const database = db();
+  return database.transaction(() => {
+    const identity = database.prepare('SELECT uid FROM external_identities WHERE provider = ? AND issuer = ? AND subject = ?')
+      .get(provider, issuer, subject);
+    const now = Date.now();
+    let uid = identity?.uid;
+    if (!uid) {
+      uid = 'u-' + crypto.randomBytes(10).toString('hex');
+      const nick = String(displayName || provider).replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 20) || provider;
+      database.prepare(`INSERT INTO users (uid, username, display_name, password_hash, role, created_at, last_login_at)
+        VALUES (?, ?, ?, '', 'learner', ?, ?)`).run(uid, `${provider}_${uid.slice(2)}`, nick, now, now);
+      database.prepare('INSERT INTO external_identities (provider, issuer, subject, uid) VALUES (?, ?, ?, ?)')
+        .run(provider, issuer, subject, uid);
+    }
+    const row = database.prepare('SELECT * FROM users WHERE uid = ?').get(uid);
+    if (!row || row.disabled) return { ok: false, error: '账号已停用，请联系管理员' };
+    database.prepare('UPDATE users SET last_login_at = ? WHERE uid = ?').run(now, uid);
+    return { ok: true, user: publicUser({ ...row, last_login_at: now }) };
+  })();
 }
 
 function hashPassword(password) {
@@ -439,6 +478,7 @@ function revokeUserSession(uid, sid) {
     'UPDATE user_sessions SET revoked_at = ? WHERE uid = ? AND sid = ? AND revoked_at IS NULL'
   ).run(now, String(uid), String(sid));
   if (!res.changes) return { ok: false, error: '会话不存在或已失效' };
+  require('../agent/personal-model').remove(uid, sid);
   recordAuditLog({ uid, action: 'session_revoked', detail: `sid=${String(sid).slice(0, 16)}` });
   return { ok: true, revoked: res.changes };
 }
@@ -450,6 +490,7 @@ function revokeAllUserSessions(uid, { exceptSid = '' } = {}) {
     ? db().prepare('UPDATE user_sessions SET revoked_at = ? WHERE uid = ? AND sid != ? AND revoked_at IS NULL').run(now, String(uid), String(exceptSid))
     : db().prepare('UPDATE user_sessions SET revoked_at = ? WHERE uid = ? AND revoked_at IS NULL').run(now, String(uid));
   if (res.changes > 0) {
+    require('../agent/personal-model').remove(uid, null, exceptSid);
     recordAuditLog({ uid, action: 'sessions_revoked_bulk', detail: `count=${res.changes}` });
   }
   return { ok: true, revoked: res.changes };
@@ -572,6 +613,7 @@ function setUserDisabled(uid, disabled) {
   const target = String(uid || '').trim();
   if (!target) return { ok: false, error: '缺少用户标识' };
   const res = db().prepare('UPDATE users SET disabled = ? WHERE uid = ?').run(disabled ? 1 : 0, target);
+  if (res.changes && disabled) revokeAllUserSessions(target);
   if (!res.changes) return { ok: false, error: '用户不存在' };
   return { ok: true, user: getUserByUid(target) };
 }
@@ -587,7 +629,19 @@ function countUsers() {
   return { total, active, disabled: total - active, new24h: Number(row?.new24h) || 0, loggedIn24h: Number(row?.loggedIn24h) || 0 };
 }
 
+function getModelKey(uid) {
+  return db().prepare('SELECT provider, envelope, version FROM model_keys WHERE uid = ?').get(uid)
+    || { provider: '', envelope: '', version: 0 };
+}
+
+function saveModelKey(uid, provider, envelope, version) {
+  db().prepare(`INSERT INTO model_keys(uid, provider, envelope, version) VALUES (?, ?, ?, ?)
+    ON CONFLICT(uid) DO UPDATE SET provider=excluded.provider, envelope=excluded.envelope, version=excluded.version`)
+    .run(uid, provider, envelope, version);
+}
+
 module.exports = {
+  getModelKey, saveModelKey,
   normalizeEmail,
   validateEmail,
   validatePassword,
@@ -596,6 +650,7 @@ module.exports = {
   invalidateEmailCode,
   verifyAndConsumeEmailCode,
   registerUser,
+  loginExternalIdentity,
   authenticateUser,
   getUserByUid,
   getUserByEmail,

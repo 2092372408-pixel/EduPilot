@@ -1,6 +1,6 @@
-# Contributing to EduPilot
+# Contributing to Orikite
 
-Thank you for your interest in EduPilot. Useful contributions include reproducible bug reports, thoughtful feature proposals, usability feedback, documentation improvements, tests, and code.
+Thank you for your interest in Orikite. Useful contributions include reproducible bug reports, thoughtful feature proposals, usability feedback, documentation improvements, tests, and code.
 
 ## Before making a change
 
@@ -26,7 +26,7 @@ Until updated contribution terms are published, please use Issues for bug report
 
 ```bash
 git clone https://github.com/2092372408-pixel/EduPilot.git
-cd EduPilot
+cd Orikite
 npm ci
 npm run check:publication
 npm start
@@ -40,7 +40,7 @@ For desktop development and packaging, see the [desktop guide](docs/桌面启动
 
 Use the [Bug report form](https://github.com/2092372408-pixel/EduPilot/issues/new?template=bug_report.yml). Include:
 
-- EduPilot version and operating system
+- Orikite version and operating system
 - Steps to reproduce the problem
 - Expected and actual behavior
 - Relevant logs, after removing API keys, tokens, personal information, and private study material

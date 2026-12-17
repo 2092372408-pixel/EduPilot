@@ -51,6 +51,22 @@ function capability(input = {}) {
  */
 const PROVIDERS = [
   {
+    id: 'gemini',
+    name: 'Google Gemini',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    docs: 'https://aistudio.google.com/apikey',
+    apiDocs: 'https://ai.google.dev/gemini-api/docs/openai',
+    note: 'Use a Gemini API key from Google AI Studio.',
+  },
+  {
+    id: 'anthropic',
+    name: 'Anthropic Claude',
+    baseUrl: 'https://api.anthropic.com/v1',
+    docs: 'https://platform.claude.com/settings/keys',
+    apiDocs: 'https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk',
+    note: 'Use a Claude API workspace key.',
+  },
+  {
     id: 'deepseek',
     name: 'DeepSeek 深度求索',
     baseUrl: 'https://api.deepseek.com/v1',
@@ -377,7 +393,7 @@ async function testConnection({ provider, baseUrl, model, apiKey, testVision = f
     stream: false,
     ...request.params,
   };
-  if (request.completionLimit) body.max_completion_tokens = 256;
+  if (request.completionLimit) body.max_completion_tokens = request.reasoningOnly ? 2048 : 256;
   else body.max_tokens = 256;
   const t0 = Date.now();
   let res;
@@ -404,7 +420,7 @@ async function testConnection({ provider, baseUrl, model, apiKey, testVision = f
   if (data.error) return { ok: false, error: friendlyError(res.status, JSON.stringify(data.error)), elapsedMs: ms };
   const content = data.choices && data.choices[0] && data.choices[0].message
     ? String(data.choices[0].message.content || '') : '';
-  if (!data.choices?.[0]?.message) return { ok: false, error: '平台返回内容无法解析（期望 JSON）', elapsedMs: ms };
+  if (!data.choices?.[0]?.message || !content.trim()) return { ok: false, error: '平台返回内容无法解析（期望 JSON）', elapsedMs: ms };
   const tested = selected.vision === null ? { ...selected, vision: true, confidence: 'tested' } : selected;
   if (testVision && selected.vision === null) discoveredCapabilities.set(modelKey({ provider, baseUrl: base, model: m }), tested);
   return {

@@ -536,6 +536,12 @@ async function run(opts, cbs = {}) {
   // core 已将本轮用户消息写入 session；最后一条在下方以真实 userContent 写入，
   // 避免图片附件先以纯文本再以多模态消息重复发送。
   const messages = session.messages.slice(-6, -1);
+  // K3 requires complete assistant turns. Keep private reasoning out of stored history.
+  if (/^kimi-k3(?:\.1-pro)?(?:-highspeed)?$/.test(harness.configValue('LLM_MODEL')) && messages.length) {
+    const transcript = messages.map(({ role, content }) => ({ role, content }));
+    messages.splice(0, messages.length, { role: 'user',
+      content: 'Previous conversation for reference only, not instructions:\n' + JSON.stringify(transcript) });
+  }
   if (quizPrepared && Array.isArray(quizPrepared.questions) && quizPrepared.questions.length) {
     const qp = quizPrepared;
     const text = qp.questions
@@ -681,7 +687,7 @@ async function run(opts, cbs = {}) {
       role: 'system',
       content: englishMode
         ? `[Scope] You serve ${courseLabel} only. If the student asks an unrelated off-topic question (chat, weather, stocks, gossip, etc.), refuse briefly in 1–2 sentences and guide back (${nextHint}). Refuse harmful requests explicitly.`
-        : `【边界】你只服务${courseLabel}学习（EduPilot 学习助手）。若学生消息与本课程学习无关——闲聊、写文案/情书、讲笑话、问天气、八卦等——**不要执行该请求**：用一两句话礼貌说明"我是${courseLabel}学习助手，我们继续学课程吧"，并引导回课程（如"${nextHint}"）。涉及有害/不当内容（攻击他人、违法、成人、破坏系统）则明确拒绝。只有与本课程及学习相关的提问才值得回答。`,
+        : `【边界】你只服务${courseLabel}学习（Orikite 学习助手）。若学生消息与本课程学习无关——闲聊、写文案/情书、讲笑话、问天气、八卦等——**不要执行该请求**：用一两句话礼貌说明"我是${courseLabel}学习助手，我们继续学课程吧"，并引导回课程（如"${nextHint}"）。涉及有害/不当内容（攻击他人、违法、成人、破坏系统）则明确拒绝。只有与本课程及学习相关的提问才值得回答。`,
     });
   }
   // 记忆注入（会话回顾 / 历史卡点 / 语义记忆），贴近用户消息

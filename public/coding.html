@@ -7,7 +7,7 @@
   <script src="/app-navigation.js?v=2" defer></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title data-ui="EduPilot · 单元做题区">EduPilot · 单元做题区</title>
+<title data-ui="Orikite · 单元做题区">Orikite · 单元做题区</title>
 <link rel="stylesheet" href="/style.css?v=49" />
 <style>
 /* 做题区专用样式（coding.html） */
@@ -106,9 +106,9 @@ body.app-embedded .coding-panel .chat-head { display: none; }
 <div class="app">
   <header class="topbar">
     <div class="brand">
-      <div class="logo"><img src="/logo-mark.png" alt="EduPilot" width="42" height="42" /></div>
+      <div class="logo"><img src="/logo-mark.png" alt="Orikite" width="42" height="42" /></div>
       <div>
-        <h1>EduPilot</h1>
+        <h1>Orikite</h1>
         <p class="sub" data-ui="单元做题区 · 编程实践">单元做题区 · 编程实践</p>
       </div>
     </div>
@@ -182,7 +182,7 @@ body.app-embedded .coding-panel .chat-head { display: none; }
 </div>
 
 <!-- 做题助手悬浮窗（P3：对接智能体，带做题上下文） -->
-<button class="float-fab" id="floatFab" type="button" aria-label="问做题助手" title="问做题助手" data-ui-title="问做题助手"><svg class="icon" aria-hidden="true"><use href="/icons.svg#chat"></use></svg></button>
+<button class="float-fab" id="floatFab" type="button" aria-label="问做题助手" data-ui-aria-label="问做题助手" title="问做题助手" data-ui-title="问做题助手"><svg class="icon" aria-hidden="true"><use href="/icons.svg#chat"></use></svg></button>
 <div class="float-window hidden" id="floatWindow">
   <div class="float-head">
     <span id="floatTitle" data-ui="做题助手">做题助手</span>
@@ -316,7 +316,7 @@ function resetOutput() {
 }
 
 const LANG_TEMPLATES = {
-  python: '# 在这里编写 Python 代码\nprint("Hello, EduPilot")',
+  python: '# 在这里编写 Python 代码\nprint("Hello, Orikite")',
   javascript: '// JavaScript (Node.js)\nconst nums = [1, 2, 3, 4];\nconsole.log(nums.map(x => x * x));',
   typescript: '// TypeScript\nfunction add(a: number, b: number): number {\n  return a + b;\n}\nconsole.log(add(20, 22));',
   c: '#include <stdio.h>\nint main(void) {\n    printf("Hello, C\\n");\n    return 0;\n}\n',

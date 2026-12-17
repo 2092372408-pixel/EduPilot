@@ -1,4 +1,4 @@
-/* EduPilot Client Cloud Sync & Guest Experience Runtime */
+/* Orikite Client Cloud Sync & Guest Experience Runtime */
 (function () {
   'use strict';
 
@@ -251,6 +251,17 @@
     lastError: '',
   };
 
+  let generation = 0;
+  let storageKey = '';
+  let minimal = false;
+  function allowed({ entityType, entityKey }) {
+    return !minimal || (entityType === 'preferences' && ['study_planner', 'ui'].includes(entityKey));
+  }
+
+  function sendable(entry) {
+    return entry && allowed(entry) && (!minimal || (entry.op !== 'delete' && entry.payload && typeof entry.payload === 'object'));
+  }
+
   let store = { cursor: 0, lastSyncedAt: null, entities: {}, outbox: [], conflicts: [] };
   let activeSyncPromise = null;
   let debounceTimer = null;
@@ -261,7 +272,7 @@
   function emitState() {
     syncState.cursor = store.cursor || 0;
     syncState.lastSyncedAt = store.lastSyncedAt || null;
-    syncState.pendingCount = (store.outbox || []).length;
+    syncState.pendingCount = store.outbox.filter(sendable).length;
     syncState.conflicts = store.conflicts || [];
     window.dispatchEvent(new CustomEvent('edu-sync-state', { detail: { ...syncState } }));
   }
@@ -277,7 +288,7 @@
       syncState.status = 'conflict';
     } else if (navigator.onLine === false) {
       syncState.status = 'offline';
-    } else if ((store.outbox || []).length > 0) {
+    } else if (store.outbox.some(sendable)) {
       syncState.status = 'pending';
     } else {
       syncState.status = 'synced';
@@ -288,6 +299,7 @@
   async function apiJson(url, opts = {}) {
     const fetchFn = window.eduFetch || fetch;
     const headers = new Headers(opts.headers || {});
+    if (syncState.uid) headers.set('X-EduPilot-Uid', syncState.uid);
     headers.set('X-Device-Id', getDeviceId());
     headers.set('X-Device-Name', encodeURIComponent(getDeviceName()));
     if (opts.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
@@ -300,7 +312,7 @@
     if (listenersBound) return;
     listenersBound = true;
     window.addEventListener('online', () => {
-      if (syncState.enabled) syncNow().catch(() => {});
+      if (syncState.enabled) EduCloudSync.syncNow().catch(() => {});
       else refreshDerivedStatus();
     });
     window.addEventListener('offline', () => {
@@ -308,7 +320,7 @@
     });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && syncState.enabled && navigator.onLine !== false) {
-        syncNow().catch(() => {});
+        EduCloudSync.syncNow().catch(() => {});
       }
     });
   }
@@ -321,6 +333,12 @@
 
     async init(authInfo) {
       bindGlobalListeners();
+      const revision = ++generation;
+      activeSyncPromise = null;
+      minimal = authInfo?.authMode === 'cloud';
+      Object.assign(syncState, { enabled: false, devices: [], usedBytes: 0, entityCount: 0, lastError: '' });
+      clearTimeout(debounceTimer);
+      backoffMs = 2000;
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
 
       if (!authInfo?.cloudSyncEnabled || !authInfo?.user?.uid) {
@@ -333,14 +351,20 @@
         return { enabled: false, standaloneMode: syncState.standaloneMode, guestMode: syncState.guestMode };
       }
 
-      syncState.enabled = true;
+      syncState.enabled = false;
       syncState.standaloneMode = false;
       syncState.guestMode = false;
       syncState.uid = authInfo.user.uid;
-      store = await readUserSyncStore(syncState.uid);
-      if (!store || typeof store !== 'object') {
-        store = { cursor: 0, lastSyncedAt: null, entities: {}, outbox: [], conflicts: [] };
-      }
+      storageKey = syncState.uid;
+      const loaded = await readUserSyncStore(storageKey);
+      if (revision !== generation) return { enabled: false };
+      store = {
+        cursor: Number(loaded?.cursor) || 0, lastSyncedAt: loaded?.lastSyncedAt || null,
+        entities: loaded?.entities && typeof loaded.entities === 'object' && !Array.isArray(loaded.entities) ? loaded.entities : {},
+        outbox: Array.isArray(loaded?.outbox) ? loaded.outbox.filter(Boolean) : [],
+        conflicts: Array.isArray(loaded?.conflicts) ? loaded.conflicts : [],
+      };
+      syncState.enabled = true;
       refreshDerivedStatus();
 
       const localUid = localStorage.getItem('edupilot_local_uid');
@@ -349,7 +373,7 @@
         window.dispatchEvent(new CustomEvent('edu-guest-merge-available', {
           detail: { kind: 'local', localUid },
         }));
-      } else if (EduGuest.hasData()) {
+      } else if (!minimal && EduGuest.hasData()) {
         window.dispatchEvent(new CustomEvent('edu-guest-merge-available', {
           detail: { kind: 'guest', count: EduGuest.exportMutations().length },
         }));
@@ -367,6 +391,7 @@
 
     async enqueueMutation(entityType, entityKey, payload, { op = 'upsert' } = {}) {
       if (!syncState.enabled || !syncState.uid) return { queued: false, guest: true };
+      if (!allowed({ entityType, entityKey })) return { queued: false, localOnly: true };
       const k = entityKeyOf(entityType, entityKey);
       const existing = store.entities[k];
       const mutationId = 'mut-' + (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)));
@@ -389,7 +414,7 @@
       } else {
         store.outbox.push(entry);
       }
-      await writeUserSyncStore(syncState.uid, store);
+      await writeUserSyncStore(storageKey, store);
       refreshDerivedStatus();
 
       if (navigator.onLine !== false) {
@@ -408,25 +433,27 @@
       }
       if (activeSyncPromise) return activeSyncPromise;
 
+      const revision = generation;
       activeSyncPromise = (async () => {
         syncState.status = 'syncing';
         syncState.lastError = '';
         emitState();
         try {
-          const batch = (store.outbox || []).slice(0, 50);
-          const sentIds = new Set(batch.map((m) => m.mutationId));
+          const batch = (store.outbox || []).filter(sendable).slice(0, 50);
           const { ok, status, data } = await apiJson('/api/sync/exchange', {
             method: 'POST',
             body: JSON.stringify({
               deviceId: getDeviceId(),
               deviceName: getDeviceName(),
               platform: 'web',
+              uid: syncState.uid,
               since: store.cursor || 0,
               mutations: batch,
             }),
           });
 
-          if (status === 401) {
+          if (revision !== generation) return { ok: false };
+          if (status === 401 || status === 403) {
             syncState.enabled = false;
             syncState.status = 'auth_expired';
             syncState.lastError = data?.error || '登录状态已失效，请重新登录';
@@ -434,10 +461,10 @@
             return { ok: false, authExpired: true };
           }
           if (!ok || !data?.ok) {
-            throw new Error(data?.error || `HTTP ${status}`);
+            throw Object.assign(new Error(data?.error || `HTTP ${status}`), { status });
           }
 
-          // Clear processed mutations from outbox
+          const sentIds = new Set((data.results || []).filter(r => r.ok || r.status === 'conflict').map(r => r.mutationId));
           store.outbox = (store.outbox || []).filter((m) => !sentIds.has(m.mutationId));
           for (const res of data.results || []) {
             if (res.entity) {
@@ -453,9 +480,14 @@
               if (p.layoutWidth) localStorage.setItem('eduowl_layout_width', p.layoutWidth);
               if (p.startPage) localStorage.setItem('eduowl_start_page', p.startPage);
               if (p.sendKey) localStorage.setItem('eduowl_send_key', p.sendKey);
+              if (p.theme) localStorage.setItem('edupilot_theme', p.theme);
+              if (p.autoTrackMinutes !== undefined) localStorage.setItem('edupilot_auto_track', p.autoTrackMinutes ? '1' : '0');
               if (p.showQuickChips !== undefined) localStorage.setItem('eduowl_show_quick_chips', p.showQuickChips ? '1' : '0');
               if (p.fieldUpdatedAt) localStorage.setItem('edupilot_pref_ts', JSON.stringify(p.fieldUpdatedAt));
               window.applySettings?.();
+            }
+            if (ch.entityType === 'preferences' && ch.entityKey === 'study_planner' && !ch.deleted && ch.payload) {
+              window.dispatchEvent(new CustomEvent('edupilot-planner-synced', { detail: ch.payload }));
             }
           }
           store.cursor = Math.max(store.cursor || 0, Number(data.cursor || 0));
@@ -464,28 +496,45 @@
           // Refresh open conflicts list if any exist
           if (Number(data.openConflictsCount || 0) > 0 || (data.conflicts || []).length > 0) {
             const cRes = await apiJson('/api/sync/conflicts?status=open');
+            if (revision !== generation) return { ok: false };
             if (cRes.ok && cRes.data?.ok) store.conflicts = cRes.data.conflicts || [];
           } else {
             store.conflicts = [];
           }
 
-          await writeUserSyncStore(syncState.uid, store);
+          await writeUserSyncStore(storageKey, store);
+          if (revision !== generation) return { ok: false };
+          const rejected = (data.results || []).find(r => !r.ok && r.status !== 'conflict');
+          if (rejected) throw new Error(rejected.error || '同步失败');
+          clearTimeout(debounceTimer);
           backoffMs = 2000;
           await this.refreshStatusMeta().catch(() => {});
           refreshDerivedStatus();
 
-          if ((store.outbox || []).length > 0 || data.hasMore) {
+          if (store.outbox.some(sendable) || data.hasMore) {
             setTimeout(() => { this.syncNow().catch(() => {}); }, 250);
           }
           return { ok: true, changes: data.changes || [], conflicts: store.conflicts };
         } catch (e) {
+          if (revision !== generation) return { ok: false };
+          const transient = e instanceof TypeError || e.status >= 500 || e.status === 429;
+          if (transient && navigator.onLine !== false && backoffMs <= 8000) {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+              if (revision === generation) this.syncNow().catch(() => {});
+            }, backoffMs);
+            backoffMs *= 2;
+            syncState.status = 'retrying';
+            emitState();
+            return { ok: false, retrying: true };
+          }
           syncState.status = navigator.onLine === false ? 'offline' : 'error';
           syncState.lastError = e?.message || '同步失败';
           emitState();
-          backoffMs = Math.min(30000, backoffMs * 2);
+          backoffMs = 2000;
           return { ok: false, error: syncState.lastError };
         } finally {
-          activeSyncPromise = null;
+          if (revision === generation) activeSyncPromise = null;
         }
       })();
 
@@ -494,8 +543,9 @@
 
     async refreshStatusMeta() {
       if (!syncState.enabled) return null;
+      const revision = generation;
       const { ok, data } = await apiJson(`/api/sync/status?deviceId=${encodeURIComponent(getDeviceId())}`);
-      if (ok && data?.ok) {
+      if (revision === generation && ok && data?.ok) {
         syncState.usedBytes = Number(data.usedBytes || 0);
         syncState.quotaBytes = Number(data.quotaBytes || (15 * 1024 * 1024));
         syncState.entityCount = Number(data.entityCount || 0);
@@ -517,13 +567,13 @@
       }
       store.conflicts = (store.conflicts || []).filter((c) => c.id !== conflictId);
       store.cursor = Math.max(store.cursor || 0, Number(data.cursor || 0));
-      await writeUserSyncStore(syncState.uid, store);
+      await writeUserSyncStore(storageKey, store);
       refreshDerivedStatus();
       return data;
     },
 
     async mergeGuestData() {
-      if (!syncState.enabled || !EduGuest.hasData()) return { ok: true, merged: 0 };
+      if (minimal || !syncState.enabled || !EduGuest.hasData()) return { ok: true, merged: 0 };
       const muts = EduGuest.exportMutations();
       for (const m of muts) {
         await this.enqueueMutation(m.entityType, m.entityKey, m.payload, { op: m.op });

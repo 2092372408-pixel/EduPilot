@@ -40,4 +40,4 @@ if (!policy.ok || !graph.ok || !Array.isArray(graph.nodes) || !precheck.ok || !g
 console.log('Bundled Python, learning rules, graph, diagnostic execution, conversion and embeddings ready.');
 if (process.platform === 'darwin') execFileSync(python, ['-I', '-c',
   'from PIL import Image; import sys; Image.open(sys.argv[1]).convert("RGBA").resize((1024, 1024), Image.Resampling.LANCZOS).save(sys.argv[2])',
-  path.join(root, 'public/logo-mark.png'), path.join(staging, 'EduPilot.png')], { stdio: 'inherit' });
+  path.join(root, 'public/logo-mark.png'), path.join(staging, 'Orikite.png')], { stdio: 'inherit' });

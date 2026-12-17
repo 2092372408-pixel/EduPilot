@@ -1,4 +1,4 @@
-/* ============ EduPilot · 上传页逻辑（批量上传素材） ============ */
+/* ============ Orikite · 上传页逻辑（批量上传素材） ============ */
 /* 会话与主页共享 uid：上传不绑定对话，仅用于回到主页 ?course= 直达 */
 const UID = localStorage.getItem('eduowl_uid') || ('demo-' + Date.now());
 localStorage.setItem('eduowl_uid', UID);

@@ -5,7 +5,7 @@
   <script src="/i18n.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EduPilot · 登录</title>
+  <title>Orikite · 登录</title>
   <link rel="icon" type="image/png" href="/favicon.png" />
   <style>
     :root {
@@ -350,6 +350,12 @@
       .auth-card { animation: none; }
     }
   </style>
+  <style>
+    .social-login { display: grid; gap: 10px; margin-bottom: 20px; }
+    .social-login button { padding: 13px 16px; border: 1px solid #d4dae1; border-radius: 12px; background: #fff; color: #172b45; font: inherit; cursor: pointer; }
+    .social-login button:disabled { opacity: .55; cursor: default; }
+    .social-login p { margin: 0; font-size: 13px; color: #52647a; }
+  </style>
 </head>
 <body>
   <canvas id="ambientCanvas" aria-hidden="true"></canvas>
@@ -357,13 +363,21 @@
 
   <button id="langToggleBtn" class="lang-pill" type="button">EN</button>
 
-  <main class="auth-card" aria-label="账号登录与注册">
+  <main class="auth-card" style="visibility:hidden" aria-label="账号登录与注册">
     <div class="auth-brand">
       <div class="brand-medallion">
-        <img src="/logo-mark.png" alt="EduPilot" />
+        <img src="/logo-mark.png" alt="Orikite" />
       </div>
-      <h1>EduPilot</h1>
+      <h1>Orikite</h1>
       <p class="auth-sub" id="authSubtitle">登录开启多端增量云同步</p>
+    </div>
+
+    <div class="social-login hidden" id="socialLogin">
+      <button type="button" data-provider="google" disabled>使用 Google 账号继续</button>
+      <button type="button" data-provider="microsoft" disabled>使用 Microsoft 账号继续</button>
+      <p id="socialHint">首次登录将自动创建账号</p>
+      <div id="socialInvite" class="hidden"><label for="socialInviteCode">邀请码 / Invitation code</label><input id="socialInviteCode" autocomplete="off" /></div>
+      <button type="button" id="socialCancel" class="hidden">取消 / Cancel</button>
     </div>
 
     <div class="auth-tabs" id="authTabs" role="tablist">
@@ -491,6 +505,7 @@
 
   <p class="ambient-footnote" data-t="footnote">不登录仅本地体验，登录后自动开启多端增量云同步与冲突合并</p>
 
+  <script src="/oauth-client.js"></script>
   <script>
     /* ---- Abstract Fluid Ambient Mesh Background ---- */
     (() => {
@@ -547,10 +562,12 @@
     let resetCountdownTimer = null;
     let currentView = 'tabLogin';
     let isLocalMode = false;
+    let socialConfig = null;
+    let socialController = null;
 
     const copy = {
       zh: {
-        title: 'EduPilot · 登录',
+        title: 'Orikite · 登录',
         tabLogin: '登录',
         tabAdmin: '管理员',
         loginBtn: '登录',
@@ -586,7 +603,7 @@
         pAdmin: '输入管理员口令',
       },
       en: {
-        title: 'EduPilot · Sign in',
+        title: 'Orikite · Sign in',
         tabLogin: 'Sign in',
         tabAdmin: 'Admin',
         loginBtn: 'Sign in',
@@ -646,7 +663,11 @@
 
     function safeNextUrl() {
       const raw = params.get('next') || '/';
-      return raw.startsWith('/') && !raw.startsWith('//') ? raw : '/';
+      if (!raw.startsWith('/') || raw.startsWith('//')) return '/';
+      try {
+        const next = new URL(raw, location.origin);
+        return next.origin === location.origin ? next.href : '/';
+      } catch { return '/'; }
     }
 
     const nextHref = safeNextUrl();
@@ -747,6 +768,7 @@
       updateSubtitle();
       $('regPwHint').textContent = evaluatePassword($('regPass').value).text;
       $('resetPwHint').textContent = evaluatePassword($('resetPass').value).text;
+      renderSocialLogin();
     }
 
     function selectView(targetId) {
@@ -872,12 +894,81 @@
       });
     });
 
+    function renderSocialLogin() {
+      if (!socialConfig || params.get('mode') === 'admin') return;
+      $('socialLogin').classList.remove('hidden');
+      const en = lang() === 'en';
+      document.querySelectorAll('[data-provider]').forEach(button => {
+        const provider = socialConfig.oauthProviders?.find(p => p.id === button.dataset.provider);
+        button.textContent = `${en ? 'Continue with' : '使用'} ${provider?.label || button.dataset.provider}${en ? '' : ' 账号继续'}`;
+        button.hidden = !provider?.enabled;
+        button.disabled = !!socialController || !provider?.enabled;
+      });
+      $('socialInvite').classList.toggle('hidden', !socialConfig.inviteRequired);
+      $('socialHint').textContent = socialConfig.oauthProviders?.some(p => p.enabled)
+        ? (en ? 'First sign-in creates your account. Different providers have separate accounts.' : '首次登录自动创建账号；不同登录平台的账号分别保存。')
+        : (en ? 'Account sign-in is being configured. You can explore as a guest.' : '账号登录正在配置中，可先体验课程。');
+      if (socialConfig.socialOnly) {
+        ['authTabs', 'loginForm', 'registerForm', 'resetForm', 'forgotPassBtn'].forEach(id => $(id).classList.add('hidden'));
+        $('authSubtitle').textContent = en ? 'Sign in with your Google or Microsoft account' : '使用 Google 或 Microsoft 账号登录';
+      }
+    }
+    document.querySelectorAll('[data-provider]').forEach(button => button.addEventListener('click', async () => {
+      const electron = /Electron\//.test(navigator.userAgent);
+      const popup = electron ? null : window.open('about:blank', '_blank');
+      if (popup) popup.opener = null;
+      socialController = new AbortController();
+      renderSocialLogin();
+      $('socialCancel').classList.remove('hidden');
+      clearMsg();
+      try {
+        const result = await window.EduOAuth.login({
+          provider: button.dataset.provider, deviceId: getDeviceId(), deviceName: getDeviceName(),
+          inviteCode: $('socialInviteCode').value.trim(), signal: socialController.signal,
+          request: async (route, body, signal) => {
+            const response = await fetch(route, { method: 'POST', credentials: 'same-origin', redirect: 'error', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            return response.json();
+          },
+          openBrowser: async url => {
+            if (new URL(url).origin !== location.origin) throw new Error('登录服务地址与当前服务器不一致');
+            if (electron) { window.open(url, '_blank', 'noopener'); return; }
+            if (!popup || popup.closed) throw new Error(lang() === 'en' ? 'Allow pop-ups, then try again.' : '请允许弹出窗口后重试');
+            popup.location.replace(url);
+          },
+          onWaiting: code => showMsg(lang() === 'en' ? `Complete browser sign-in, then enter this device code there: ${code}. Keep this page open.` : `请在浏览器完成授权，并在确认页面输入本机确认码：${code}。请保持此页面打开。`, true),
+        });
+        if (result.user?.uid) localStorage.setItem('eduowl_uid', result.user.uid);
+        if (popup && !popup.closed) popup.close();
+        location.replace(nextHref);
+      } catch (error) {
+        if (popup && !popup.closed) popup.close();
+        showMsg(error.name === 'AbortError' ? (lang() === 'en' ? 'Sign-in cancelled.' : '已取消登录。') : error.message);
+      } finally {
+        socialController = null;
+        $('socialCancel').classList.add('hidden');
+        renderSocialLogin();
+      }
+    }));
+    $('socialCancel').addEventListener('click', () => socialController?.abort());
     async function checkAuthState() {
       try {
         const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
         const data = await res.json();
+        if (data.socialOnly && data.guestMode && params.get('mode') !== 'admin') {
+          location.replace(/Android|iPhone|iPod|Mobile/i.test(navigator.userAgent) ? '/mobile/?signin=1' : '/?signin=1');
+          return;
+        }
+        document.querySelector('.auth-card').style.visibility = '';
         applyRegisterMode(Boolean(data.emailVerifyRequired));
+        if (data.emailVerifyRequired && data.mailConfigured === false) {
+          if (currentView === 'registerForm') selectView('tabLogin');
+          $('tabRegister').classList.add('hidden');
+          $('forgotPassBtn').classList.add('hidden');
+          $('authSubtitle').textContent = lang() === 'en' ? 'Email sign-up is unavailable. Sign in or explore as a guest.' : '邮箱注册暂未开放，可使用已有账号或先体验课程。';
+        }
         if (data.inviteRequired) $('inviteField').classList.remove('hidden');
+        socialConfig = data;
+        renderSocialLogin();
         if (data.authMode === 'local') {
           isLocalMode = true;
           $('guestExperienceBtn').textContent = tr('localBtn');
@@ -886,7 +977,11 @@
           if (data.user?.uid && data.user.role === 'learner') localStorage.setItem('eduowl_uid', data.user.uid);
           location.replace(data.user?.role === 'admin' && params.get('mode') === 'admin' ? '/admin.html' : nextHref);
         }
-      } catch (_) {}
+      } catch (_) {
+        document.querySelector('.auth-card').style.visibility = '';
+        ['authTabs', 'loginForm', 'registerForm', 'resetForm'].forEach(id => $(id).classList.add('hidden'));
+        showMsg(lang() === 'en' ? 'Could not reach sign-in. Refresh to retry.' : '暂时无法连接登录服务，请刷新重试。');
+      }
     }
     checkAuthState();
 

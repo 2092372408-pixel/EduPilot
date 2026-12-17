@@ -4,7 +4,7 @@ const { execFileSync } = require('node:child_process');
 const { Arch } = require('builder-util');
 if (process.env.CSC_LINK === '') delete process.env.CSC_LINK;
 module.exports = {
-  appId: 'com.edupilot.desktop', productName: 'EduPilot',
+  appId: 'com.edupilot.desktop', productName: 'Orikite',
   directories: { app: 'desktop/app', output: 'dist' },
   asar: true, npmRebuild: false,
   beforePack(context) {
@@ -23,11 +23,11 @@ module.exports = {
     { from: '.desktop-build/backend/node_modules', to: 'backend/node_modules' },
     { from: '.desktop-build/python', to: 'python' },
   ],
-  win: { target: ['nsis'], icon: path.resolve(__dirname, '../.desktop-build/EduPilot.ico'), artifactName: 'EduPilot-${version}-Windows-${arch}-Setup.${ext}' },
+  win: { target: ['nsis'], icon: path.resolve(__dirname, '../.desktop-build/Orikite.ico'), artifactName: 'Orikite-${version}-Windows-${arch}-Setup.${ext}' },
   // Guided NSIS installer; the user can choose a program installation location.
   // Course files are managed independently by the app's first-run selection.
   nsis: { oneClick: false, perMachine: false, allowElevation: false, allowToChangeInstallationDirectory: true, createDesktopShortcut: true, deleteAppDataOnUninstall: false },
-  mac: { target: ['dmg', 'zip'], icon: path.resolve(__dirname, '../.desktop-build/EduPilot.png'), category: 'public.app-category.education', artifactName: 'EduPilot-${version}-macOS-${arch}.${ext}',
+  mac: { target: ['dmg', 'zip'], icon: path.resolve(__dirname, '../.desktop-build/Orikite.png'), category: 'public.app-category.education', artifactName: 'Orikite-${version}-macOS-${arch}.${ext}',
     notarize: Boolean(process.env.APPLE_ID && process.env.APPLE_APP_SPECIFIC_PASSWORD && process.env.APPLE_TEAM_ID) },
   dmg: { contents: [{ x: 150, y: 190 }, { x: 430, y: 190, type: 'link', path: '/Applications' }] },
 };

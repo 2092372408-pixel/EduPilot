@@ -1,6 +1,6 @@
 # Support
 
-Need help with EduPilot? Start with the resources below.
+Need help with Orikite? Start with the resources below.
 
 ## Install and update
 
@@ -14,11 +14,11 @@ Need help with EduPilot? Start with the resources below.
 - For a feature idea, use the [feature request form](https://github.com/2092372408-pixel/EduPilot/issues/new?template=feature_request.yml).
 - Before opening a new issue, search existing [issues](https://github.com/2092372408-pixel/EduPilot/issues).
 
-When reporting a problem, include the EduPilot version, operating system, reproduction steps, and expected versus actual behavior.
+When reporting a problem, include the Orikite version, operating system, reproduction steps, and expected versus actual behavior.
 
 ## Privacy and model providers
 
-EduPilot keeps courses, conversations, and learning records in the local application data directory. When you use AI features, relevant questions, material excerpts, or attachments are sent to the model provider you selected. Review that provider's terms and privacy policy.
+Orikite keeps courses, conversations, and learning records in the local application data directory. When you use AI features, relevant questions, material excerpts, or attachments are sent to the model provider you selected. Review that provider's terms and privacy policy.
 
 Never post API keys, access tokens, private documents, or personal learning records in public issues or screenshots. Remove secrets from logs before sharing them.
 

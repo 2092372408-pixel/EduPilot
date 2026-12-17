@@ -304,11 +304,15 @@ function appendRecall(sessionId, message, meta = {}) {
   if (!d || !message || typeof message.content !== 'string' || !message.content.trim()) return false;
   const { uid, courseId } = scopeOf(sessionId);
   try {
-    const sources = message.sources || meta.sources;
-    d.prepare(`INSERT INTO recall_messages (session_id,uid,course_id,turn,role,content,created_at,sources_json)
-      VALUES (?,?,?,?,?,?,?,?)`)
-      .run(sessionId, uid, courseId, Number(meta.turn) || 0, String(message.role || 'user'), String(message.content), now(), JSON.stringify(Array.isArray(sources) ? sources : []));
-    return true;
+    const { cloud, historyLimit } = require('../cloud-storage');
+    const sources = cloud ? [] : message.sources || meta.sources;
+    return d.transaction(() => {
+      d.prepare(`INSERT INTO recall_messages (session_id,uid,course_id,turn,role,content,created_at,sources_json)
+        VALUES (?,?,?,?,?,?,?,?)`)
+        .run(sessionId, uid, courseId, Number(meta.turn) || 0, String(message.role || 'user'), String(message.content), now(), JSON.stringify(Array.isArray(sources) ? sources : []));
+      if (cloud) d.prepare('DELETE FROM recall_messages WHERE id IN (SELECT id FROM recall_messages WHERE uid=? AND session_id=? ORDER BY id DESC LIMIT -1 OFFSET ?)').run(uid, sessionId, historyLimit);
+      return true;
+    })();
   } catch (_) { return false; }
 }
 

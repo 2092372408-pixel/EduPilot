@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'">
-  <title>EduPilot</title>
+  <title>Orikite</title>
   <link rel="stylesheet" href="status.css">
 </head>
 <body>
   <main class="shell" aria-live="polite">
     <div class="brand">
-      <img src="logo.png" width="44" height="44" alt="EduPilot">
-      <span>EduPilot</span>
+      <img src="logo.png" width="44" height="44" alt="Orikite">
+      <span>Orikite</span>
     </div>
 
     <!-- 状态与重连视图（starting / recovering / failed） -->
@@ -31,16 +31,16 @@
     <!-- 首次接入 / 模式切换视图（setup） -->
     <section id="setupView" hidden>
       <h1>连接你的学习空间</h1>
-      <p class="sub">输入云端测试服务器地址即可注册账号与登录使用；也可选择本地单机免登模式。</p>
+      <p class="sub">连接 Orikite 后可先浏览示例，使用 Google 或 Microsoft 登录即可开始学习。</p>
 
       <div class="setup-card">
         <div class="card-head">
           <strong>云端账号模式</strong>
-          <span class="badge">内测推荐</span>
+          <span class="badge">跨端续学</span>
         </div>
         <label class="field-label" for="cloudUrlInput">云端服务器地址</label>
-        <input id="cloudUrlInput" class="field-input" type="url" autocomplete="url" placeholder="https://edu.example.com 或 http://服务器IP:8787">
-        <p class="field-hint">支持注册账号、内测邀请码校验、多端会话隔离及账号安全鉴权。</p>
+        <input id="cloudUrlInput" class="field-input" type="url" autocomplete="url" placeholder="https://edupilot.online">
+        <p class="field-hint">登录后可选择将个人 API Key 仅保存在本机，或加密保存到云端。</p>
         <div id="connectError" class="error-box" hidden></div>
         <button id="connectCloudBtn" class="primary full" type="button">连接云端并注册 / 登录</button>
       </div>

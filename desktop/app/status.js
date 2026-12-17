@@ -4,8 +4,8 @@ let latestState = null;
 function showSetup(state) {
   $('statusView').hidden = true;
   $('setupView').hidden = false;
-  if (state?.cloudUrl && !$('cloudUrlInput').value) {
-    $('cloudUrlInput').value = state.cloudUrl;
+  if (!$('cloudUrlInput').value) {
+    $('cloudUrlInput').value = state?.cloudUrl || 'https://edupilot.online';
   }
   $('connectError').hidden = true;
   $('connectCloudBtn').disabled = false;

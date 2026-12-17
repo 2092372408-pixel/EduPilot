@@ -7,7 +7,7 @@
   <script src="/app-navigation.js?v=2" defer></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title data-ui="EduPilot · 学习报告">EduPilot · 学习报告</title>
+<title data-ui="Orikite · 学习报告">Orikite · 学习报告</title>
 <link rel="stylesheet" href="/style.css?v=49" />
 <style>
 body { margin: 0; background: var(--bg, #f6f7f4); color: var(--text, #1f2421); font: 14px/1.6 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
@@ -54,6 +54,47 @@ body.app-embedded .report-head { position: static; max-width: 960px; margin: 0 a
 #busy { text-align: center; color: var(--text-2, #606760); padding: 48px 0; }
 .btn-go { font-size: 12px; font-weight: 500; padding: 5px 11px; border-radius: 4px; border: 1px solid var(--border-strong, #d3d6ce); color: var(--primary, #253b2e); background: var(--panel, #fff); cursor: pointer; margin-left: 8px; transition: background .12s, border-color .12s; }
 .btn-go:hover { background: var(--bg, #f8f8f6); border-color: var(--primary, #253b2e); }
+.report-body .rp-card { border-radius: 18px; padding: 24px; }
+.report-body .rp-grid, .report-body .rp-stat { border-radius: 10px; }
+.report-body .rp-stat .num { color: var(--primary); }
+.report-head [hidden], .report-body [hidden] { display: none !important; }
+body.app-embedded .report-head { max-width: 940px; padding-top: 34px; align-items: baseline; }
+body.app-embedded .report-head h1 { display: block; font-size: 26px; color: var(--text); }
+.report-body .rp-card h2 { font-size: 18px; margin-bottom: 18px; }
+.report-body .rp-card h2 small { font-size: 13px; line-height: 1.6; color: var(--text-2); }
+#ovlSub { flex: 1; display: flex; align-items: center; gap: 16px; color: var(--primary); font-weight: 600; }
+#ovlSub progress { flex: 1; height: 10px; min-width: 50px; border: 0; border-radius: 10px; overflow: hidden; }
+#ovlSub progress::-webkit-progress-bar { background: var(--border); }
+#ovlSub progress::-webkit-progress-value { background: var(--primary); border-radius: 10px; }
+#ovlStats { grid-template-columns: repeat(3, 1fr); border: none; gap: 1px; background: var(--border); }
+#ovlStats .rp-stat { padding: 16px; border: none; border-radius: 0; background: var(--bg); }
+#ovlStats .num { font-size: 24px; color: var(--text); }
+#ovlStats .lbl { font-size: 13px; }
+.report-body :is(.rp-card, .course-row, .rev-item) { color: var(--text); background: var(--panel); border-color: var(--border); }
+.report-body .course-row { border-radius: 14px; }
+.report-body .course-row .info .t { font-size: 17px; }
+.report-body .course-row .info .m, .report-body .rev-meta { font-size: 13px; }
+.report-body .btn-go { color: var(--primary); font-size: 13px; padding: 9px 14px; background: var(--primary-light); border: 0; border-radius: 9px; margin-left: auto; }
+#pendingReviewCard { margin-top: 14px; }
+.report-body .rp-card h2 { flex-wrap: wrap; }
+.report-body .sec-head { font-size: 15px; margin: 18px 0 4px; }
+.report-body .rev-item, .report-body .mistake-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px 0; border-color: var(--border); line-height: 1.55; overflow-wrap: anywhere; }
+.report-body .mistake-item { grid-template-columns: minmax(0, 1fr) auto; }
+.rev-item .rp-tag { padding: 4px 9px; margin: 0; border-radius: 8px; font-size: 12px; }
+.rev-item .t-learning { background: var(--primary-light); color: var(--primary); }
+.rev-item .t-not_started { background: var(--bg); color: var(--text-2); }
+.report-body :is(.rev-title, .mistake-q) { font-size: 15px; font-weight: 600; }
+.report-body .rev-meta { margin: 3px 0 0; display: block; }
+.report-body :is(.mistake-a, .mistake-e) { font-size: 14px; margin-top: 6px; }
+.report-body .btn-go { text-decoration: none; white-space: nowrap; font-weight: 600; }
+.report-body .btn-go:hover { color: white; background: var(--primary); }
+.report-body summary { color: var(--primary); font-size: 14px; cursor: pointer; padding: 12px 0; }
+.report-body .empty { font-size: 14px; line-height: 1.6; padding: 16px; background: var(--bg); border-radius: 12px; }
+@media(max-width:560px) {
+  .report-body :is(.rev-item, .mistake-item) { grid-template-columns: 1fr; justify-items: start; gap: 6px; }
+  .report-body .btn-go { margin: 0; }
+}
+@media(max-width:560px) { #ovlStats { grid-template-columns: 1fr 1fr; } .report-body .rp-card { padding: 16px; } }
 </style>
 </head>
 <body>
@@ -143,7 +184,9 @@ async function loadReport() {
     const obj = { id: c.id, title: c.title, dynamic: c.dynamic, titleMap: {} };
     if (guestMode && guestCatalog?.course) {
       (guestCatalog.course.chapters || []).forEach((ch) => (ch.knowledgePoints || []).forEach((k) => { obj.titleMap[k.id] = k.title; }));
-      infos[c.id] = { learning: guestState.courseLearning?.[c.id] || { kps: {} }, messages: [], turnLog: [] };
+      const records = guestState.courseLearning?.[c.id]?.kps || {};
+      const kps = Object.fromEntries(Object.keys(obj.titleMap).map(id => [id, records[id] || { phase: 'not_started' }]));
+      infos[c.id] = { learning: { kps }, messages: [], turnLog: [] };
       return obj;
     }
     try {
@@ -163,8 +206,22 @@ async function loadReport() {
 
   const report = EduReport.aggregate(courseObjs, infos);
   if (request !== reportRequest || language !== eduLanguage()) return;
-  render(report);
-  renderLearningEvidence(infos['python-intro']?.learning?.learningLab);
+  render(report, guestMode);
+  const cloud = guestMode || (document.body.classList.contains('app-embedded') && window.parent.document.body.classList.contains('cloud-session'));
+  document.querySelector('a[href="/upload.html"]').hidden = cloud;
+  if (guestMode) {
+    document.querySelectorAll('.btn-go').forEach(link => {
+      link.href = '/choice.html' + new URL(link.href).search;
+      link.title = language === 'en' ? 'Practice questions' : '选择题练习';
+    });
+    $('learningEvidenceCard').hidden = true;
+  } else {
+    renderLearningEvidence(infos['python-intro']?.learning?.learningLab);
+    if (cloud) {
+      $('learningEvidence').querySelector('a')?.remove();
+      $('learningEvidenceCard').hidden = !infos['python-intro']?.learning?.learningLab?.summary?.submissions;
+    }
+  }
 }
 
 function renderLearningEvidence(lab) {
@@ -188,20 +245,25 @@ function fail(e) {
   $('busy').textContent = ui("⚠️ 加载失败：") + (e.message || ui("未知错误")) + ui("（请确认服务已启动）");
 }
 
-function render(r) {
+function render(r, guestMode) {
   $('busy').style.display = 'none';
   $('content').style.display = 'flex';
   const t = r.totals;
   $('subInfo').textContent = `${ui("共 ")}${r.courses.length}${ui(" 门课程 · 最近生成 ")}${new Date(r.generatedAt).toLocaleString(eduLocale())}`;
-  $('ovlSub').textContent = `${ui("已学习 ")}${t.studied}/${t.totalKps}${ui(" 个知识点 · 通过检测 ")}${t.assessed}${ui(" 个 · 答题 ")}${t.quizTotal}${ui(" 次 · 对话 ")}${t.activityTurns}${ui(" 轮")}`;
-
   // 总览卡（旅程口径：进行中 / 已验证掌握 / 待完成检测 / 到期该复习）
   const inProgress = (t.stages.preview || 0) + (t.stages.learning || 0) + (t.stages.reviewing || 0);
+  const en = eduLanguage() === 'en';
+  const percent = t.totalKps ? Math.round(t.studied * 100 / t.totalKps) : 0;
+  const progress = document.createElement('progress');
+  progress.max = Math.max(t.totalKps, 1);
+  progress.value = t.studied;
+  progress.setAttribute('aria-label', en ? 'Topics studied' : '知识点学习覆盖');
+  $('ovlSub').replaceChildren((en ? 'Coverage ' : '学习覆盖 ') + percent + '%', progress);
   const stats = [
     { n: t.studied + '/' + t.totalKps, l: ui("学习覆盖 / 知识点") },
-    { n: inProgress, l: ui("进行中 / 学习中或复习中") },
+    { n: inProgress, l: en ? 'In progress' : '学习中' },
     { n: t.mastered + '/' + t.totalKps, l: ui("已验证掌握 / 知识点") },
-    { n: t.pendingCount || 0, l: ui("待完成检测") },
+    { n: t.quizTotal ? t.quizCorrect + '/' + t.quizTotal : '—', l: en ? 'Correct / attempts' : '答对 / 作答' },
     { n: t.dueCount || 0, l: ui("到期该复习") },
     { n: r.mistakes.length, l: ui("错题记录") },
   ];
@@ -219,46 +281,51 @@ function render(r) {
     const sub = c.hasSession
       ? `${ui("对话 ")}${c.activityTurns}${ui(" 轮")}${c.quizTotal ? ui(" · 答题 ") + c.quizCorrect + '/' + c.quizTotal + ui(" 对") : ''}${c.lastActivity ? ui(" · 最近学习 ") + (c.lastDays === 0 ? ui("今天") : c.lastDays === Infinity ? '' : c.lastDays + ui(" 天前")) : ''}`
       : ui("还没开始学这门课");
-    return `${ui("<div class=\"course-row\">\n      <svg role=\"img\" aria-label=\"学习覆盖 ")}${coverage}%" viewBox="0 0 36 36" width="60" height="60"><circle cx="18" cy="18" r="15.9" fill="none" stroke="#e6e9e3" stroke-width="3.2"/><circle cx="18" cy="18" r="15.9" fill="none" stroke="#2f4538" stroke-width="3.2" stroke-linecap="round" opacity="${coverage ? 1 : 0}" stroke-dasharray="${coverage} ${100 - coverage}" stroke-dashoffset="25"/><text x="18" y="21" text-anchor="middle" font-size="9" fill="#1f2421">${coverage}%</text></svg>
+    return `${ui("<div class=\"course-row\">\n      <svg role=\"img\" aria-label=\"学习覆盖 ")}${coverage}%" viewBox="0 0 36 36" width="60" height="60"><circle cx="18" cy="18" r="15.9" fill="none" stroke="#e6e9e3" stroke-width="3.2"/><circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--primary)" stroke-width="3.2" stroke-linecap="round" opacity="${coverage ? 1 : 0}" stroke-dasharray="${coverage} ${100 - coverage}" stroke-dashoffset="25"/><text x="18" y="21" text-anchor="middle" font-size="9" fill="var(--text)">${coverage}%</text></svg>
       <div class="info"><div class="t">${esc(c.title)}${ui("</div>\n      <div class=\"m\">学习覆盖 ")}${c.studied}/${c.totalKps}${ui(" · 已验证掌握 ")}${c.mastered}/${c.totalKps}${ui("</div><div class=\"m\">旅程：")}${cls}</div><div class="m">${nextHint}</div><div class="m">${sub}</div></div>
-      <a class="btn-go" href="/?course=${encodeURIComponent(c.courseId)}${ui("\">去学习 →</a></div>")}`;
+      <a class="btn-go" href="/?course=${encodeURIComponent(c.courseId)}${c.pending[0] ? '&kp=' + encodeURIComponent(c.pending[0].kpId) : ''}${ui("\">去学习 →</a></div>")}`;
   }).join('');
 
-  // 下一步：待完成检测（严格梯级的下一步，插在复习清单之前）
-  const allPending = r.courses.flatMap((c) => c.pending.map((p) => ({ ...p, courseTitle: c.title })));
-  document.getElementById('pendingReviewCard')?.remove();
-  if (allPending.length) {
-    const rows = allPending.slice(0, 12).map((p) =>
-      `<div class="rev-item"><span class="rp-tag t-${p.phase}">${EduReport.PHASE_CN[p.phase]}</span><span class="rev-title">${esc(p.title)}</span><span class="rev-meta">${esc(p.courseTitle)}${ui(" · 待做")}${esc(p.label)}</span><a class="btn-go" href="/?course=${encodeURIComponent(p.courseId)}${ui("\" title=\"去对话里继续这一步\">继续学习 →</a></div>")}`).join('');
-    $('reviewZone').insertAdjacentHTML('beforebegin',
-      `<section class="rp-card" id="pendingReviewCard"><h2>${esc(ui('下一步'))} <small>${esc(ui('按顺序学习：每步先通过检测'))}</small></h2>${rows}${allPending.length > 12 ? `${ui("<div class=\"empty\">…共 ")}${allPending.length}${ui(" 项</div>")}` : ''}</section>`);
+  const pending = r.courses.flatMap(c => c.pending.map(p => ({ ...p, courseTitle: c.title })));
+  const topicUrl = it => '/?course=' + encodeURIComponent(it.courseId) + '&kp=' + encodeURIComponent(it.kpId) + '&ask=1';
+  function studyRow(it, meta, action) {
+    return `<div class="rev-item">
+      <span class="rp-tag t-${it.phase}">${EduReport.PHASE_CN[it.phase]}</span>
+      <div><div class="rev-title">${esc(it.title)}</div><span class="rev-meta">${esc(it.courseTitle)}${esc(meta)}</span></div>
+      <a class="btn-go" href="${topicUrl(it)}">${esc(action)} →</a></div>`;
   }
-
-  // 复习清单
-  const rz = $('reviewZone');
-  const bucketMeta = [
-    { k: 'due', t: ui("已到期 · 建议复习") },
-    { k: 'soon', t: ui("已安排 · 尚未到期") },
-    { k: 'now', t: ui("继续学习 · 尚无复习计划") },
+  function compact(rows) {
+    if (rows.length <= 3) return rows.join('');
+    return rows.slice(0, 3).join('') + `<details><summary>${en ? 'More topics' : '更多知识点'} · ${rows.length - 3}</summary>${rows.slice(3).join('')}</details>`;
+  }
+  const groups = [
+    ['due', ui('已到期 · 建议复习')], ['soon', ui('已安排 · 尚未到期')], ['now', ui('继续学习 · 尚无复习计划')],
   ];
-  const totalRev = r.reviewBuckets.now.length + r.reviewBuckets.soon.length + r.reviewBuckets.due.length;
-  if (!totalRev) { rz.innerHTML = ui("<div class=\"empty\">还没有学过任何内容——去课程里学一个知识点，这里就会出现复习计划。</div>"); }
-  else {
-    rz.innerHTML = bucketMeta.map((b) => {
-      const items = r.reviewBuckets[b.k];
-      if (!items.length) return '';
-      const rows = items.slice(0, 12).map((it) =>
-        `<div class="rev-item"><span class="rp-tag t-${it.phase}">${EduReport.PHASE_CN[it.phase]}</span><span class="rev-title">${esc(it.title)}</span><span class="rev-meta">${esc(it.courseTitle)}${it.dueAt ? ui(" · 复习时间 ") + new Date(it.dueAt).toLocaleDateString(eduLocale()) : Number.isFinite(it.daysAgo) ? (it.daysAgo === 0 ? ui(" · 今天学过") : ' · ' + it.daysAgo + ui(" 天前学过")) : ''}</span><a class="btn-go" href="/?course=${encodeURIComponent(it.courseId)}${ui("\" title=\"去对话里复习这个知识点\">")}${b.k === 'now' ? ui("去学习") : ui("去复习")} →</a></div>`).join('');
-      return `<div class="sec-head">${b.t}</div>${rows}${items.length > 12 ? `${ui("<div class=\"empty\">…共 ")}${items.length}${ui(" 项</div>")}` : ''}`;
-    }).join('');
+  const rz = $('reviewZone');
+  rz.innerHTML = groups.map(([key, title]) => {
+    const items = r.reviewBuckets[key].filter(it => key !== 'now' || !pending.some(p => p.kpId === it.kpId && p.courseId === it.courseId));
+    if (!items.length) return '';
+    const rows = items.map(it => studyRow(it, it.dueAt ? ui(' · 复习时间 ') + new Date(it.dueAt).toLocaleDateString(eduLocale())
+      : Number.isFinite(it.daysAgo) ? (it.daysAgo === 0 ? ui(' · 今天学过') : ' · ' + it.daysAgo + ui(' 天前学过')) : '', key === 'now' ? ui('去学习') : ui('去复习')));
+    return `<div class="sec-head">${esc(title)}</div>${compact(rows)}`;
+  }).join('');
+  if (pending.length) {
+    const rows = pending.map(p => studyRow(p, ui(' · 待做') + p.label, p.phase === 'not_started' ? ui('去学习') : ui('继续学习')));
+    rz.insertAdjacentHTML('beforeend', `<div id="pendingReviewCard"><div class="sec-head">${en ? 'Next steps' : '下一步'} · ${pending.length}</div>${compact(rows)}</div>`);
   }
+  if (!rz.childElementCount) rz.innerHTML = `<div class="empty">${en ? 'Finish a quiz to see your review plan.' : '完成一次测验后，这里会显示复习计划。'}</div>`;
 
   // 记忆区域已被移除
 
   // 错题本
   $('mistakeZone').innerHTML = r.mistakes.length
-    ? r.mistakes.map((m) => `<div class="mistake-item"><div class="mistake-q">❌ ${esc(m.question)}${ui("</div><div class=\"mistake-a\">你的答案：")}${esc(m.userAnswer)}</div>${m.explanation ? `<div class="mistake-e">${esc(m.explanation)}</div>` : ''}${ui("<div class=\"rev-meta\">《")}${esc(m.courseTitle)}${ui("》 · ")}${esc(m.kpTitle)}${m.attempts > 1 ? ' · ' + ui('答错次数：') + m.attempts : ''}${m.resolved ? ' · ' + ui('最近已答对') : ''}</div></div>`).join('')
-    : ui("<div class=\"empty\">没有答错过题（或还没做过题）——继续保持！</div>");
+    ? r.mistakes.map(m => `<div class="mistake-item"><div>
+        <div class="mistake-q">${esc(m.question)}</div>
+        <div class="rev-meta">${esc(m.courseTitle)} · ${esc(m.kpTitle)}${m.attempts > 1 ? ' · ' + ui('答错次数：') + m.attempts : ''}${m.resolved ? ' · ' + ui('最近已答对') : ''}</div>
+        <div class="mistake-a">${en ? 'Your answer' : '你的答案'} · ${esc(m.userAnswer)}</div>
+        ${m.explanation ? `<div class="mistake-e">${esc(m.explanation)}</div>` : ''}
+      </div><a class="btn-go" href="${topicUrl(m)}">${guestMode ? (en ? 'Practice' : '练习') : (en ? 'Ask AI tutor' : '问 AI 导师')} →</a></div>`).join('')
+    : `<div class="empty">${en ? 'Questions you miss will appear here with explanations.' : '还没有错题。答错的题目和解析会保存在这里。'}</div>`;
 }
 
 loadReport();

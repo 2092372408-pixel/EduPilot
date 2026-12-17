@@ -4,7 +4,7 @@ $port = if ($env:PORT) { [int]$env:PORT } else { 8787 }
 $instanceFile = Join-Path $root '.edupilot-instance'
 $listeners = @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)
 if (-not (Test-Path $instanceFile) -or $listeners.Count -eq 0) {
-  Write-Host 'EduPilot is not running from this installation.'
+  Write-Host 'Orikite is not running from this installation.'
   exit 0
 }
 try {
@@ -19,4 +19,4 @@ $listeners | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Objec
   if ($LASTEXITCODE -ne 0) { throw 'Could not stop the installed service.' }
 }
 Remove-Item -LiteralPath (Join-Path $root '.eduowl.pid') -ErrorAction SilentlyContinue
-Write-Host 'EduPilot stopped.'
+Write-Host 'Orikite stopped.'

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>服务条款 · Orikite</title>
+  <link rel="icon" href="/logo-mark.png">
+  <link rel="stylesheet" href="/policy.css">
+  <script src="/i18n.js"></script>
+</head>
+<body>
+  <nav aria-label="网站导航"><a href="/"><img src="/logo-mark.png" alt="">Orikite</a><a href="/">返回学习</a></nav>
+  <main>
+    <header><small>更新于 2026 年 12 月 16 日</small><h1>服务条款</h1><p>Orikite 提供课程练习、AI 辅导、知识图谱和学习报告。以下说明适用于 edupilot.online 的学习服务。</p></header>
+    <section><h2>先浏览，或使用学习账号</h2><p>访客仅可浏览示例页面。登录后才能练习、使用对话或管理个人数据。登录时请选择你有权使用的 Google 或 Microsoft 账号。首次授权会创建学习账号，换设备请继续使用同一平台和账号。访客预览不会保存学习进度。</p><p>请妥善保管登录设备，在共享设备上用完后退出登录。仅访问自己有权使用的数据，避免提交未经许可的内容。</p></section>
+    <section><h2>AI 服务与费用</h2><p>学习者需自行提供有效的模型服务商 API Key 才能调用 AI。验证密钥会发送一次简短请求，验证和后续调用可能产生服务商费用。具体额度、可用模型和计费以你选择的服务商及账号为准。</p><p>你可以跳过配置，用有权使用的资料在本机生成文字课件，选择仅保存在本机或将课件加密同步到同账号的其他设备。建课、同步、选择题、图谱和学习报告无需模型密钥。你可以选择仅在本机保存密钥，或加密保存到云端供同账号其他设备使用。移除本机配置后，若账号已有云端密钥，本机会使用该云端密钥。</p></section>
+    <section><h2>学习反馈和记录</h2><p>AI 回复、知识关联和学习建议可能有误，请结合课程材料核对重要结论。报告用于帮助复习，仅反映当前可用的学习记录。</p><p>跨设备同步包含学习进度和每段对话最近 10 条消息。更早消息与笔记留在原设备，请在清除本地数据前自行保存重要内容。关于登录、学习数据和删除请求，详见隐私政策。</p></section>
+    <section><h2>联系 Orikite</h2><p>登录、学习服务及数据请求请联系 <a href="mailto:qyanzihan@gmail.com">qyanzihan@gmail.com</a>。</p></section>
+    <footer><a href="/privacy.html">隐私政策</a><a href="/terms.html">服务条款</a></footer>
+  </main>
+  <template id="english">
+    <header><small>Updated December 16, 2026</small><h1>Terms of service</h1><p>These terms cover course practice, AI tutoring, concept maps and learning reports on edupilot.online.</p></header>
+    <section><h2>Preview and sign-in</h2><p>Visitors can view examples only. Sign in to practice, chat or manage your data. Use a Google or Microsoft account you are authorized to use. The first authorization creates your learner account. On other devices, sign in with the same provider and account. Preview progress is not saved.</p><p>Keep your devices secure and sign out on shared devices. Only access data and submit content you have permission to use.</p></section>
+    <section><h2>AI and provider fees</h2><p>AI requires your own valid provider API key. Verification sends a short request. Your provider may charge for verification and later requests. Quotas, available models and pricing depend on your account and provider.</p><p>You can skip setup, turn permitted materials into text courses locally, and keep them on your device or sync them encrypted to the same account. Course creation, syncing, multiple choice, maps and reports require no model key. Save a key on your device or encrypted in the cloud for the same account. If you remove the device key, a saved cloud key takes over.</p></section>
+    <section><h2>Feedback and records</h2><p>AI answers, connections and recommendations can be wrong. Check important conclusions against your materials. Reports help you review and reflect only the available learning records.</p><p>Progress and the latest 10 messages per conversation sync across devices. Older messages and notes stay on the original device. Save anything important before clearing local data. See the privacy policy for account, learning data and deletion details.</p></section>
+    <section><h2>Contact Orikite</h2><p>For sign-in, learning services or data requests, contact <a href="mailto:qyanzihan@gmail.com">qyanzihan@gmail.com</a>.</p></section>
+    <footer><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of service</a></footer>
+  </template>
+  <script>
+    if (eduLanguage() === 'en') {
+      document.title = 'Terms of service · Orikite';
+      document.querySelector('nav').setAttribute('aria-label', 'Site navigation');
+      document.querySelector('nav a:last-child').textContent = 'Back to learning';
+      document.querySelector('main').replaceChildren(document.getElementById('english').content);
+    }
+  </script>
+</body>
+</html>

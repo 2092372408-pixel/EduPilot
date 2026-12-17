@@ -85,7 +85,7 @@ const dict = {
     "reviewBtn": "Review",
     "webSearch": "Web Search",
     "enterHint": "Enter to send, Shift + Enter for new line",
-    "slogan": "EduPilot - Your AI Learning Guide",
+    "slogan": "Orikite - Your AI Learning Guide",
     "learned": "Learned",
     "mastered": "Mastered",
     "notStarted": "Not started",
@@ -97,7 +97,7 @@ const dict = {
     "chipReview": "Review",
     "chipProgress": "My Progress",
     "helloPrefix": "Hello",
-    "helloSuffix": "! I am EduPilot (AI learning guide), your personal learning agent.",
+    "helloSuffix": "! I am Orikite (AI learning guide), your personal learning agent.",
     "introText": "I will guide you through the complete process of Pre-study -> Learning -> Review. Let's start learning",
     "introTry": "Try asking or clicking on a knowledge point!",
     "confirmReset": "Are you sure you want to reset the learning progress and chat history for this course? Only this course will be affected.",
@@ -202,7 +202,7 @@ const dict = {
     "chipReview": "复习巩固",
     "chipProgress": "我的进度",
     "helloPrefix": "你好",
-    "helloSuffix": "！我是 EduPilot（AI 学习向导），你的专属学习智能体。",
+    "helloSuffix": "！我是 Orikite（AI 学习向导），你的专属学习智能体。",
     "introText": "我会带你走完 预习 -> 学习 -> 复习 的完整流程。现在开始学习",
     "introTry": "试试点击左侧知识点，或直接输入！",
     "confirmReset": "确定清空当前课程的对话与学习进度？仅影响本课程。",
@@ -221,7 +221,13 @@ function applySettings() {
   const layoutWidth = localStorage.getItem('eduowl_layout_width') || 'standard';
   const showQuickChips = localStorage.getItem('eduowl_show_quick_chips') !== '0';
   const sendKey = localStorage.getItem('eduowl_send_key') || 'enter';
-  
+  const theme = localStorage.getItem('edupilot_theme') || 'ocean';
+
+  document.documentElement.setAttribute('data-theme', theme);
+  document.querySelectorAll('[data-theme-pick]').forEach(btn => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.themePick === theme));
+  });
+
   document.body.classList.remove('font-small', 'font-large', 'density-compact', 'layout-wide', 'hide-quick-chips');
   if (fontSize === 'small') document.body.classList.add('font-small');
   if (fontSize === 'large') document.body.classList.add('font-large');
@@ -296,7 +302,7 @@ async function exportLearningBackup() {
     ]);
     const payload = {
       exportedAt: new Date().toISOString(),
-      app: 'EduPilot',
+      app: 'Orikite',
       uid,
       preferences: {
         language: lang,
@@ -353,6 +359,10 @@ function closeEduSettings() {
   window.EduOnboarding?.resume();
 }
 
+window.addEventListener('storage', event => {
+  if (event.key === 'eduowl_uid' && event.oldValue !== event.newValue) location.reload();
+});
+
 function currentPrefsSnapshot(changedKey = '') {
   const now = Date.now();
   let fieldTs = {};
@@ -367,6 +377,8 @@ function currentPrefsSnapshot(changedKey = '') {
     layoutWidth: localStorage.getItem('eduowl_layout_width') || 'standard',
     startPage: localStorage.getItem('eduowl_start_page') || 'home',
     sendKey: localStorage.getItem('eduowl_send_key') || 'enter',
+    theme: localStorage.getItem('edupilot_theme') || 'ocean',
+    autoTrackMinutes: localStorage.getItem('edupilot_auto_track') !== '0',
     showQuickChips: localStorage.getItem('eduowl_show_quick_chips') !== '0',
     lang: window.eduLanguage?.() || 'zh',
     fieldUpdatedAt: fieldTs,
@@ -377,6 +389,14 @@ function currentPrefsSnapshot(changedKey = '') {
 function enqueuePrefsSync(changedKey) {
   window.EduCloudSync?.enqueueMutation?.('preferences', 'ui', currentPrefsSnapshot(changedKey)).catch(() => {});
 }
+
+function setEduTheme(theme) {
+  const valid = ['ocean', 'sage', 'amber', 'iris', 'midnight'].includes(theme) ? theme : 'ocean';
+  localStorage.setItem('edupilot_theme', valid);
+  applySettings();
+  enqueuePrefsSync('theme');
+}
+window.setEduTheme = setEduTheme;
 
 window.openEduSettings = openEduSettings;
 window.closeEduSettings = closeEduSettings;
@@ -396,6 +416,9 @@ document.addEventListener('DOMContentLoaded', () => {
       enqueuePrefsSync('lang');
     });
   });
+  document.querySelectorAll('[data-theme-pick]').forEach(button => {
+    button.addEventListener('click', () => setEduTheme(button.dataset.themePick));
+  });
   const bindSelect = (id, key, field) => {
     document.getElementById(id)?.addEventListener('change', event => {
       localStorage.setItem(key, event.target.value);
@@ -414,6 +437,14 @@ document.addEventListener('DOMContentLoaded', () => {
     applySettings();
     enqueuePrefsSync('showQuickChips');
   });
+  const autoTrackToggle = document.getElementById('autoTrackStudyToggle');
+  if (autoTrackToggle) {
+    autoTrackToggle.checked = localStorage.getItem('edupilot_auto_track') !== '0';
+    autoTrackToggle.addEventListener('change', event => {
+      localStorage.setItem('edupilot_auto_track', event.target.checked ? '1' : '0');
+      enqueuePrefsSync('autoTrackMinutes');
+    });
+  }
   document.getElementById('exportDataBtn')?.addEventListener('click', exportLearningBackup);
   document.getElementById('resetPrefsBtn')?.addEventListener('click', () => {
     for (const key of ['eduowl_font_size', 'eduowl_density', 'eduowl_layout_width', 'eduowl_start_page', 'eduowl_send_key', 'eduowl_show_quick_chips']) {

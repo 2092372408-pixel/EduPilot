@@ -40,15 +40,12 @@ const learningLab = require('./learning-lab');
 const harness = require('../harness/runtime');
 const { randomUUID } = require('crypto');
 
-/** 引擎选择：默认 LangGraph（supervisor 图，原生 function calling）；
- *  显式设置 ENGINE=legacy 时回退到自研 ReAct 文本协议。两条引擎共享同一套工具/状态/知识库。 */
-const USE_GRAPH = process.env.ENGINE !== 'legacy';
-
 /** 会话存储：SQLite 持久化（Step C）——启动全量加载进内存，每轮结束后写回 */
 const sessions = sessionStore.loadAll();
 console.log(`[store] 已加载 ${sessions.size} 个持久化会话（${sessionStore.DB_PATH}）`);
 
-const MAX_HISTORY = 20; // 保留最近 N 条消息，防止上下文无限膨胀
+const storage = require('../cloud-storage');
+const MAX_HISTORY = storage.cloud ? storage.historyLimit : 20; // 保留最近 N 条消息，防止上下文无限膨胀
 
 /**
  * 把聊天附件转换成当前请求的模型输入。
@@ -396,10 +393,10 @@ function verifyChoiceAnswer(kpId, question, userAnswer, courseId = course.id) {
   if (!item) return null;
   const raw = String(userAnswer || '').trim();
   const optIdx = (item.options || []).findIndex((o) => String(o).trim() === raw);
-  if (optIdx >= 0) return { correct: 'ABCD'[optIdx] === item.answer, explanation: item.explanation };
+  if (optIdx >= 0) return { choice: 'ABCD'[optIdx], correct: 'ABCD'[optIdx] === item.answer, explanation: item.explanation };
   const letter = (raw.match(/^([A-Da-d])(?:$|[\s.:、)）])/) || [])[1];
   const upper = letter ? letter.toUpperCase() : null;
-  if (upper) return { correct: upper === item.answer, explanation: item.explanation };
+  if (upper) return { choice: upper, correct: upper === item.answer, explanation: item.explanation };
   // 未给字母时，比对选项全文
   return { correct: false, explanation: item.explanation };
 }
@@ -419,7 +416,7 @@ function recordPracticeAnswer(sessionId, p = {}, grade = null) {
   if (typeof correct !== 'boolean') return { ok: false, error: kind === 'coding' ? '编程成绩必须通过代码提交接口生成' : '题目已更新或无法核验，请重新获取题目' };
   const verified = true;
   const explanation = verifiedGrade?.explanation ? String(verifiedGrade.explanation).slice(0, 300) : undefined;
-  const userAnswer = String(p.userAnswer ?? '').slice(0, 120);
+  const userAnswer = storage.cloud ? (verifiedGrade.choice || '') : String(p.userAnswer ?? '').slice(0, 120);
   const requestId = String(p.requestId || '').slice(0, 100);
   const previousKp = requestId && Object.keys(session.learning.kps).find(id => session.learning.kps[id].quizHistory?.some(item => item.requestId === requestId));
   const previous = previousKp && session.learning.kps[previousKp].quizHistory.find(item => item.requestId === requestId);
@@ -1629,6 +1626,7 @@ function runTurn(sessionId, userMessage, opts, inner) {
           status, intent: turn.intent, agent: turn.agent,
           toolCalls: turn.toolCalls.concat(session._graphCalls || []), phaseChanged: turn.phaseChanged, replyLen: 0 });
         session.turnLog = session.turnLog.slice(-50);
+        storage.compactSession(session);
         // Already committed tool effects are kept; a cancellation cannot commit new learning.
         const saved = sessionStore.read(learningScopeId(session.id));
         if (saved) publishLearning(session, saved);
@@ -1802,7 +1800,7 @@ async function runInner(sessionId, userMessage, { onTool, webMode, context, atta
     if (isMock) {
       return llm.generate({ intent, kp, chapter, toolResult: knowledge || toolResult, ctx: session, userMessage, userContent: preparedAttachments.userContent, attachmentContext: preparedAttachments.attachmentContext, toolCalls: turn.toolCalls, agent, quizPrepared, gate: turn.gate, cardWillRender: !!card });
     }
-    if (USE_GRAPH) {
+    if (llm.useGraph()) {
       const parallelPlan = planParallelAgents(userMessage, { intent, agentId, hasAttachments: turn.hasAttachments, offTopicSubject: turn.offTopicSubject, gate: turn.gate, checkResult, quizPrepared, isMock });
       return require('../graph/agent').run({ session, userMessage, userContent: preparedAttachments.userContent, attachmentContext: preparedAttachments.attachmentContext, intent, agent, taskStrategy: observedProfile.strategy, parallelPlan, quizPrepared, checkResult, webResult, readonlyResult, knowledge, gate: turn.gate, codingContext: context, cardWillRender: !!card, webMode: turn.webMode, webScope: turn.webScope, offTopicSubject: turn.offTopicSubject });
     }
@@ -1895,6 +1893,7 @@ async function runInner(sessionId, userMessage, { onTool, webMode, context, atta
     grounding: turn.grounding ? { verdict: turn.grounding.verdict, unsupported: turn.grounding.unsupported } : null,
   });
   if (session.turnLog.length > 50) session.turnLog = session.turnLog.slice(-50);
+  storage.compactSession(session);
   state.log = session.turnLog.at(-1);
   persistTurn(session, 'turn:' + session.turnCount); // Learning and checkpoint commit together.
 
@@ -2081,10 +2080,10 @@ async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep,
       if (onDelta) onDelta(introduction);
       return { reply: introduction, toolCalls: [] };
     }
-    if (!isMock && USE_GRAPH) {
+    if (!isMock && llm.useGraph()) {
       const parallelPlan = planParallelAgents(userMessage, { intent, agentId, hasAttachments: turn.hasAttachments, offTopicSubject: turn.offTopicSubject, gate: turn.gate, checkResult, quizPrepared, isMock });
       return require('../graph/agent').run(
-        // card 模式也要透传：练习卡片点「让 EduPilot 讲讲这题」时，模型必须知道"这题是答错还是答对、
+        // card 模式也要透传：练习卡片点「让 Orikite 讲讲这题」时，模型必须知道"这题是答错还是答对、
         // 标准答案是什么"，否则只能凭空猜，出现"你答对了！…这题你选错了"这种自相矛盾的点评。
         { session, userMessage, userContent: preparedAttachments.userContent, attachmentContext: preparedAttachments.attachmentContext, intent, agent, taskStrategy: observedProfile.strategy, parallelPlan, quizPrepared, checkResult, webResult, readonlyResult, knowledge, gate: turn.gate, codingContext: context, cardWillRender: !!card, webMode: turn.webMode, webScope: turn.webScope, offTopicSubject: turn.offTopicSubject },
         { onTool, onDelta, onReasoning, onStep }
@@ -2180,6 +2179,7 @@ async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep,
     grounding: turn.grounding ? { verdict: turn.grounding.verdict, unsupported: turn.grounding.unsupported } : null,
   });
   if (session.turnLog.length > 50) session.turnLog = session.turnLog.slice(-50);
+  storage.compactSession(session);
   state.log = session.turnLog.at(-1);
   persistTurn(session, 'turn:' + session.turnCount); // Learning and checkpoint commit together.
 

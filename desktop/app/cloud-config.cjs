@@ -19,6 +19,9 @@ function normalizeCloudUrl(raw) {
   if (!['http:', 'https:'].includes(parsed.protocol)) {
     return { ok: false, error: '仅支持 http:// 或 https:// 服务器地址' };
   }
+  if (parsed.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)) {
+    return { ok: false, error: '远程服务器需要 HTTPS 地址' };
+  }
   if (!parsed.hostname) {
     return { ok: false, error: '服务器地址缺少主机名' };
   }
@@ -86,7 +89,7 @@ async function probeCloudServer(origin, { timeoutMs = 6000 } = {}) {
     }
     const data = await res.json().catch(() => null);
     if (!data || data.ok !== true || !['cloud', 'local'].includes(data.authMode)) {
-      return { ok: false, error: '目标地址不是有效的 EduPilot 服务端，请核对地址后重试' };
+      return { ok: false, error: '目标地址不是有效的 Orikite 服务端，请核对地址后重试' };
     }
     return {
       ok: true,

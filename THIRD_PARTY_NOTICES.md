@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Original EduPilot application code, documentation, and assets are provided under the noncommercial source-available terms in `LICENSE`. Those terms do not relicense third-party components.
+Original Orikite application code, documentation, and assets are provided under the noncommercial source-available terms in `LICENSE`. Those terms do not relicense third-party components.
 
 Desktop installer packages bundle Node.js 22. Its license and included third-party notices are shipped in `runtime/Node-LICENSE.txt`. Dependency license files remain in the bundled `node_modules` directory.
 
@@ -14,7 +14,10 @@ The runtime dependencies used by the Node image are distributed under permissive
 - tavily-mcp: MIT
 - zod: MIT
 - jsonrepair: ISC
+- openid-client, oauth4webapi and jose: MIT
 - `@firecrawl/anydoc@0.2.4` and its platform-specific native binaries: MIT
+
+Native mobile builds also use the Capacitor Browser plugin (MIT) for system browser sign-in.
 
 The bilingual PDF test fixture embeds a subset of Noto Sans SC, licensed under SIL Open Font License 1.1.
 

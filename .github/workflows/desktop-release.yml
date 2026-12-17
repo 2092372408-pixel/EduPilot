@@ -120,15 +120,15 @@ jobs:
           - os: windows-latest
             platform: win
             arch: x64
-            executable: dist/win-unpacked/EduPilot.exe
+            executable: dist/win-unpacked/Orikite.exe
           - os: macos-15-intel
             platform: mac
             arch: x64
-            executable: dist/mac/EduPilot.app/Contents/MacOS/EduPilot
+            executable: dist/mac/Orikite.app/Contents/MacOS/Orikite
           - os: macos-15
             platform: mac
             arch: arm64
-            executable: dist/mac-arm64/EduPilot.app/Contents/MacOS/EduPilot
+            executable: dist/mac-arm64/Orikite.app/Contents/MacOS/Orikite
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -193,7 +193,7 @@ jobs:
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: EduPilot-${{ matrix.platform }}-${{ matrix.arch }}
+          name: Orikite-${{ matrix.platform }}-${{ matrix.arch }}
           path: |
             dist/*-Setup.exe
             dist/*.dmg
@@ -225,7 +225,7 @@ jobs:
         with:
           path: packages
           merge-multiple: true
-          pattern: EduPilot-*
+          pattern: Orikite-*
       - name: Require all five installers and generate their checksums
         run: |
           node <<'NODE'
@@ -233,8 +233,8 @@ jobs:
           const path = require('node:path');
           const { createHash } = require('node:crypto');
           const version = process.env.RELEASE_VERSION;
-          const names = [`EduPilot-${version}-Windows-x64-Setup.exe`,
-            ...['x64', 'arm64'].flatMap(arch => ['dmg', 'zip'].map(ext => `EduPilot-${version}-macOS-${arch}.${ext}`))].sort();
+          const names = [`Orikite-${version}-Windows-x64-Setup.exe`,
+            ...['x64', 'arm64'].flatMap(arch => ['dmg', 'zip'].map(ext => `Orikite-${version}-macOS-${arch}.${ext}`))].sort();
           const actual = fs.readdirSync('packages').sort();
           if (JSON.stringify(actual) !== JSON.stringify(names)) throw Error('The full installer set is missing or has unexpected files.');
           (async () => {
@@ -280,7 +280,7 @@ jobs:
         with:
           tag_name: ${{ needs.preflight.outputs.tag }}
           target_commitish: ${{ needs.preflight.outputs.commit }}
-          name: EduPilot ${{ needs.preflight.outputs.tag }}
+          name: Orikite ${{ needs.preflight.outputs.tag }}
           body_path: docs/releases/${{ needs.preflight.outputs.tag }}.md
           draft: true
           prerelease: false

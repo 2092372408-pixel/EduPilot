@@ -34,6 +34,7 @@ RUN /opt/eduowl-venv/bin/pip install --no-cache-dir -r requirements-docker.txt
 
 COPY server ./server
 COPY public ./public
+COPY mobile/www ./mobile/www
 COPY data/kb/index.json data/kb/questions.json ./data/kb/
 COPY data/kb/books/python-intro ./data/kb/books/python-intro
 COPY data/kb/chunks/python-intro ./data/kb/chunks/python-intro

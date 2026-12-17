@@ -42,5 +42,5 @@ execFileSync(npm, ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-f
 execFileSync(process.execPath, ['-e', "new (require('better-sqlite3'))(':memory:').close()"], { cwd: output, stdio: 'inherit' });
 execFileSync(process.execPath, [path.join(root, '.github/check-publication.cjs'), '--directory=' + output], { cwd: root, stdio: 'inherit' });
 fs.copyFileSync(path.join(root, 'public/logo-mark.png'), path.join(__dirname, 'app/logo.png'));
-if (process.platform === 'win32') execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(root, 'build-shortcut-icon.ps1'), '-Source', path.join(root, 'public/logo-mark.png'), '-Destination', path.join(root, '.desktop-build/EduPilot.ico')], { stdio: 'inherit' });
+if (process.platform === 'win32') execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(root, 'build-shortcut-icon.ps1'), '-Source', path.join(root, 'public/logo-mark.png'), '-Destination', path.join(root, '.desktop-build/Orikite.ico')], { stdio: 'inherit' });
 console.log('Desktop backend prepared; user settings, keys, tests and learning data excluded.');

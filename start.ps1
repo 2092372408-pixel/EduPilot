@@ -41,11 +41,11 @@ try {
   Stop-WithMessage "Could not read the Node.js version: $nodeVersion"
 }
 if ($nodeMajor -lt 22) {
-  Stop-WithMessage "EduPilot requires Node.js 22 or newer. Current version: $nodeVersion. Upgrade at https://nodejs.org/"
+  Stop-WithMessage "Orikite requires Node.js 22 or newer. Current version: $nodeVersion. Upgrade at https://nodejs.org/"
 }
 
 if (Test-EduPilotReady) {
-  Write-Host "EduPilot is already running: $baseUrl"
+  Write-Host "Orikite is already running: $baseUrl"
   if (-not $NoBrowser) { Start-Process $baseUrl | Out-Null }
   exit 0
 }
@@ -54,7 +54,7 @@ $listeners = @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction 
 if ($listeners.Count -gt 0) {
   for ($attempt = 0; $attempt -lt 5; $attempt++) {
     if (Test-EduPilotReady) {
-      Write-Host "EduPilot is already starting: $baseUrl"
+      Write-Host "Orikite is already starting: $baseUrl"
       if (-not $NoBrowser) { Start-Process $baseUrl | Out-Null }
       exit 0
     }
@@ -124,11 +124,11 @@ if (-not $ready) {
   if (-not $child.HasExited) { Stop-Process -Id $child.Id -Force -ErrorAction SilentlyContinue }
   $details = if (Test-Path $stderrLog) { (Get-Content $stderrLog -Tail 12) -join "`n" } else { '' }
   if ($details) {
-    Stop-WithMessage "EduPilot could not start. Recent error log:`n$details"
+    Stop-WithMessage "Orikite could not start. Recent error log:`n$details"
   }
-  Stop-WithMessage 'EduPilot could not start. Check edu-agent-server.log and edu-agent-server.err.log.'
+  Stop-WithMessage 'Orikite could not start. Check edu-agent-server.log and edu-agent-server.err.log.'
 }
 
 [IO.File]::WriteAllText((Join-Path $projectRoot '.eduowl.pid'), [string]$child.Id, [Text.Encoding]::ASCII)
-Write-Host "EduPilot is ready: $baseUrl"
+Write-Host "Orikite is ready: $baseUrl"
 if (-not $NoBrowser) { Start-Process $baseUrl | Out-Null }

@@ -1,4 +1,4 @@
-# EduPilot Roadmap
+# Orikite Roadmap
 
 This roadmap communicates current direction, not a delivery promise. Priorities may change as we learn from users and contributors.
 

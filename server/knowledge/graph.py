@@ -22,13 +22,12 @@ PHASES = {"not_started", "preview", "learning", "reviewing", "mastered"}
 # Explicit map for the bundled course. These are study-order suggestions, not
 # additional completion gates. Each edge refers to content present in course.js.
 PREREQUISITES = [
-    ("kp1", "kp3", "条件表达式会读取变量。", "Conditions read variables."),
-    ("kp2", "kp3", "比较与逻辑运算产生布尔值。", "Comparisons and logic produce Boolean values."),
-    ("kp1", "kp4", "循环中需要读取和更新变量。", "Loops read and update variables."),
-    ("kp3", "kp4", "while 使用条件表达式控制重复。", "A while loop uses a condition to control repetition."),
-    ("kp1", "kp5", "函数参数和返回值依赖变量绑定。", "Parameters and return values use variable binding."),
-    ("kp2", "kp6", "列表与字典组织不同类型的值。", "Lists and dictionaries organize typed values."),
-    ("kp5", "kp7", "实例方法建立在函数定义与调用之上。", "Instance methods build on function definition and calls."),
+    ("kp1", "kp3", "先给变量赋值，才能在条件表达式中比较它的值。", "Conditions read variables."),
+    ("kp2", "kp3", "先认识布尔值 True 和 False，再判断 if 会选中哪个分支。", "Boolean values tell an if statement which branch to take."),
+    ("kp3", "kp4", "if 判断一次条件，while 每轮都要重新判断条件。", "A while loop uses a condition to control repetition."),
+    ("kp1", "kp5", "调用函数时，传入的值会绑定到形参名上。", "Parameters and return values use variable binding."),
+    ("kp2", "kp6", "列表元素和字典的键值都有类型，类型决定可以执行哪些操作。", "Lists and dictionaries organize typed values."),
+    ("kp5", "kp7", "类中的实例方法也是函数，调用时还要理解 self 参数。", "Instance methods build on function definition and calls."),
 ]
 
 

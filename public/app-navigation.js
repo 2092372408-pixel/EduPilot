@@ -77,7 +77,13 @@
     async function navigate(value, { replace = false, pop = false } = {}) {
       const target = internal(value);
       if (!target) return false;
-      const name = Object.keys(views).find(key => views[key].path === target.pathname) || (views[target.searchParams.get('view')] ? target.searchParams.get('view') : null);
+      let name = Object.keys(views).find(key => views[key].path === target.pathname) || (views[target.searchParams.get('view')] ? target.searchParams.get('view') : null);
+      if (document.body.classList.contains('cloud-session') && ['lab', 'coding'].includes(name)) name = 'choice';
+      if (name === 'upload' && document.body.classList.contains('cloud-session')) {
+        window.EduLessons?.open();
+        return true;
+      }
+      const topic = name === 'choice' && target.searchParams.get('kp');
       const targetCourse = target.searchParams.get('course') || active?.course || course();
       const selection = name === 'lab' && target.searchParams.has('family') ? { familyId: target.searchParams.get('family') } : {};
       if (!views[name]?.global && targetCourse !== course() && typeof switchCourse === 'function') {
@@ -91,6 +97,7 @@
         }
       }
       if (active && name && active.name === name && (views[name]?.global || active.course === targetCourse)) {
+        if (topic) window.EduNavigation.selectTopic(topic);
         if (Object.keys(selection).length) message(active.frame, true, false, selection);
         return true;
       }
@@ -115,7 +122,8 @@
           frame.addEventListener('load', () => {
             message(frame, active?.frame === frame, false, active?.frame === frame ? active.selection : {});
             if (active?.frame === frame && ['coding', 'choice'].includes(name)) {
-              const kpId = typeof learning !== 'undefined' && learning?.currentKpId || (typeof courseData !== 'undefined' && courseData?.chapters?.[0]?.knowledgePoints?.[0]?.id);
+              const kpId = new URL(frame.src).searchParams.get('kp')
+                || (name === 'coding' && (learning?.currentKpId || courseData?.chapters?.[0]?.knowledgePoints?.[0]?.id));
               if (kpId) window.EduNavigation.selectTopic(kpId);
             }
           });
@@ -124,6 +132,11 @@
         }
         frame.hidden = false;
         active = { name, frame, course: views[name].global ? null : targetCourse, selection };
+        if (!fresh && name === 'choice' && topic && document.body.classList.contains('cloud-session') && !document.body.classList.contains('guest-session')) {
+          const url = new URL(frame.src);
+          url.searchParams.set('kp', topic);
+          frame.src = url.href;
+        } else if (!fresh && topic) window.EduNavigation.selectTopic(topic);
         if (!fresh) message(frame, true, ['home', 'report', 'knowledge', 'lab'].includes(name), selection);
       }
       chatPanel.hidden = Boolean(active);
@@ -131,7 +144,7 @@
       document.body.dataset.activeView = name || 'chat';
       if (typeof setSidebar === 'function') {
         if (matchMedia('(max-width: 860px)').matches) setSidebar(false, false);
-        else if (!localStorage.getItem('eduowl_sidebar_desktop')) setSidebar(['chat', 'coding', 'choice'].includes(name || 'chat'), false);
+        else if (!localStorage.getItem('eduowl_sidebar_desktop')) setSidebar(true, false);
       }
       renderLabels();
       const url = new URL(location.href);
@@ -149,13 +162,15 @@
         url.searchParams.set('course', targetCourse);
         if (target.searchParams.has('kp')) url.searchParams.set('kp', target.searchParams.get('kp'));
       }
+      if (topic) url.searchParams.set('kp', topic);
       if (selection.familyId) url.searchParams.set('family', selection.familyId);
       if (!pop && url.href !== location.href) history[replace ? 'replaceState' : 'pushState']({ view: name }, '', url);
       if (!active) {
+        if (target.searchParams.get('resume') === 'chat') await resumeLatestConversation();
         if (typeof refreshSidebarProgress === 'function') await refreshSidebarProgress();
         if (typeof refreshMistakeBadge === 'function') refreshMistakeBadge();
         const kpId = target.searchParams.get('kp');
-        if (kpId) window.dispatchEvent(new CustomEvent('edu:select-topic', { detail: { kpId } }));
+        if (kpId) window.dispatchEvent(new CustomEvent('edu:select-topic', { detail: { kpId, ask: target.searchParams.get('ask') === '1' } }));
       }
       return true;
     }
@@ -165,6 +180,11 @@
       selectTopic(kpId) {
         if (!active || !['coding', 'choice'].includes(active.name)) return false;
         active.frame.contentWindow?.postMessage({ type: 'edupilot:select-topic', kpId }, location.origin);
+        if (active.name === 'choice') {
+          const url = new URL(location.href);
+          url.searchParams.set('kp', kpId);
+          history.replaceState(history.state, '', url);
+        }
         if (typeof highlightKp === 'function') highlightKp(kpId);
         if (typeof closeSidebar === 'function') closeSidebar();
         return true;
@@ -181,6 +201,9 @@
     document.getElementById('featureBackBtn').addEventListener('click', () => navigate('/'));
     window.addEventListener('popstate', () => navigate(location.href, { pop: true }));
     window.addEventListener('edu-language-change', () => window.EduNavigation.refreshLanguage());
+    window.addEventListener('edupilot-planner-synced', () => {
+      if (active?.name === 'home') active.frame.contentWindow?.dispatchEvent(new CustomEvent('edu:planner-refresh'));
+    });
     window.addEventListener('edu-course-deleted', event => {
       const courseId = event.detail?.courseId;
       if (!courseId) return;
@@ -204,7 +227,10 @@
     });
     window.addEventListener('message', event => {
       if (event.origin !== location.origin || event.source !== active?.frame.contentWindow) return;
-      if (event.data?.type === 'edupilot:profile-updated' && active?.name === 'home') {
+      if (event.data?.type === 'edupilot:practice-saved' && active.name === 'choice') {
+        refreshSidebarProgress();
+        refreshMistakeBadge();
+      } else if (event.data?.type === 'edupilot:profile-updated' && active?.name === 'home') {
         if (typeof loadProfile === 'function') loadProfile();
       } else if (event.data?.type === 'edupilot:edit-profile') {
         if (typeof openProfileCard === 'function') openProfileCard(false);
@@ -213,7 +239,10 @@
     const initial = new URL(location.href);
     const defaultStart = localStorage.getItem('eduowl_start_page') || 'home';
     if (!initial.searchParams.has('view') && !initial.searchParams.has('course') && !initial.searchParams.has('kp') && defaultStart === 'home') initial.searchParams.set('view', 'home');
-    navigate(initial.href, { replace: true });
+    // Embedded pages capture the learner ID when they load.
+    Promise.resolve(window.eduSessionReady).then(ready => {
+      if (ready !== false && !active) navigate(initial.href, { replace: true });
+    });
   }
 
   if (host || embedded) document.addEventListener('click', event => {

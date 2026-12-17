@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
-  <title id="title">EduPilot 一次学习请求的工程链路</title>
+  <title id="title">Orikite 一次学习请求的工程链路</title>
   <desc id="desc">消息经过鉴权、路由、Agent、工具、持久化和流式响应返回学生界面。</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf8"/><stop offset="1" stop-color="#f3f8f9"/></linearGradient>

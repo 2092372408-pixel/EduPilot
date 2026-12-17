@@ -1,4 +1,4 @@
-/* ============ EduPilot · 前端逻辑 ============ */
+/* ============ Orikite · 前端逻辑 ============ */
 /* 会话体系（课程独立）：
    - uid：本机用户标识（localStorage 持久），所有课程共享；
    - 每门课支持独立对话：`${uid}@${courseId}~${conversationId}`；
@@ -60,7 +60,7 @@ function initNetworkMonitoring() {
       if (res.ok) showGlobalAlert('ok', ui('服务连接已恢复，可继续学习。'), { autoHideMs: 3500 });
       else showGlobalAlert('warn', ui('网络已恢复，但服务端响应异常，请稍候再试。'));
     } catch (_) {
-      showGlobalAlert('error', ui('网络已恢复，但仍无法连接 EduPilot 服务端，请确认服务是否正常运行。'));
+      showGlobalAlert('error', ui('网络已恢复，但仍无法连接 Orikite 服务端，请确认服务是否正常运行。'));
     }
   });
   if (navigator.onLine === false) {
@@ -86,9 +86,19 @@ async function initAuthSession() {
         cloudSyncEnabled: syncEnabled,
         canManageSecrets: data.canManageSecrets !== false,
         user: data.user || null,
+        socialOnly: data.socialOnly, oauthProviders: data.oauthProviders, inviteRequired: data.inviteRequired,
+        personalModel: data.personalModel, currentSessionId: data.currentSessionId,
         cloudStoragePolicy: data.cloudStoragePolicy || { ephemeralAttachments: false, allowAvatarUpload: true, allowKbUpload: true },
       };
     }
+    if (authInfo.guestMode && authInfo.socialOnly) { location.replace('/preview.html'); return false; }
+    await EduKeys.bind(authInfo, location.origin, async (data, headers) => {
+      const res = await eduFetch('/api/account/model-key', data ? {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(data),
+      } : {});
+      if (res.status === 401 || res.status === 403) { location.replace('/'); return; }
+      return res.json();
+    }, refreshPersonalModel);
     if (authInfo.standaloneMode) {
       localStorage.setItem('edupilot_local_uid', UID);
     }
@@ -97,11 +107,24 @@ async function initAuthSession() {
       localStorage.setItem('eduowl_uid', UID);
       SESSION_ID = sessionIdFor(currentCourseId());
     }
+    document.body.classList.toggle('guest-session', authInfo.guestMode);
+    document.body.classList.toggle('cloud-session', authInfo.authMode === 'cloud');
+    if (authInfo.authMode === 'cloud') {
+      $('practiceTab').href = '/choice.html';
+      $('practiceTab').title = eduLanguage() === 'en' ? 'Practice questions' : '选择题练习';
+      if (['coding', 'lab'].includes(document.body.dataset.activeView)) window.EduNavigation?.navigate('/choice.html', { replace: true });
+    }
     const isAdmin = authInfo.canManageSecrets && !authInfo.guestMode;
     const isCloudAuthed = authInfo.cloudSyncEnabled;
     const storagePolicy = authInfo.cloudStoragePolicy || {};
     const loginHref = `/login.html?next=${encodeURIComponent(location.pathname + location.search)}`;
-    if ($('accountModelBtn')) $('accountModelBtn').classList.toggle('hidden', !isAdmin);
+    if ($('accountModelBtn')) $('accountModelBtn').classList.toggle('hidden', !isAdmin && !authInfo.personalModel);
+    if (authInfo.socialOnly) {
+      $('changePasswordForm').classList.add('hidden');
+      const title = $('changePasswordForm').closest('details').querySelector('summary');
+      title.removeAttribute('data-ui');
+      title.textContent = eduLanguage() === 'en' ? 'Security log' : '安全日志';
+    }
     if ($('accountLogoutBtn')) $('accountLogoutBtn').classList.toggle('hidden', !isCloudAuthed);
     if ($('accountLoginBtn')) {
       $('accountLoginBtn').href = loginHref;
@@ -117,6 +140,10 @@ async function initAuthSession() {
       $('avatarUploadBtn')?.classList.add('hidden');
       $('avatarUploadBtn')?.closest('.profile-upload-actions')?.classList.add('hidden');
     }
+    if (storagePolicy.historyLimit) {
+      $('syncBackupStatus').textContent = ui('云端保留学习进度、计划和每个会话最近 10 条消息。笔记和更早的消息保存在此设备。导入仅恢复本账号的计划和界面偏好。');
+    }
+    if (storagePolicy.allowAttachments === false) $('attachmentBtn')?.classList.add('hidden');
     if (storagePolicy.ephemeralAttachments) {
       const attBtn = $('attachmentBtn');
       if (attBtn) {
@@ -129,6 +156,23 @@ async function initAuthSession() {
       $('topUploadLink')?.classList.add('hidden');
       $('addCourseBtn')?.classList.add('hidden');
       document.querySelectorAll('a[href="/upload.html"]').forEach((el) => el.classList.add('hidden'));
+    }
+    if (authInfo.personalModel?.available) {
+      EduLessons.bind({ origin: location.origin, uid: UID, sid: authInfo.currentSessionId,
+        request: async data => (await eduFetch(data.action === 'publish' ? '/api/account/lesson-publish' : '/api/account/lesson-progress', {
+          method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', 'X-EduPilot-Uid': data.uid },
+          body: JSON.stringify(data),
+        })).json(),
+        ask(text) {
+          if (sending || $('input').value.trim()) return false;
+          window.EduNavigation.navigate('/');
+          $('input').value = text;
+          resizeInput();
+          return true;
+        },
+      });
+      $('lessonLibrary').classList.remove('hidden');
+      $('lessonLibrary').onclick = EduLessons.open;
     }
     await window.EduCloudSync?.init(authInfo);
     return true;
@@ -334,8 +378,8 @@ function renderUserChip() {
   $('settingsProfileName').textContent = profileLoaded ? (myProfile?.nickname || ui('尚未设置昵称')) : ui('暂时无法读取昵称');
   const avatarHtml = window.renderEduAvatarHtml
     ? window.renderEduAvatarHtml(myProfile || { avatar: 'mist', nickname: '' })
-    : '<img src="/logo-mark.png" alt="EduPilot" />';
-  const displayName = (myProfile && myProfile.nickname) ? myProfile.nickname : ui('学习者');
+    : '<img src="/logo-mark.png" alt="Orikite" />';
+  const displayName = myProfile?.nickname || (eduLanguage() === 'en' ? 'Learner' : '学习者');
   if ($('userAvatar')) $('userAvatar').innerHTML = avatarHtml;
   if ($('userNick')) $('userNick').textContent = displayName;
   if ($('accountPopoverAvatar')) $('accountPopoverAvatar').innerHTML = avatarHtml;
@@ -421,6 +465,9 @@ function openProfileCard(first) {
   $('welcomeSub').textContent = ui('画像会实时注入智能体提示词，决定讲解深度、语气与排版方式。');
   $('saveProfileBtn').textContent = ui('保存资料与画像');
   $('skipProfileBtn').style.display = first ? '' : 'none';
+  $('profileIdentity').textContent = myProfile?.nickname || authInfo.user?.displayName || ui('学习者');
+  $('profileProgress').textContent = progressText() || (eduLanguage() === 'en' ? 'Set your learning goals' : '设置学习目标与偏好');
+  $('welcomeSub').textContent = eduLanguage() === 'en' ? 'Your tutor adapts to your goals and preferences.' : '导师会根据你的目标和偏好调整讲解方式。';
   $('welcomeOverlay').classList.remove('hidden');
   document.querySelector('.app').inert = true;
   $('nicknameInput').focus();
@@ -483,7 +530,7 @@ async function saveProfile() {
       if (!d.ok) throw new Error(d.error || ui("保存失败"));
       myProfile = d.profile;
       myPortraitSummary = d.portraitSummary || myPortraitSummary;
-      window.EduCloudSync?.enqueueMutation('profile', 'default', d.profile).catch(() => {});
+      if (authInfo.authMode === 'local') window.EduCloudSync?.enqueueMutation('profile', 'default', d.profile).catch(() => {});
     }
     renderUserChip();
     renderPortraitInsight();
@@ -518,7 +565,7 @@ async function api(path, opts = {}) {
     const err = new Error(data.error || ('HTTP ' + res.status));
     err.status = res.status;
     err.code = data.code || '';
-    if (res.status === 401 && data.authRequired) {
+    if (res.status === 401 && data.authRequired && !authInfo.guestMode) {
       showGlobalAlert('warn', ui('登录状态已过期，请重新登录后继续学习。'), {
         actionHref: `/login.html?next=${encodeURIComponent(location.pathname + location.search)}`,
         actionText: ui('重新登录'),
@@ -534,8 +581,8 @@ async function api(path, opts = {}) {
 /* ---------- 轻量 markdown 渲染（代码块/表格/标题/列表/粗体/行内代码/链接） ---------- */
 const { escapeHtml, renderMarkdown } = EduMarkdown;
 
-/* ---------- 品牌形象（EduPilot 学习向导 / 学生头像） ---------- */
-const BRAND_AVATAR = '<img src="/logo-mark.png" alt="EduPilot" width="26" height="26" />';
+/* ---------- 品牌形象（Orikite 学习向导 / 学生头像） ---------- */
+const BRAND_AVATAR = '<img src="/logo-mark.png" alt="Orikite" width="26" height="26" />';
 
 /* ---------- 消息气泡 ---------- */
 function addMessage(role, content, { typing = false, attachments = [], messageId = null, turn = null } = {}) {
@@ -662,6 +709,10 @@ function startEditUserMessage(wrap, bubble) {
           originalContent: rawText,
         }),
       });
+      if (authInfo.cloudStoragePolicy.historyLimit && wrap.dataset.messageId) {
+        const page = await api('/api/session/' + encodeURIComponent(SESSION_ID) + '/history');
+        await window.EduDeviceHistory(location.origin, SESSION_ID, page, page.messages[0]?.id ?? Number(wrap.dataset.messageId));
+      }
       // 移除该条及之后所有消息节点与交互卡，再以新内容重发
       let cur = wrap;
       while (cur) {
@@ -757,7 +808,7 @@ function addPracticeCard(data) {
   });
 }
 
-/** "让 EduPilot 讲讲 / 问一下"：把题目与作答作为上下文发给智能体，点评流式显示在对话流 */
+/** "让 Orikite 讲讲 / 问一下"：把题目与作答作为上下文发给智能体，点评流式显示在对话流 */
 async function cardAskExplain(ctx) {
   if (!ctx) return;
   let msg;
@@ -831,11 +882,14 @@ function mistakeRowHtml(m) {
       : letter === m.answer ? `${ui("<span class=\"mistake-row-right\">正确答案：")}${letter}. ${escapeHtml(o)}</span>` : '');
   }).filter(Boolean).join('<br/>');
   return `<div class="mistake-row" data-id="${escapeHtml(m.id)}">
-    <div class="mistake-row-q">❌ ${escapeHtml(m.question)}${ui("</div>\n    <div class=\"mistake-row-meta\">《")}${escapeHtml(m.courseTitle)}${ui("》 · ")}${escapeHtml(m.kpTitle)}${m.at ? ' · ' + escapeHtml(String(m.at).slice(0, 10)) : ''}${m.attempts > 1 ? ' · ' + ui('答错次数：') + m.attempts : ''}${m.resolved ? ' · ' + ui('最近已答对') : ''}</div>
+    <div class="mistake-row-q">${escapeHtml(m.question)}${ui("</div>\n    <div class=\"mistake-row-meta\">《")}${escapeHtml(m.courseTitle)}${ui("》 · ")}${escapeHtml(m.kpTitle)}${m.at ? ' · ' + escapeHtml(String(m.at).slice(0, 10)) : ''}${m.attempts > 1 ? ' · ' + ui('答错次数：') + m.attempts : ''}${m.resolved ? ' · ' + ui('最近已答对') : ''}</div>
     ${opts || `${ui("<div class=\"mistake-row-wrong\">你的答案：")}${escapeHtml(m.userAnswer || '')}</div>${m.answer ? `${ui("<div class=\"mistake-row-right\">正确答案：")}${escapeHtml(m.answer)}</div>` : ''}`}
-    ${m.explanation ? `<div class="mistake-row-exp">💡 ${escapeHtml(m.explanation)}</div>` : ''}
+    ${m.explanation ? `<div class="mistake-row-exp">${escapeHtml(m.explanation)}</div>` : ''}
     <div class="mistake-row-actions">
-      ${m.replayable ? ui("<button class=\"mk-retry\">🔁 重练这题</button>") : ''}${ui("\n      <button class=\"mk-del\">🗑 删除</button>\n    </div>\n  </div>")}`;
+      ${m.replayable ? `<button class="mk-retry">${eduLanguage() === 'en' ? 'Try again' : '重练这题'}</button>` : ''}
+      <button class="mk-del">${eduLanguage() === 'en' ? 'Delete' : '删除'}</button>
+    </div>
+  </div>`;
 }
 
 async function openMistakePanel() {
@@ -926,6 +980,14 @@ function phaseClass(phase) { return 'phase-' + phase; }
 function phaseLabel(phase) {
   return { not_started: window.t('notStarted'), preview: window.t('phasePreview'), learning: window.t('phaseLearning'), reviewing: window.t('phaseReviewing'), mastered: window.t('phaseMastered') }[phase] || phase;
 }
+window.addEventListener('storage', event => {
+  if (authInfo.guestMode && event.key === 'edupilot_guest_state_v1' && courseData && learning) {
+    Object.assign(learning.kps, window.EduGuest.getState().courseLearning?.[courseData.id]?.kps);
+    renderSidebar();
+    refreshMistakeBadge();
+  }
+});
+
 function renderSidebar() {
   if (!courseData) return;
   $('courseTitle').textContent = window.tc(courseData.title);
@@ -972,6 +1034,7 @@ function renderSidebar() {
           actionLabel = a.label;
           actionMsg = a.msg;
         }
+        if (authInfo.guestMode) actionLabel = eduLanguage() === 'en' ? 'Practice' : '练习';
         const item = document.createElement('button');
         item.type = 'button';
         item.className = 'kp-item';
@@ -983,7 +1046,9 @@ function renderSidebar() {
           <span class="kp-name">${escapeHtml(kp.title)}${due ? ui("<span class=\"kp-due\">该复习了</span>") : ''}</span>
           <span class="kp-action">${actionLabel}</span>`;
         item.addEventListener('click', () => {
-          if (!window.EduNavigation?.selectTopic(kp.id)) sendMessage(actionMsg);
+          if (window.EduNavigation?.selectTopic(kp.id)) return;
+          if (authInfo.guestMode) window.EduNavigation.navigate('/choice.html?kp=' + encodeURIComponent(kp.id));
+          else sendMessage(actionMsg);
         });
         sec.appendChild(item);
       });
@@ -1208,6 +1273,7 @@ function highlightKp(kpId) {
   });
   if (kpId && learning && learning.kps[kpId]) {
     const kp = findKp(kpId);
+    if ($('messages').querySelector('.conversation-welcome')) renderConversationWelcome();
     $('nowLabel').textContent = `${ui("正在学习：")}${window.tc(kp.title)}${ui("（")}${phaseLabel(learning.kps[kpId].phase)}${ui("）")}`;
   }
 }
@@ -1237,7 +1303,7 @@ function updateBusyUI() {
   $('deleteCourseBtn').disabled = busy || !isDynamicCourse;
   if ($('manageCoursesBtn')) $('manageCoursesBtn').disabled = busy;
   $('messages').setAttribute('aria-busy', String(sending));
-  document.querySelectorAll('.kp-item, #quickActions .chip, .card-explain').forEach((b) => { b.disabled = busy || !courseData || !modelReady; });
+  document.querySelectorAll('.kp-item, #quickActions .chip, .card-explain').forEach((b) => { b.disabled = busy || !courseData; });
 }
 
 function resizeInput() {
@@ -1285,8 +1351,7 @@ function restoreSidebar() {
   const saved = localStorage.getItem(sidebarPreferenceKey());
   if (saved) { setSidebar(saved === 'open', false); return; }
   if (sidebarMedia.matches) { setSidebar(false, false); return; }
-  const activeView = document.body.dataset.activeView || 'chat';
-  setSidebar(['chat', 'coding', 'choice'].includes(activeView), false);
+  setSidebar(true, false);
 }
 function closeSidebar() {
   if (sidebarMedia.matches) setSidebar(false);
@@ -1586,10 +1651,18 @@ async function sendMessage(text, context) {
     addMessage('bot', ui('当前处于免登录体验模式：你可以免费浏览课程大纲、做选择题、体验编程题与知识图谱；如需使用 AI 导师对话及跨设备云同步，请先前往 [登录 / 注册](/login.html)。'));
     return;
   }
-  if (!modelReady) { openLlmCard(); return; }
+  if (!modelReady || EduStart.needsKey()) {
+    if (authInfo.personalModel && text && !$('input').value) { $('input').value = text; resizeInput(); }
+    openLlmCard();
+    return;
+  }
   // 空消息：给明确反馈，而不是"点了没反应"（原实现直接 return）
   if (!text && !pendingFiles.length) { flashStatus(ui("请先输入内容或添加附件，再点发送")); return; }
   if (window.EduNavigation) await window.EduNavigation.navigate('/');
+  if (pendingFiles.length && authInfo.cloudStoragePolicy.allowAttachments === false) {
+    flashStatus(ui('请在桌面本地模式使用附件'));
+    return;
+  }
   const filesToUpload = pendingFiles.slice();
   $('input').value = '';
   resizeInput();
@@ -1689,6 +1762,10 @@ async function sendMessage(text, context) {
     // 兜底：流没发 done 但已结束
     if (!finalData) throw new Error(ui("连接已中断，回复未完整接收，请重试"));
     fullReply = finalData.reply || fullReply;
+    if (authInfo.cloudStoragePolicy.historyLimit) {
+      await api('/api/session/' + encodeURIComponent(requestSessionId) + '/history')
+        .then(page => window.EduDeviceHistory(location.origin, requestSessionId, page)).catch(() => {});
+    }
     msgWrap.classList.remove('typing');
     typingBubble.innerHTML = renderMarkdown(fullReply || ui("（没有收到回复，请重试）"));
     workSteps.finish();
@@ -1901,7 +1978,7 @@ function renderConversationWelcome() {
   description.textContent = ui('在左侧选择章节知识点，或直接输入你想讨论的问题。');
   const actions = document.createElement('div');
   actions.className = 'welcome-inline-actions';
-  const firstKp = courseData?.chapters?.[0]?.knowledgePoints?.[0];
+  const firstKp = currentChatTopic();
   const firstTopic = firstKp ? window.tc(firstKp.title) : '';
   const items = [
     {
@@ -1911,12 +1988,34 @@ function renderConversationWelcome() {
     { label: ui('做随堂测验'), prompt: eduLanguage() === 'en' ? 'Practice quiz' : '做题' },
     { label: ui('查看学习进度'), prompt: eduLanguage() === 'en' ? 'My progress' : '我的进度' },
   ];
+  if (!authInfo.guestMode && firstTopic && !isDynamicCourse) {
+    const en = eduLanguage() === 'en';
+    title.textContent = firstTopic;
+    description.textContent = en ? 'Ask a question or choose where to start.' : '直接提问，或选一种方式开始学习。';
+    items.splice(0, items.length,
+      { label: en ? 'Explain with an example' : '用例子讲解', prompt: en ? 'Explain ' + firstTopic + ' with an example.' : '请用一个生活中的例子讲解「' + firstTopic + '」。' },
+      { label: en ? 'Practice this topic' : '练习这个知识点', href: '/choice.html?kp=' + encodeURIComponent(firstKp.id) },
+      { label: en ? 'View my progress' : '查看学习进度', href: '/report.html' });
+  }
+  if (authInfo.guestMode) {
+    const en = eduLanguage() === 'en';
+    title.textContent = en ? 'What would you like to learn?' : '今天想学点什么？';
+    description.textContent = en ? 'Sign in to ask your AI tutor, or try a practice question now.' : '登录后可以向 AI 导师提问，也可以直接开始练习。';
+    items.splice(0, items.length,
+      { label: en ? 'Sign in to chat' : '登录后提问', href: '/login.html?next=' + encodeURIComponent('/?view=chat') },
+      { label: en ? 'Practice questions' : '做随堂测验', href: '/choice.html' },
+      { label: en ? 'View my progress' : '查看学习进度', href: '/report.html' });
+  }
   for (const item of items) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'welcome-inline-btn';
     btn.textContent = item.label;
-    btn.addEventListener('click', () => sendMessage(item.prompt));
+    btn.addEventListener('click', () => {
+      if (!item.href) sendMessage(item.prompt);
+      else if (item.href.startsWith('/login.html')) location.assign(item.href);
+      else window.EduNavigation.navigate(item.href);
+    });
     actions.append(btn);
   }
   welcome.replaceChildren(title, description, actions);
@@ -1961,7 +2060,9 @@ async function loadSessionHistory() {
     if (!res.ok) return false;
     const info = await res.json();
     if (sessionId !== SESSION_ID) return false;
-    const msgs = (page?.messages?.length ? page.messages : info.messages || []).filter((m) => m && m.content);
+    const history = page?.generation ? await window.EduDeviceHistory(location.origin, sessionId, page) : page?.messages;
+    if (sessionId !== SESSION_ID) return false;
+    const msgs = (history?.length ? history : info.messages || []).filter((m) => m && m.content);
     if (!msgs.length) return false;
     const turns = (info.turnLog || []).slice(-msgs.filter(m => m.role === 'assistant').length);
     let assistantIndex = 0;
@@ -2011,6 +2112,31 @@ async function loadOlderHistory(button) {
   } finally { button.disabled = false; }
 }
 
+function currentChatTopic() {
+  const selected = document.querySelector('#chapterList .kp-item.active')?.dataset.kpId;
+  return findKp(selected || learning?.currentKpId) || courseData?.chapters?.[0]?.knowledgePoints?.[0];
+}
+
+$('chatTopicPractice').addEventListener('click', () => {
+  const kp = currentChatTopic();
+  if (kp) window.EduNavigation.navigate('/choice.html?kp=' + encodeURIComponent(kp.id));
+});
+$('chatSessionPicker').addEventListener('change', event => selectConversation(event.target.value));
+
+async function resumeLatestConversation() {
+  if (authInfo.authMode !== 'cloud' || !authInfo.authenticated || !courseData || sending || switchingLock) return;
+  const sid = SESSION_ID;
+  const { conversations } = await api('/api/conversations?sessionId=' + encodeURIComponent(sid));
+  if (sid !== SESSION_ID || sending || switchingLock || $('input').value.trim()) return;
+  const latest = StudyResume.recent(conversations, UID + '@' + courseData.id);
+  if (latest && latest.id !== sid) await selectConversation(latest.id);
+  else if (latest) {
+    $('messages').replaceChildren();
+    if (!await loadSessionHistory()) renderConversationWelcome();
+    await loadConversations();
+  }
+}
+
 async function loadConversations() {
   if (authInfo.guestMode) {
     $('conversationList')?.replaceChildren();
@@ -2023,6 +2149,14 @@ async function loadConversations() {
   const list = $('conversationList');
   list.replaceChildren();
   const conversations = data.conversations || [];
+  const en = eduLanguage() === 'en';
+  const picker = $('chatSessionPicker');
+  picker.hidden = conversations.length < 2;
+  picker.setAttribute('aria-label', en ? 'Switch conversation' : '切换对话');
+  picker.replaceChildren(...conversations.map(item => new Option(item.title || (en ? 'New chat' : '新对话'), item.id)));
+  picker.value = sessionId;
+  $('chatTopicPractice').hidden = isDynamicCourse;
+  $('chatTopicPractice').textContent = en ? 'Practice' : '随堂练习';
   const createdOrder = [...conversations].sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || '') || a.id.localeCompare(b.id));
   $('conversationCount').textContent = String(conversations.length);
   for (const item of conversations) {
@@ -2254,6 +2388,7 @@ function closeModelPopover() {
 }
 
 async function openModelPopover() {
+  if (authInfo.personalModel) return EduStart.model();
   if (!authInfo.canManageSecrets) {
     showGlobalAlert('warn', ui('云端学习模式下，模型与 API 由管理员统一配置，当前为只读状态。'), { autoHideMs: 4500 });
     return;
@@ -2308,6 +2443,7 @@ async function openModelPopover() {
 }
 
 async function loadLlmConfig() {
+  if (authInfo.personalModel) return refreshPersonalModel();
   if (!authInfo.canManageSecrets) {
     if ($('llmSettingsSummary')) $('llmSettingsSummary').textContent = ui('由管理员统一配置');
     return;
@@ -2464,6 +2600,8 @@ function renderModelOptions(entries, selected = '', savedCapability) {
 
 /** 打开配置向导：拉平台列表 + 回填当前配置 */
 async function openLlmCard() {
+  if (authInfo.guestMode) return EduStart.welcome();
+  if (authInfo.personalModel) return EduStart.model();
   if (!authInfo.canManageSecrets) {
     showGlobalAlert('warn', ui('云端部署下仅管理员可修改大模型与 API 密钥配置。'), { autoHideMs: 4500 });
     return;
@@ -2683,14 +2821,46 @@ $('llmSaveBtn').addEventListener('click', saveLlmConfig);
 $('modelSetupBtn')?.addEventListener('click', openLlmCard);
 
 /* ---------- 初始化 ---------- */
+async function refreshPersonalModel() {
+  const result = await api('/api/health').catch(() => null);
+  if (result) renderLlmChip(result.runtime);
+  await loadWebConfig();
+}
+
+function initFirstRun(runtime) {
+  const local = authInfo.standaloneMode && authInfo.canManageSecrets;
+  if (!authInfo.guestMode && !authInfo.personalModel && !local) return;
+  if (authInfo.personalModel) {
+    const action = $('accountModelBtn').querySelector('span');
+    action.removeAttribute('data-ui');
+    action.textContent = eduLanguage() === 'en' ? 'Manage API keys' : 'API 密钥管理';
+    const desc = $('modelSetupNotice').querySelector('p');
+    desc.removeAttribute('data-ui');
+    desc.textContent = eduLanguage() === 'en' ? 'Add your API key to chat. Practice and reports work without it.' : '设置个人 API Key 后即可提问。你也可以先练习、看图谱和报告。';
+  }
+  EduStart.init({
+    auth: authInfo, language: eduLanguage, ready: runtime?.mode === 'api',
+    localSetup: local ? openLlmCard : null,
+    account: () => location.assign('/login.html'),
+    onClose() {
+      if (llmReturnToSettings) { llmReturnToSettings = false; window.openEduSettings(false); $('llmChip').focus(); }
+    },
+    go(target) {
+      if (target === 'library') return $('lessonLibrary').click();
+      window.EduNavigation.navigate({ home:'/home.html', report:'/report.html', practice: '/choice.html', map: '/knowledge-graph.html', chat: '/' }[target]);
+    },
+  });
+}
+
 async function init() {
   updateBusyUI();
   initNetworkMonitoring();
-  const authed = await initAuthSession();
+  window.eduSessionReady = initAuthSession();
+  const authed = await window.eduSessionReady;
   if (!authed) return;
   // 拉取档案与联网能力；云端模式下 UID 已同步为登录账号 uid
   await loadProfile();
-  await loadWebConfig();
+  if (!authInfo.guestMode) await loadWebConfig();
   // 未配置时可浏览课程，通过配置提示接入模型后再开始对话。
   let runtime = null;
   if (!authInfo.guestMode) {
@@ -2708,12 +2878,22 @@ async function init() {
     $('courseSelect').value = 'python-intro';
   }
   try {
+    if (authInfo.authenticated && authInfo.authMode === 'cloud') {
+      const scope = UID + '@' + currentCourseId();
+      const list = await api('/api/conversations?sessionId=' + encodeURIComponent(scope)).catch(() => null);
+      const latest = StudyResume.recent(list?.conversations, scope);
+      if (latest) {
+        SESSION_ID = latest.id;
+        localStorage.setItem('eduowl_conversation:' + scope, latest.id);
+      }
+    }
     await loadCourseIntoUI(currentCourseId());
   } catch (e) {
     console.error(ui("[init] 课程加载失败（不影响后续操作）:"), e);
     $('nowLabel').textContent = ui("⚠️ 课程加载失败：") + (e.message || ui("未知错误")) + ui("（可尝试刷新）");
   }
-  window.EduOnboarding.start(UID);
+  window.EduOnboarding.start(UID, authInfo.personalModel || authInfo.guestMode ? () => EduStart.tour() : null);
+  initFirstRun(runtime);
 }
 
 /* ---------- 事件绑定 ---------- */
@@ -2819,6 +2999,11 @@ window.addEventListener('edu:select-topic', event => {
   const kpId = event.detail?.kpId;
   if (!courseData || !kpId || !findKp(kpId)) return;
   highlightKp(kpId);
+  if (event.detail.ask && !authInfo.guestMode && !$('input').value.trim()) {
+    $('input').value = (eduLanguage() === 'en' ? 'Explain ' : '请帮我理解') + window.tc(findKp(kpId).title);
+    resizeInput();
+    $('input').focus();
+  }
   const topic = [...document.querySelectorAll('.kp-item')].find(node => node.dataset.kpId === kpId);
   const chapter = topic?.closest('details');
   if (chapter) chapter.open = true;
@@ -2974,6 +3159,7 @@ function renderSyncStatusPill(detail) {
     pending: `${ui('待同步')} · ${st.pendingCount || 0}`,
     offline: st.pendingCount ? `${ui('离线暂存')} · ${st.pendingCount}` : ui('离线模式'),
     conflict: `${ui('发现冲突')} · ${(st.conflicts || []).length}`,
+    retrying: eduLanguage() === 'en' ? 'Reconnecting…' : '正在重连…',
     error: ui('同步异常 · 点击查看'),
     auth_expired: ui('登录已失效 · 请重登'),
   };
@@ -3119,11 +3305,12 @@ async function refreshSyncSettingsPanel() {
   $('syncMetricCursor').textContent = String(cur.cursor || 0);
   $('syncMetricPending').textContent = String(cur.pendingCount || 0);
   $('syncMetricEntities').textContent = String(cur.entityCount || 0);
-  $('syncMetricQuota').textContent = `${formatBytes(cur.usedBytes)} / 15 MB`;
+  $('syncMetricQuota').textContent = `${formatBytes(cur.usedBytes)} / ${formatBytes(cur.quotaBytes)}`;
   $('syncOverviewMeta').textContent = cur.lastSyncedAt
     ? `${ui('上次同步：')}${new Date(cur.lastSyncedAt).toLocaleString()} · ${ui('设备：')}${window.EduCloudSync.getDeviceName()}`
     : ui('尚未完成首次云同步');
 
+  if (cur.status === 'error') $('syncOverviewMeta').textContent += ' · ' + cur.lastError;
   const conflicts = cur.conflicts || [];
   $('syncConflictAlert')?.classList.toggle('hidden', conflicts.length === 0);
   if (conflicts.length) {
@@ -3161,11 +3348,18 @@ async function refreshSyncSettingsPanel() {
     const auditList = $('securityAuditList');
     if (auditList) {
       auditList.replaceChildren();
+      const actions = {
+        login_success: '登录成功', login_failed: '登录失败', login_locked: '登录已锁定', oauth_login: '第三方登录',
+        account_registered: '注册账号', password_changed: '已修改密码', password_reset: '已重置密码',
+        password_change_denied: '修改密码失败', session_revoked: '设备下线', sessions_revoked_bulk: '多台设备下线',
+        sync_conflict_resolved: '同步冲突已解决', sync_backup_imported: '已导入备份', sync_local_adopted: '已导入本地数据',
+      };
       for (const log of (sec.auditLogs || []).slice(0, 12)) {
         const item = document.createElement('div');
         item.className = 'security-audit-item';
         const left = document.createElement('span');
-        left.textContent = `${log.action}${log.detail ? ' · ' + log.detail : ''}`;
+        const action = (eduLanguage() !== 'en' && actions[log.action]) || log.action.replaceAll('_', ' ');
+        left.textContent = action + (log.detail && !log.detail.startsWith('sid=') ? ' · ' + log.detail : '');
         const right = document.createElement('span');
         right.textContent = `${log.ipMasked || ''} ${new Date(log.createdAt).toLocaleString()}`.trim();
         item.append(left, right);

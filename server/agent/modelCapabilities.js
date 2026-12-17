@@ -2,6 +2,8 @@
 // A model's name alone is never evidence of its capabilities.
 const CHECKED_AT = '2026-10-08';
 const HOSTS = {
+  gemini: ['generativelanguage.googleapis.com'],
+  anthropic: ['api.anthropic.com'],
   deepseek: ['api.deepseek.com'],
   openai: ['api.openai.com'],
   dashscope: ['dashscope.aliyuncs.com', 'dashscope-intl.aliyuncs.com', 'dashscope-us.aliyuncs.com', 'cn-hongkong.dashscope.aliyuncs.com'],
@@ -13,6 +15,13 @@ const HOSTS = {
   custom: [],
 };
 const CATALOG = {
+  gemini: [
+    [['gemini-4-carbon', 'gemini-4-neon'], ['text', 'image', 'audio', 'video'], 'https://ai.google.dev/gemini-api/docs/models'],
+    [['gemini-3.1-flash-lite'], ['text', 'image', 'audio', 'video'], 'https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite'],
+  ],
+  anthropic: [
+    [['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'], ['text', 'image'], 'https://platform.claude.com/docs/en/about-claude/models/overview'],
+  ],
   deepseek: [
     [['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-flash-vision-exp'], ['text', 'image'], 'https://api-docs.deepseek.com/guides/vision/'],
     [['deepseek-v4-pro'], ['text'], 'https://api-docs.deepseek.com/quick_start/pricing/'],
@@ -31,7 +40,7 @@ const CATALOG = {
   ],
   dashscope: [
     [['qwen3.5-plus', 'qwen3.5-plus-2026-02-15', 'qwen3.5-plus-2026-04-20'], ['text', 'image', 'video'], 'https://help.aliyun.com/zh/model-studio/qwen3-5-plus'],
-    [['qwen3.8-max', 'qwen3.7-plus'], ['text', 'image', 'video'], 'https://help.aliyun.com/zh/model-studio/models'],
+    [['qwen3.8-max', 'qwen3.7-plus', 'qwen3.8-flash'], ['text', 'image', 'video'], 'https://help.aliyun.com/zh/model-studio/models'],
     [['qwen3.8-omni-flash'], ['text', 'image', 'audio', 'video'], 'https://help.aliyun.com/zh/model-studio/models'],
     [['qwen-plus', 'qwen-plus-latest'], ['text'], 'https://help.aliyun.com/zh/model-studio/qwen-plus'],
   ],
@@ -43,6 +52,7 @@ const CATALOG = {
     [['glm-4.1v-thinking-flash', 'glm-4.1v-thinking-flashx', 'glm-4v-flash'], ['text', 'image'], 'https://docs.bigmodel.cn/cn/guide/start/model-overview'],
   ],
   moonshot: [
+    [['kimi-k3', 'kimi-k3.1-pro'], ['text', 'image', 'video'], 'https://platform.kimi.com/docs/guide/kimi-k3-quickstart'],
     [['kimi-k2.6'], ['text', 'image', 'video'], 'https://platform.kimi.com/docs/guide/use-kimi-vision-model'],
   ],
   siliconflow: [

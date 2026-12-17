@@ -661,10 +661,52 @@ function mergeMemoryItem(base, local, remote, localDeleted, remoteDeleted, local
   };
 }
 
+function mergePlannerSyncPayload(local, remote) {
+  const l = local && typeof local === 'object' ? local : {};
+  const r = remote && typeof remote === 'object' ? remote : {};
+  const localTs = toMs(l.updatedAt);
+  const remoteTs = toMs(r.updatedAt);
+  const dailyGoalMinutes = localTs >= remoteTs ? (Number(l.dailyGoalMinutes) || Number(r.dailyGoalMinutes) || 45) : (Number(r.dailyGoalMinutes) || Number(l.dailyGoalMinutes) || 45);
+  const studyDays = {};
+  const rDays = r.studyDays && typeof r.studyDays === 'object' ? r.studyDays : {};
+  const lDays = l.studyDays && typeof l.studyDays === 'object' ? l.studyDays : {};
+  for (const dk of new Set([...Object.keys(rDays), ...Object.keys(lDays)])) {
+    const a = rDays[dk];
+    const b = lDays[dk];
+    if (a && !b) studyDays[dk] = a;
+    else if (!a && b) studyDays[dk] = b;
+    else if (a && b) {
+      studyDays[dk] = {
+        minutes: Math.max(Number(a.minutes) || 0, Number(b.minutes) || 0),
+        sessions: Math.max(Number(a.sessions) || 0, Number(b.sessions) || 0),
+        checkedIn: Boolean(a.checkedIn || b.checkedIn),
+        updatedAt: Math.max(toMs(a.updatedAt), toMs(b.updatedAt)),
+      };
+    }
+  }
+  const taskMap = new Map();
+  for (const t of [...(Array.isArray(r.tasks) ? r.tasks : []), ...(Array.isArray(l.tasks) ? l.tasks : [])]) {
+    if (!t || typeof t !== 'object' || !t.id) continue;
+    const prev = taskMap.get(t.id);
+    if (!prev || toMs(t.updatedAt) >= toMs(prev.updatedAt)) taskMap.set(t.id, t);
+  }
+  const merged = {
+    dailyGoalMinutes,
+    studyDays,
+    tasks: Array.from(taskMap.values()).slice(-300),
+    updatedAt: new Date(Math.max(localTs, remoteTs, Date.now())).toISOString(),
+  };
+  const status = deepEqual(merged, r) ? (deepEqual(l, r) ? 'no_op' : 'fast_forward') : 'auto_merged';
+  return { status, merged, deleted: false, changedFields: ['studyDays', 'tasks'], conflict: null };
+}
+
 function mergePreferences(base, local, remote, localTs, remoteTs) {
   const b = base && typeof base === 'object' ? base : {};
   const l = local && typeof local === 'object' ? local : {};
   const r = remote && typeof remote === 'object' ? remote : {};
+  if (('tasks' in l || 'studyDays' in l) || ('tasks' in r || 'studyDays' in r)) {
+    return mergePlannerSyncPayload(l, r);
+  }
   const lFieldTs = l.fieldUpdatedAt && typeof l.fieldUpdatedAt === 'object' ? l.fieldUpdatedAt : {};
   const rFieldTs = r.fieldUpdatedAt && typeof r.fieldUpdatedAt === 'object' ? r.fieldUpdatedAt : {};
   const keys = new Set([...Object.keys(l), ...Object.keys(r)]);

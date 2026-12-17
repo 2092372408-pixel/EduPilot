@@ -44,7 +44,7 @@ class Service extends EventEmitter {
     while (!this.closed) {
       this.setState(failures.length ? 'recovering' : 'starting');
       const child = spawn(this.executable, ['server/index.js'], {
-        cwd: this.root, env: { ...this.env, HOST: '127.0.0.1', PORT: String(this.port), EDUPILOT_DESKTOP: '0', EDUOWL_AUTH_TOKEN: this.token },
+        cwd: this.root, env: { ...this.env, HOST: '127.0.0.1', PORT: String(this.port), EDUPILOT_DESKTOP: '0', EDUPILOT_EMBEDDED: '1', EDUOWL_AUTH_TOKEN: this.token },
         stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true, detached: process.platform !== 'win32',
       });
       this.child = child;
