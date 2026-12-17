@@ -1550,3 +1550,26 @@ body.app-embedded .up-wrap { margin: 0 auto; padding-top: 20px; }
 .mistake-panel .mistake-row-exp { color: var(--text-2); background: var(--bg); padding: 12px; border-radius: 10px; line-height: 1.65; font-size: 14px; }
 .mistake-panel .mistake-row-actions button { min-height: 38px; font-size: 14px; padding: 8px 16px; border-radius: 10px; }
 .mistake-panel .mistake-row-actions .mk-retry { background: var(--primary); color: white; border-color: transparent; }
+
+.learning-page .sidebar.agent-rail { background:color-mix(in srgb, var(--panel) 75%,var(--text) 3%); }
+.learning-page .rail-item,.learning-page .rail-new-chat { height:38px; border-radius:7px; font-weight:500; }
+.learning-page .rail-new-chat { background:var(--panel); border-color:var(--border); box-shadow:none; }
+.learning-page .course-switch select,.learning-page .kp-item .kp-name { font-size:13px; font-weight:500; }
+.learning-page .rail-brand .rail-brand-name { font-size:19px; letter-spacing:-.4px; font-weight:600; }
+.learning-page .conversation-welcome { max-width:760px; padding-bottom:10px; }
+.conversation-welcome::before { display:none; }
+.learning-page .conversation-welcome h2 { font-size:clamp(24px,2.6vw,31px); font-weight:550; margin-bottom:10px; }
+.conversation-welcome .welcome-inline-btn,.conversation-welcome .welcome-inline-btn:first-child {
+  border-radius:7px; background:var(--panel); border-color:var(--border); color:var(--text-2);
+  font-size:14px; font-weight:400; min-height:38px; padding:8px 14px;
+}
+.conversation-welcome .welcome-inline-btn:hover { background:var(--primary-light); color:var(--primary); }
+.learning-page .composer { border-radius:14px; border-color:var(--border-strong); padding:16px 18px 12px; box-shadow:0 3px 12px #1422340a; }
+.learning-page .composer textarea { line-height:1.65; font-size:max(16px,var(--chat-font-size)); }
+.learning-page .msg.bot .bubble { line-height:1.8; max-width:72ch; }
+.learning-page .msg.bot .bubble p+p { margin-top:1em; }
+.learning-page .msg.user .bubble { border-radius:12px; }
+.learning-page .chat-head { border-color:var(--border); min-height:58px; font-weight:500; }
+@media (min-height:650px) and (min-width:861px) {
+  .learning-page:not(.guest-session) .chat-panel:has(.messages.is-empty) { padding-bottom:20vh; }
+}

@@ -68,3 +68,33 @@ body.preview-page { margin: 0; --primary:#2458db; --text:#16294c; --text-2:#5467
 }
 #previewRoot #previewLanguage{margin-left:auto;margin-right:8px;color:#2555c7;font-weight:650;padding:10px;flex:none}
 @media(max-width:365px){#previewRoot header span{display:none}#previewRoot #previewLogin{padding-inline:10px}}
+
+#previewRoot { background:#fff; color:#1b2638; }
+#previewRoot aside { background:#f7f8fa; border-color:#e5e8ed; }
+#previewRoot nav button { border-radius:7px; font-weight:500; font-size:14px; padding:10px 13px; }
+#previewRoot nav button[aria-current=page] { color:#1e478e; background:#e7edf7; font-weight:600; }
+#previewRoot article { width:min(920px,88%); margin:36px auto; }
+#previewRoot header { border-color:#ebedf1; padding:12px 4%; }
+#previewRoot #previewLogin { border-radius:7px; padding:9px 18px; font-size:14px; font-weight:500; background:#214c9d; }
+#previewRoot .pv-hero { background:#f0f4fa; color:#192b48; padding:32px 36px; border-radius:12px; position:relative; }
+#previewRoot .pv-hero>div:first-child { z-index:1; width:65%; }
+#previewRoot .pv-hero h1 { font-size:clamp(26px,3vw,36px); letter-spacing:-.02em; margin:8px 0 10px; font-weight:600; text-wrap:balance; }
+#previewRoot .pv-hero small { color:#375581; font-weight:600; }
+#previewRoot .pv-hero p { color:#53627a; line-height:1.7; max-width:420px; }
+#previewRoot .pv-hero button { font-size:14px; font-weight:500; color:white; background:#214c9d; padding:10px 18px; margin-top:22px; border-radius:7px; }
+#previewRoot .pv-figure { position:absolute; inset:0 0 0 auto; width:39%; background:url(/orbits.svg) center/cover no-repeat; }
+#previewRoot h2 { font-size:19px; font-weight:600; }
+#previewRoot video,.pv-card { border-radius:10px; }
+@media(max-width:760px) {
+  #previewRoot aside { background:#fff; }
+  #previewRoot nav button { font-size:11px; padding:6px 0; }
+  #previewRoot nav button[aria-current=page] { background:none; }
+  #previewRoot article { width:90%; margin:20px auto; }
+  #previewRoot .pv-hero { padding:22px 18px; }
+  #previewRoot .pv-hero>div:first-child { width:80%; }
+  #previewRoot .pv-hero h1 { font-size:23px; }
+  #previewRoot .pv-hero p { font-size:14px; margin:0; }
+  #previewRoot .pv-hero button { margin-top:16px; }
+  #previewRoot .pv-figure { width:20%; background-position:12% center; }
+  #previewRoot h2 { font-size:17px; }
+}

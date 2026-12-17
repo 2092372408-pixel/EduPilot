@@ -11,7 +11,7 @@
   };
   const words = {
     zh: {
-      eyebrow: 'MY LEARNING', title: '学习主页', myHome: '我的学习主页', greeting: '你好，{name}',
+      eyebrow: 'MY LEARNING', title: '学习主页', myHome: '我的学习', greeting: '你好，{name}',
       intro: '把教材变成课程，把学习积累成看得见的进步。', openWorkspace: '学习空间',
       share: '学习海报', editName: '个人资料与画像', overview: '学习概览', activeCourses: '在学课程', studiedTopics: '已学知识点', masteredTopics: '复习通过',
       loading: '正在整理你的学习进度…', retry: '重新加载', loadError: '暂时无法更新学习主页，请重试。', refreshed: '学习主页已更新。',
@@ -20,7 +20,7 @@
       nextTopic: '下一步 · {topic}', allComplete: '这门课的复习已全部通过，随时可以回顾。', materialCourse: '围绕自己的材料提问，逐步建立理解。',
       noCoursesTitle: '从一份教材，开启新的学习', noCoursesNote: '导入自己的资料，或先试一道 Python 诊断题。',
       tryPractice: '做一道 Python 诊断题', tryPracticeNote: '运行、订正，再试一道新题', importMaterials: '带上自己的教材', importNote: '从一份 PDF，开始一门课程',
-      catalog: '课程库', myCourses: '我的课程', courseSummary: '{courses} 门课程 · {completed} 门已完成', details: '查看学习报告 ↗',
+      myCourses: '我的课程', courseSummary: '{courses} 门课程 · {completed} 门已完成', details: '查看学习报告 ↗',
       allCourses: '全部', inProgress: '学习中', completed: '已完成', notStarted: '待开始', filterCourses: '筛选课程', searchCourses: '搜索课程',
       chapterCount: '{n} 个章节', noChapters: '素材问答', due: '{n} 个待复习', mastery: '已掌握', masteryCount: '已掌握 {n}/{total}',
       courseProgress: '{title}：已掌握 {n}/{total} 个知识点', noMatch: '没有找到符合条件的课程。', clearFilters: '查看全部课程',
@@ -38,7 +38,7 @@
       bgTooLarge: '图片格式不支持或加载失败，请选择 PNG / JPG / WebP。',
     },
     en: {
-      eyebrow: 'MY LEARNING', title: 'Learning home', myHome: 'My learning home', greeting: 'Hello, {name}',
+      eyebrow: 'MY LEARNING', title: 'Learning home', myHome: 'My learning', greeting: 'Hello, {name}',
       intro: 'Turn your materials into courses. Turn your learning into visible progress.', openWorkspace: 'Workspace',
       share: 'Share Card', editName: 'Profile & Portrait', overview: 'Learning overview', activeCourses: 'Courses in progress', studiedTopics: 'Topics studied', masteredTopics: 'Review checks passed',
       loading: 'Gathering your learning progress…', retry: 'Try again', loadError: 'Your learning home could not be updated. Please try again.', refreshed: 'Learning home updated.',
@@ -47,7 +47,7 @@
       nextTopic: 'Up next · {topic}', allComplete: 'All review checks in this course are complete. Come back for a refresher anytime.', materialCourse: 'Explore your own materials and build your understanding.',
       noCoursesTitle: 'Your next course starts with your materials', noCoursesNote: 'Import a document, or try a Python diagnostic exercise.',
       tryPractice: 'Try a Python diagnostic', tryPracticeNote: 'Run, refine, then try a fresh problem', importMaterials: 'Bring your own materials', importNote: 'Start a course from a PDF',
-      catalog: 'Course library', myCourses: 'My courses', courseSummary: '{courses} courses · {completed} completed', details: 'Learning report ↗',
+      myCourses: 'My courses', courseSummary: 'Total {courses} · Completed {completed}', details: 'Learning report ↗',
       allCourses: 'All', inProgress: 'In progress', completed: 'Completed', notStarted: 'Not started', filterCourses: 'Filter courses', searchCourses: 'Find a course',
       chapterCount: '{n} chapters', noChapters: 'Material Q&A', due: '{n} due for review', mastery: 'Mastered', masteryCount: '{n}/{total} mastered',
       courseProgress: '{title}: {n} of {total} topics mastered', noMatch: 'No courses match this search.', clearFilters: 'View all courses',
@@ -79,6 +79,7 @@
     for (const attr of ['aria', 'alt']) document.querySelectorAll('[data-home-' + attr + ']').forEach(el => el.setAttribute(attr === 'aria' ? 'aria-label' : 'alt', tr(el.getAttribute('data-home-' + attr))));
     $('homeSearch').placeholder = tr('searchCourses');
     $('homeLanguage').textContent = language() === 'en' ? '中文' : 'EN';
+    window.OrikiteLibrary?.shelf(document.querySelector('.discover'));
     renderShareThemes();
     window.applySettings?.();
   }

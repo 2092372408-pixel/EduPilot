@@ -44,8 +44,9 @@ elif score &gt;= 60:
         <h3>${t('下一步建议','Up next')}</h3>${t('复习循环的终止条件，再试试用函数整理重复的逻辑。','Review loop conditions, then turn repeated steps into functions.')}</div>`;
       case 'account': return `<h1>${t('个人中心','Account')}</h1><div class="pv-card"><h2>${t('访客','Guest')}</h2>${t('登录后可管理自己的学习空间。','Sign in to manage your workspace.')}
         ${[[t('API 密钥管理','API keys'),t('仅本机或加密云端','Local or encrypted cloud')],[t('学习进度','Progress'),t('同账号跨端同步','Sync across devices')],[t('设备与安全','Security'),t('管理已登录设备','Manage devices')],[t('使用引导','Quick tour'),t('随时重新查看','Replay any time')]].map(([a,b])=>`<p class="pv-setting"><b>${a}</b><span>${b}</span></p>`).join('')}</div>`;
-      default: return `<h1>${t('欢迎来到 Orikite 知鸢','Welcome to Orikite')}</h1><div class="pv-hero"><div><small>${t('自主学习','Self-paced study')}</small><h2>${t('今天想学什么？','What would you like to learn?')}</h2><p>${t('练口语、读懂图表，或学写第一行代码。用 Skill 选择适合你的讲解方式。','Practice a language, interpret a chart or start coding. Choose a Skill to guide your tutor.')}</p><button type="button" data-courses-open>${t('浏览课程库','Browse courses')} ↗</button></div>
-        <img src="${assets}flight.svg" alt=""></div>
+      default: return `<div class="pv-hero"><div><small>${t('Orikite 知鸢','Orikite')}</small><h1>${t('今天想学什么？','What would you like to learn?')}</h1><p>${t('从一门课开始，或让 AI 导师分步讲解你感兴趣的问题。','Pick a course or ask your tutor to break down a topic step by step.')}</p><button type="button" data-start-study>${t('开始学习','Start learning')} →</button></div>
+        <div class="pv-figure" aria-hidden="true"></div></div>
+        <div class="discover"></div>
         ${assets === '/' ? `<h2 id="demoTitle">${t('48 秒了解 Orikite','Orikite in 48 seconds')}</h2>
         <video id="demo" controls playsinline preload="none" aria-labelledby="demoTitle" poster="/demo-cover${t('','-en')}.jpg?v=3" src="/edupilot-${t('zh','en')}.mp4?v=3"></video>` : ''}
         <h2>${t('示例课程 · Python 入门','Sample course · Python basics')}</h2><div class="pv-card pv-list">
@@ -65,9 +66,15 @@ elif score &gt;= 60:
       <nav aria-label="页面预览">${pages.map(([id,title,d])=>`<button type="button" data-preview="${id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${title}</button>`).join('')}</nav></aside>
       <section><header><div><strong>${t('只读预览','Preview')}</strong><span>${t('登录后即可开始学习','Sign in to learn')}</span></div><button type="button" id="previewLanguage">${t('EN','中文')}</button><button type="button" id="previewLogin">${t('登录 / 注册','Sign in')}</button></header>
       <article></article><footer>${t('示例内容，不记录学习进度','Examples only. Progress is not saved.')}<br><a href="https://github.com/2092372408-pixel/Orikite/releases/latest" target="_blank" rel="noopener noreferrer">${t('下载 Windows / macOS 桌面版','Download for Windows / macOS')}</a>　<a href="${origin}/privacy.html" target="_blank" rel="noopener noreferrer">${t('隐私政策','Privacy')}</a>　<a href="${origin}/terms.html" target="_blank" rel="noopener noreferrer">${t('服务条款','Terms')}</a></footer></section>`;
+    window.placeOrikiteReport?.();
     function render(page) {
       root.querySelectorAll('[data-preview]').forEach(btn => btn.setAttribute('aria-current', btn.dataset.preview === page ? 'page' : 'false'));
       root.querySelector('article').innerHTML = sample(page, assets);
+      const start = root.querySelector('[data-start-study]');
+      if (start) {
+        start.onclick = () => EduStart.welcome();
+        window.OrikiteLibrary?.shelf(root.querySelector('.discover'));
+      }
       root.querySelector('section').scrollTop = 0;
     }
     const url = new URL(location.href);
@@ -81,7 +88,7 @@ elif score &gt;= 60:
     if (url.searchParams.get('demo') === '1' && root.querySelector('#demo')) {
       root.querySelector('#demo').scrollIntoView({block:'center'});
     }
-    EduStart.init({ auth, mobile, playDemo: native ? null : () => {
+    EduStart.init({ auth, mobile, preview: !native, playDemo: native ? null : () => {
       if (!root.querySelector('#demo')) render('home');
       const video = root.querySelector('#demo');
       video.scrollIntoView({block:'center'});

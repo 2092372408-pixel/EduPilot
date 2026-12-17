@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" fill="none" stroke="#8daadc" stroke-width="1.2">
+  <defs><ellipse id="arc" cx="213" cy="120" rx="168" ry="65"/></defs>
+  <use href="#arc" transform="rotate(-66 213 120)"/>
+  <use href="#arc" transform="rotate(-62 213 120)"/>
+  <use href="#arc" transform="rotate(-58 213 120)"/>
+  <use href="#arc" transform="rotate(-54 213 120)"/>
+  <use href="#arc" transform="rotate(-50 213 120)"/>
+  <use href="#arc" transform="rotate(-46 213 120)"/>
+  <use href="#arc" transform="rotate(-42 213 120)"/>
+  <use href="#arc" transform="rotate(-38 213 120)"/>
+  <use href="#arc" transform="rotate(-34 213 120)"/>
+  <use href="#arc" transform="rotate(-30 213 120)"/>
+  <use href="#arc" transform="rotate(-26 213 120)"/>
+  <use href="#arc" transform="rotate(-22 213 120)"/>
+  <use href="#arc" transform="rotate(-18 213 120)"/>
+  <use href="#arc" transform="rotate(-14 213 120)"/>
+  <use href="#arc" transform="rotate(-10 213 120)"/>
+  <use href="#arc" transform="rotate(-6 213 120)"/>
+  <use href="#arc" transform="rotate(-2 213 120)"/>
+  <use href="#arc" transform="rotate(2 213 120)"/>
+  <use href="#arc" transform="rotate(6 213 120)"/>
+  <use href="#arc" transform="rotate(10 213 120)"/>
+  <use href="#arc" transform="rotate(14 213 120)"/>
+  <use href="#arc" transform="rotate(18 213 120)"/>
+  <use href="#arc" transform="rotate(22 213 120)"/>
+  <use href="#arc" transform="rotate(26 213 120)"/>
+  <use href="#arc" transform="rotate(30 213 120)"/>
+  <use href="#arc" transform="rotate(34 213 120)"/>
+</svg>

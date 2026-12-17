@@ -354,3 +354,24 @@
 #guestLogin { background: var(--panel); border-color: var(--border); color: var(--primary); min-width: 84px; font-weight: 600; font-size: 14px; }
 
 .home-next-text p:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.home-scroll { background:var(--panel); }
+.home-shell { max-width:1120px; padding-block:32px 60px; }
+.home-heading h1 { font-weight:600; font-size:25px; }
+.home-heading { margin-bottom:24px; }
+.home-heading .home-button,.home-overview .home-primary { border-radius:7px; box-shadow:none; font-weight:500; }
+.home-overview { gap:0; overflow:hidden; border:1px solid var(--border); border-radius:12px; }
+.home-overview .home-next,:root[data-theme="midnight"] .home-overview .home-next {
+  background:url(/orbits.svg) right center / auto 100% no-repeat, color-mix(in srgb,var(--primary) 6%,var(--panel));
+  min-height:208px; gap:20px; border-radius:0; padding:26px 30px;
+}
+.home-next .home-eyebrow { font-size:13px; font-weight:550; letter-spacing:.02em; }
+.home-next-text h2 { font-size:26px; font-weight:600; line-height:1.35; }
+.home-overview .home-primary { min-height:40px; padding:0 17px; font-size:14px; }
+.home-overview .home-stats { border:0; border-radius:0; }
+.home-stats strong { font-size:19px; font-weight:550; color:var(--text); }
+.home-section-heading h2 { font-size:19px; font-weight:600; }
+.home-course-list,.home-shortcuts,.home-page .planner-card { border-radius:9px; }
+.home-section { margin-top:26px; }
+@media(max-width:1080px) { .home-overview .home-next { background-size:45% auto; } }
+@media(max-width:600px) { .home-overview .home-next { min-height:184px; padding:18px; } .home-next-text h2 { font-size:21px; } }

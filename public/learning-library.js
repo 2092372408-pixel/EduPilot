@@ -140,12 +140,59 @@ window.OrikiteLibrary = (() => {
     const actions = add(dialog, 'div', '', 'lib-actions');
     button(actions, t('＋ 导入 Skill', '+ Import skill'), create, 'lib-primary');
     button(actions, t('浏览课程库', 'Browse courses'), courses);
-    for (const skill of saved().concat(builtins())) {
+    const personal = saved();
+    for (const [index, skill] of personal.concat(builtins()).entries()) {
       const row = button(dialog, '', () => detail(skill), 'lib-row');
+      const badge = add(row, 'span', skill.path ? ['Aa', '?', '↳', '⌘', '✎'][index - personal.length] : '✦', 'lib-badge');
+      badge.ariaHidden = 'true';
       add(row, 'strong', skill.name);
       add(row, 'small', skill.note || t('本机导入', 'On this device'));
     }
   }
+
+  const entries = [
+    ['社会调查与研究方法', 'Social research methods', '北京大学 · 中文', 'www.icourse163.org/course/PKU-1002531002'],
+    ['西班牙语入门 · 饮食', 'Spanish for beginners · Food and drink', 'OpenLearn · English', 'www.open.edu/openlearn/languages/spanish/beginners-spanish-food-and-drink/content-section-0'],
+    ['人工智能与信息社会', 'AI and society', '北京大学 · 中文', 'www.icourse163.org/course/PKU-1003471009'],
+    ['单变量微积分', 'Single variable calculus', 'MIT OpenCourseWare · English', 'ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/'],
+    ['生物学（第二版）', 'Biology 2e', 'OpenStax · English', 'openstax.org/details/books/biology-2e'],
+    ['经济学原理（第三版）', 'Principles of economics 3e', 'OpenStax · English', 'openstax.org/details/books/principles-economics-3e'],
+    ['计算机科学导论', 'Introduction to computer science', 'Harvard CS50x · English', 'cs50.harvard.edu/x/'],
+    ['数据结构', 'Data structures', '浙江大学 · 中文', 'www.icourse163.org/course/ZJU-93001'],
+  ];
+
+  function shelf(root) {
+    if (!root) return;
+    root.replaceChildren();
+    const head = add(root, 'div', '', 'discover-head');
+    add(head, 'h2', t('探索课程', 'Explore courses'));
+    button(head, t('课程库', 'Course library') + '  →', courses).dataset.coursesOpen = '';
+    const rail = add(root, 'div', '', 'discover-rail');
+    const featured = [
+      [1, '西班牙语入门', 'Beginner Spanish'],
+      [3, '单变量微积分', 'Calculus'],
+      [4, '生物学', 'Biology'],
+      [0, '社会调查方法', 'Social research'],
+    ];
+    for (const [i, zh, en] of featured) {
+      const tile = add(rail, 'a', '');
+      tile.href = 'https://' + entries[i][3];
+      tile.target = '_blank';
+      tile.rel = 'noopener noreferrer';
+      const print = add(tile, 'span', '', 'course-print');
+      print.setAttribute('aria-hidden', 'true');
+      const strokes = Array.from({length: 15}, (_, n) => {
+        if (i === 1) return '<ellipse cx="58" cy="54" rx="37" ry="48" transform="rotate(' + (n * 5 - 36) + ' 90 90)"/>';
+        if (i === 3) return '<path d="M-2 ' + (100-n*3) + ' Q70 -38 110 ' + (102-n*6) + '"/>';
+        if (i === 4) return '<ellipse cx="61" cy="48" rx="50" ry="17" transform="rotate(' + (n*12) + ' 61 48)"/>';
+        return '<circle cx="' + (34+n*3) + '" cy="' + (68-n*3) + '" r="32"/>';
+      });
+      print.innerHTML = '<svg viewBox="0 0 106 94" fill="none" stroke="currentColor" stroke-width="1">' + strokes.join('') + '</svg>';
+      add(tile, 'strong', t(zh, en));
+      add(tile, 'small', (i === 0 ? t('北京大学', 'Peking University') : entries[i][2].split(' · ')[0]) + ' ↗');
+    }
+  }
+
 
   function courses() {
     open(t('课程库', 'Course library'), chat ? library : null);
@@ -154,16 +201,6 @@ window.OrikiteLibrary = (() => {
     filter.type = 'search';
     filter.ariaLabel = filter.placeholder = t('搜索课程、学校或语言', 'Search courses, schools or languages');
     const results = add(dialog, 'div', '');
-    const entries = [
-      ['社会调查与研究方法', 'Social research methods', '北京大学 · 中文', 'www.icourse163.org/course/PKU-1002531002'],
-      ['西班牙语入门 · 饮食', 'Spanish for beginners · Food and drink', 'OpenLearn · English', 'www.open.edu/openlearn/languages/spanish/beginners-spanish-food-and-drink/content-section-0'],
-      ['人工智能与信息社会', 'AI and society', '北京大学 · 中文', 'www.icourse163.org/course/PKU-1003471009'],
-      ['单变量微积分', 'Single variable calculus', 'MIT OpenCourseWare · English', 'ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/'],
-      ['生物学（第二版）', 'Biology 2e', 'OpenStax · English', 'openstax.org/details/books/biology-2e'],
-      ['经济学原理（第三版）', 'Principles of economics 3e', 'OpenStax · English', 'openstax.org/details/books/principles-economics-3e'],
-      ['计算机科学导论', 'Introduction to computer science', 'Harvard CS50x · English', 'cs50.harvard.edu/x/'],
-      ['数据结构', 'Data structures', '浙江大学 · 中文', 'www.icourse163.org/course/ZJU-93001'],
-    ];
     function render() {
       results.replaceChildren();
       for (const [zh, en, source, url] of entries) {
@@ -183,14 +220,11 @@ window.OrikiteLibrary = (() => {
     filter.oninput = render;
     render();
   }
-  document.addEventListener('click', event => {
-    if (event.target.closest('[data-courses-open]')) courses();
-  });
   function bind(config) {
     chat = config;
     document.getElementById('skillPicker').onclick = library;
     document.getElementById('activeSkill').onclick = () => use(null);
     return refresh;
   }
-  return { bind };
+  return { bind, shelf };
 })();

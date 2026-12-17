@@ -318,7 +318,7 @@ window.EduStart = (() => {
       if (login === 'failed') find('introError').textContent = t('登录未完成，请重试或先看看页面。','Sign-in failed. Retry or preview Orikite first.');
       return;
     }
-    if (auth.guestMode && url.searchParams.get('demo') === '1') return;
+    if (auth.guestMode && (config.preview || url.searchParams.get('demo') === '1')) return;
     try { if (localStorage.getItem(storageKey)) return; } catch {}
     if (auth.guestMode) welcome();
     else if (auth.personalModel || (config.localSetup && !config.ready)) model(false);

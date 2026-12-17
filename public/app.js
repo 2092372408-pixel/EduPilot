@@ -1989,8 +1989,7 @@ function renderConversationWelcome() {
     items.splice(0, items.length,
       { label: en ? 'Practice a conversation' : '练习英语会话', prompt: en ? 'Help me practice asking for directions in Spanish, one line at a time.' : '我想练习用英语问路。请扮演路人，每次和我说一句话，等我回答后再纠正。' },
       { label: en ? 'Explain with an example' : '用例子讲解', prompt: en ? 'Explain ' + firstTopic + ' with an example.' : '请用一个生活中的例子讲解「' + firstTopic + '」。' },
-      { label: en ? 'Practice this topic' : '练习这个知识点', href: '/choice.html?kp=' + encodeURIComponent(firstKp.id) },
-      { label: en ? 'View my progress' : '查看学习进度', href: '/report.html' });
+      { label: en ? 'Practice this topic' : '练习这个知识点', href: '/choice.html?kp=' + encodeURIComponent(firstKp.id) });
   }
   if (authInfo.guestMode) {
     const en = eduLanguage() === 'en';

@@ -179,7 +179,7 @@
     $('lessonLibrary').querySelector('strong').textContent = en ? 'My courses' : '我的课件';
     $('lessonLibrary').querySelector('small').textContent = en ? 'Pick up a course you created on your computer' : '查看电脑上创建的课程，接着上次的进度学';
     $('graphLessons').textContent = en ? 'Outline' : '课件结构';
-    document.querySelector('[data-courses-open]').textContent = en ? 'Course library' : '课程库';
+    OrikiteLibrary.shelf(document.querySelector('.discover'));
     $('chatChapterQuickBtn').ariaLabel = en ? 'Chapters' : '大纲';
     $('chatDismiss').setAttribute('aria-label', en ? 'Hide keyboard' : '收起键盘');
     $('chatSendBtn').setAttribute('aria-label', en ? 'Send' : '发送');
@@ -239,6 +239,7 @@
       b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
     });
     document.querySelectorAll('.view').forEach(v => { v.inert = v.dataset.view !== tab; });
+    window.placeOrikiteReport?.();
     const glider = $('tabGlider');
     const activeBtn = document.querySelector(`.bottom-tab-bar [data-tab="${tab}"]`);
     if (glider && activeBtn && activeBtn.offsetWidth) {
@@ -1030,8 +1031,8 @@
       chips[0].dataset.prompt = en ? 'Explain ' + title + ' with an example.' : '请用一个生活中的例子讲解「' + title + '」。';
       chips[1].textContent = en ? 'Practice this topic' : '练习这个知识点';
       chips[1].dataset.prompt = en ? 'Give me a quiz on ' + title + '.' : '出一道针对当前知识点的随堂小测题';
-      chips[2].textContent = en ? 'Summarize key points' : '整理关键知识点';
-      chips[2].dataset.prompt = en ? 'Summarize ' + title : '请梳理「' + title + '」的关键知识点。';
+      chips[2].textContent = en ? 'Practice a conversation' : '练习英语会话';
+      chips[2].dataset.prompt = en ? 'Role-play asking for directions in Spanish with me.' : '我想练习用英语问路。请扮演路人，每次和我说一句话，等我回答后再纠正。';
     }
     const listRes = await Api.request(`/api/courses?lang=${appState.lang}`);
     if (requestSid === appState.sessionId && listRes.ok && Array.isArray(listRes.data?.courses)) appState.coursesList = listRes.data.courses;

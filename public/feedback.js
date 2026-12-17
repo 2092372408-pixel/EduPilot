@@ -32,5 +32,11 @@
   label();
   new MutationObserver(label).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   button.onclick = report;
-  document.body.append(button);
+  function place() {
+    const host = document.querySelector('.view.active .header-actions, .view.active .chat-topbar, .view.active .header-title-row, #view-account.active .view-header, #previewRoot header, .agent-rail .rail-footer');
+    if (host) host.insertBefore(button, host.querySelector('#previewLogin'));
+    else document.body.append(button);
+  }
+  window.placeOrikiteReport = place;
+  place();
 })();
