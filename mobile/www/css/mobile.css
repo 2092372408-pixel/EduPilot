@@ -972,4 +972,9 @@ html[lang=en] .planner-streak-meta{min-width:0}
 .msg-prose { font-size:16px; line-height:1.8; }
 .chat-typing .chat-empty .prompt-chips { display:none; }
 .chat-typing .chat-empty h3 { margin-top:0; }
-@media(max-width:360px) { .composer-left .tool-pill { font-size:12px; padding-inline:5px; } }
+@media(max-width:360px) { #chatWebModeLabel { display:none; } .composer-left .tool-pill { font-size:12px; padding-inline:5px; } }
+
+.chat-edit { border:0; padding:6px 10px; min-height:36px; min-width:48px; background:transparent; color:var(--ink-secondary); font:inherit; font-size:13px; }
+.chat-edit:active, .chat-edit:focus-visible { color:var(--brand); background:var(--brand-soft); border-radius:6px; }
+#parentChat { white-space:nowrap; min-height:34px; }
+#courseDrawerBody [data-drawer-conv] .concept-copy strong { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

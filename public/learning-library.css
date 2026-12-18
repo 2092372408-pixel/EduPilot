@@ -108,7 +108,7 @@ body { -webkit-font-smoothing:antialiased; font-variant-numeric:tabular-nums; }
 #previewRoot header #reportProblem { margin-right:8px; }
 #previewRoot header #reportProblem svg { width:18px; height:18px; }
 :is(.view,#previewRoot) #reportProblem span { display:none; }
-.learning-page:not(.sidebar-collapsed) .rail-footer #reportProblem span { display:inline; }
+.learning-page .rail-footer #reportProblem span { display:none; }
 .rail-footer #reportProblem { width:100%; justify-content:center; }
 :is(.rail-footer, .view, #previewRoot) #reportProblem:hover { background:var(--primary-light,var(--brand-soft)); }
 .view .chat-topbar { grid-template-columns:38px minmax(0,1fr) 36px 36px; gap:6px; }
@@ -117,3 +117,17 @@ body { -webkit-font-smoothing:antialiased; font-variant-numeric:tabular-nums; }
 .view .chat-topbar .course-switcher-pill span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #view-account .view-header.compact { display:flex; flex-direction:row; justify-content:space-between; align-items:center; }
 @media(max-width:460px) { #previewRoot header div span { display:none; } }
+
+.study-library .lib-auto {
+  display:grid; width:100%; grid-template-columns:1fr 40px; gap:4px 16px; align-items:center;
+  padding:14px; margin:4px 0 14px; background:#f3f6fb; text-align:left; color:#172746;
+}
+.lib-auto::after {
+  content:""; grid-column:2; grid-row:1 / 3; width:40px; height:24px; border-radius:14px;
+  background:radial-gradient(circle at 12px 50%,white 8px,transparent 9px) #79869b;
+}
+.lib-auto[aria-checked=true]::after { background:radial-gradient(circle at 28px 50%,white 8px,transparent 9px) #2355be; }
+.study-library button:disabled { opacity:.55; cursor:default; }
+.study-library textarea { font-size:16px; }
+.skill-used { color:var(--text-2,#50647e); display:block; font:500 12px/1.6 system-ui,sans-serif; margin-bottom:5px; }
+#skillPicker { white-space:nowrap; }

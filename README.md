@@ -8,6 +8,8 @@ Formerly EduPilot. Keep using **[edupilot.online](https://edupilot.online/?lang=
 
 **Start with a topic you care about.** Explore the course library, bring your own notes or ask a question. The built-in Python course includes graded practice and a knowledge map.
 
+- Switch between Outline and Chat history in the sidebar. Edit and resend a message to start a branch. Choose Original to return. Branches share course progress. Device-only messages start a fresh chat at the edit. Attachments are not resent.
+- Automatic skill selection is on by default. Turn it off in the Skill library or choose a skill to override it. Only built-in skills are matched automatically.
 - In Chat, open **Skill** to learn step by step, rephrase a concept, test your reasoning, debug a problem or revise your writing. Import Markdown or plain text, review the instructions and choose **Use in this chat**. Tap × above the input to stop.
 - Imported skills stay on this device for your account. The active instructions travel with each question to your chosen model. Skills are text only and pause tools and web search. External courses open on their providers’ sites, where progress stays.
 

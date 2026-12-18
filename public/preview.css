@@ -98,3 +98,11 @@ body.preview-page { margin: 0; --primary:#2458db; --text:#16294c; --text-2:#5467
   #previewRoot .pv-figure { width:20%; background-position:12% center; }
   #previewRoot h2 { font-size:17px; }
 }
+
+@media(min-width:761px) {
+  #previewRoot aside { padding:24px 16px; }
+  #previewRoot aside .pv-brand { margin:0 0 16px; padding:0 12px 22px; border-bottom:1px solid var(--border); }
+  #previewRoot aside nav button { min-height:44px; padding:10px 13px; }
+  #previewRoot aside nav button:last-child { margin-top:16px; position:relative; }
+  #previewRoot aside nav button:last-child::before { content:""; position:absolute; inset:-11px 0 auto; border-top:1px solid var(--border); }
+}

@@ -424,12 +424,27 @@ function conversationHistory(sessionId, opts = {}) {
   }), nextBefore: rows.length > limit ? page[0].id : null };
 }
 
-function conversationTitle(sessionId) {
+// Resolve the exact user turn in this thread. A stale ID must never fall back
+// to a different message with the same text or position.
+function editAnchor(sessionId, turn, messageId) {
+  const { uid } = scopeOf(sessionId);
+  return init().prepare("SELECT id FROM recall_messages WHERE uid=? AND session_id=? AND turn=? AND role='user' AND (? IS NULL OR id=?)")
+    .get(uid, sessionId, turn, messageId, messageId)?.id;
+}
+
+function copyPrefix(sessionId, destination, before) {
+  const { uid } = scopeOf(sessionId);
+  init().prepare(`INSERT INTO recall_messages (session_id,uid,course_id,turn,role,content,created_at,sources_json)
+    SELECT ?,uid,course_id,turn,role,content,created_at,sources_json FROM recall_messages
+    WHERE uid=? AND session_id=? AND id<? ORDER BY id`).run(destination, uid, sessionId, before);
+}
+
+function conversationTitle(sessionId, fromTurn = 0) {
   const d = init();
   if (!d) return '';
   const { uid } = scopeOf(sessionId);
-  return d.prepare("SELECT content FROM recall_messages WHERE uid=? AND session_id=? AND role='user' ORDER BY id LIMIT 1")
-    .get(uid, String(sessionId))?.content.slice(0, 60) || '';
+  return d.prepare("SELECT content FROM recall_messages WHERE uid=? AND session_id=? AND role='user' AND turn>=? ORDER BY id LIMIT 1")
+    .get(uid, String(sessionId), fromTurn)?.content.slice(0, 60) || '';
 }
 
 /** 某用户的历史消息总数（后台/报告用） */
@@ -1270,7 +1285,7 @@ module.exports = {
   // ① core
   getCore, setCore, appendCore, renderCore, listCore,
   // ② recall
-  appendRecall, searchRecall, recallStats, conversationHistory, conversationTitle, rewindRecall,
+  appendRecall, searchRecall, recallStats, conversationHistory, conversationTitle, editAnchor, copyPrefix, rewindRecall,
   // ③ archival
   ingestArchival, searchArchival, listArchival, invalidateArchival, verifyArchival, memoryHistory,
   appendLearningEvent, enqueueDreaming, claimDreamingJob, getDreamingBatch,

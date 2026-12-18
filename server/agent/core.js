@@ -199,10 +199,64 @@ function listConversations(scopeId) {
   getSession(scope);
   return [...sessions.values()].filter(s => learningScopeId(s.id) === scope).map(s => ({
     id: s.id,
-    title: require('../store/memoryStore').conversationTitle(s.id) || (s.messages.find(m => m.role === 'user' && m.content)?.content || '').slice(0, 60),
+    title: memoryEngine.store.conversationTitle(s.id, s.fork?.turn || 0) || (s.fork ? '' : (s.messages.find(m => m.role === 'user' && m.content)?.content || '').slice(0, 60)),
+    ...(s.fork ? { parentId: s.fork.parentId } : {}),
     createdAt: s.createdAt,
     lastAt: s.turnLog?.at(-1)?.at || s.createdAt,
   })).sort((a, b) => (b.lastAt || '').localeCompare(a.lastAt || ''));
+}
+
+// Reconstruct the model window from committed turns only. The conversation DB
+// remains the sole durable history so a graph checkpoint cannot outlive a reset.
+async function forkConversation(parentId, { turn, messageId = null, localOnly = false, generation }) {
+  const { StateGraph, START, END, Annotation } = require('@langchain/langgraph');
+  const store = memoryEngine.store;
+  const invalid = () => {
+    throw Object.assign(new Error(locale.english() ? 'This message changed. Reload the chat.' : '消息已变更，请重新加载对话。'), { status: 409 });
+  };
+  if (!sessions.has(parentId) || !Number.isSafeInteger(turn) || turn < 1 ||
+      (messageId !== null && (!Number.isSafeInteger(messageId) || messageId < 1))) invalid();
+  const parent = getSession(parentId);
+  const state = Annotation.Root({ anchor: Annotation(), messages: Annotation(), id: Annotation() });
+  const graph = new StateGraph(state)
+    .addNode('locate', () => {
+      if (storage.cloud && generation !== parent.scopeGeneration) invalid();
+      const anchor = store.editAnchor(parentId, turn, messageId);
+      if (anchor) return { anchor };
+      // Older cloud turns exist only on this device. Never import client-supplied roles.
+      const oldest = storage.cloud && store.conversationHistory(parentId).messages[0];
+      if (!localOnly || !oldest || turn >= oldest.turn) invalid();
+      return { anchor: null };
+    })
+    .addNode('restore', ({ anchor }) => ({
+      messages: store.conversationHistory(parentId, { before: anchor, limit: MAX_HISTORY }).messages
+        .map(({ role, content, turn, sources }) => ({ role, content, turn, sources })),
+    }))
+    .addNode('branch', ({ anchor, messages }) => {
+      const id = learningScopeId(parentId) + '~' + require('crypto').randomUUID();
+      try {
+        sessionStore.getDb().transaction(() => {
+          if (sessions.get(parentId) !== parent || parent.scopeGeneration !== sessionStore.scopeVersion(parentId).generation) invalid();
+          if (anchor && store.editAnchor(parentId, turn, messageId) !== anchor) invalid();
+          const branch = getSession(id);
+          if (anchor) store.copyPrefix(parentId, id, anchor);
+          branch.messages = messages || [];
+          branch.turnCount = anchor ? turn - 1 : 0;
+          branch.fork = { parentId, turn: branch.turnCount + 1 };
+          sessionStore.saveConversation(branch);
+        })();
+      } catch (error) {
+        sessions.delete(id);
+        throw error;
+      }
+      return { id };
+    })
+    .addEdge(START, 'locate')
+    .addConditionalEdges('locate', ({ anchor }) => anchor ? 'restore' : 'branch')
+    .addEdge('restore', 'branch')
+    .addEdge('branch', END).compile();
+  const { id } = await graph.invoke({ messages: [] });
+  return { id, parentId };
 }
 
 function createConversation(scopeId) {
@@ -2316,7 +2370,7 @@ function getSessionInfo(sessionId) {
     webMode: s.webMode || 'auto',
     createdAt: s.createdAt,
     activityTurns: [...sessions.values()].filter(item => learningScopeId(item.id) === learningScopeId(sessionId))
-      .reduce((total, item) => total + (Number(item.turnCount) || item.turnLog?.length || 0), 0),
+      .reduce((total, item) => total + (Number(item.turnCount) || item.turnLog?.length || 0) - ((item.fork?.turn || 1) - 1), 0),
     messages: s.messages,
     learning: {
       learningLab: s.learning.learningLab ? learningLab.getOverview(s, { lang: locale.english() ? 'en' : 'zh' }) : null,
@@ -2345,7 +2399,7 @@ function getSessionInfo(sessionId) {
 
 module.exports = {
   runLabAction,
-  learningScopeId, listConversations, createConversation, withSessionLock, rewindConversation,
+  learningScopeId, listConversations, createConversation, forkConversation, withSessionLock, rewindConversation,
   run, runStream, getSession, getSessionInfo, listSessions, sessions,
   recognizeIntent, switchCourse, getActiveCourse, removeSession, deleteDynamicCourse, setWebMode,
   // 白盒导出（自动化测试用；不影响既有行为）

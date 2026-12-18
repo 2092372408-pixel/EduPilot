@@ -62,14 +62,32 @@ window.OrikiteLibrary = (() => {
     catch { alert(t('无法保存，请检查本机存储空间。', 'Unable to save. Check local storage.')); return false; }
     return true;
   }
-  function refresh() {
+  function autoKey() { return storageKey() + ':auto'; }
+  function automatic() { return localStorage.getItem(autoKey()) !== 'off'; }
+
+  // Match explicit requests locally. Never send a personal skill without selection.
+  function match(text) {
+    if (!text || /联网|搜索|查资料|出题|测验|错题|学习进度|不要|不用|别帮|\b(search|quiz|progress|don't|do not)\b/i.test(text)) return;
+    const skills = builtins();
+    if (/润色|修改.{0,8}(文章|论文|作文|段落|文案|邮件)|改写|校对|\b(proofread|rewrite|polish|edit my)\b/i.test(text)) return skills[4];
+    if (/排错|调试|报错|排查|哪里出错|为什么.{0,12}(运行不了|出错)|\b(debug|troubleshoot|traceback|fix (this|my) (error|code|bug))\b/i.test(text)) return skills[3];
+    if (/追问|质疑|反驳|挑战我的|检验.{0,6}(推理|论证|假设)|\b(challenge|critique|question|test) my (argument|reasoning|assumptions|idea)\b/i.test(text)) return skills[2];
+    if (/没(听|看)?懂|不理解|换[种个]?(说法|讲法|例子)|通俗|说人话|讲简单|再解释|举个例子|举个生活中的例子|\b(simplify|explain (it |this )?(again|like|more simply)|i don.t understand)\b/i.test(text)) return skills[1];
+    if (/从(零|头|基础)|一步一步|分步教|循序渐进|带我学|入门教程|我想学|帮我学|教我|学习路线|\b(teach me|step by step|from scratch|i want to learn|beginner.s guide)\b/i.test(text)) return skills[0];
+  }
+
+  function refresh(text) {
     if (active?.session !== chat.session() || active?.user !== chat.user()) active = null;
     const chip = document.getElementById('activeSkill');
     chip.hidden = !active;
     chip.textContent = active ? active.name + '  ×' : '';
     chip.ariaLabel = t('停用 Skill ', 'Turn off skill ') + (active?.name || '');
     document.getElementById(chat.mobile ? 'chatWebModeBtn' : 'webToggle').hidden = !!active;
-    return active && { name: active.name, instructions: active.instructions };
+    const auto = automatic() && !active;
+    const picker = document.getElementById('skillPicker');
+    picker.textContent = auto ? t('Skill · 自动', 'Skill · Auto') : 'Skill';
+    const chosen = active || (auto && match(text));
+    return chosen ? { name: chosen.name, instructions: chosen.instructions, auto: !active } : undefined;
   }
   function use(skill, prompt) {
     active = skill && { ...skill, user: chat.user(), session: chat.session() };
@@ -137,6 +155,17 @@ window.OrikiteLibrary = (() => {
   }
   function library() {
     open(t('Skill 库', 'Skill library'));
+    const mode = button(dialog, '', () => {
+      const enable = !automatic();
+      localStorage.setItem(autoKey(), enable ? 'on' : 'off');
+      mode.setAttribute('aria-checked', String(enable));
+      refresh();
+    }, 'lib-auto');
+    mode.setAttribute('role', 'switch');
+    mode.setAttribute('aria-checked', String(automatic()));
+    add(mode, 'strong', t('自动选择 Skill', 'Choose a skill automatically'));
+    add(mode, 'small', t('仅匹配内置 Skill，优先使用你的手动选择。', 'Match each question to a built-in skill. Your selection takes priority. Imported skills are manual only.'));
+    if (active) button(dialog, t('停用当前选择 · ', 'Clear selection · ') + active.name, () => { active = null; refresh(); library(); });
     const actions = add(dialog, 'div', '', 'lib-actions');
     button(actions, t('＋ 导入 Skill', '+ Import skill'), create, 'lib-primary');
     button(actions, t('浏览课程库', 'Browse courses'), courses);
@@ -226,5 +255,36 @@ window.OrikiteLibrary = (() => {
     document.getElementById('activeSkill').onclick = () => use(null);
     return refresh;
   }
-  return { bind, shelf };
+  function editNote(localOnly) {
+    return localOnly
+      ? t('这条消息仅存本机。重发将从这里开始新对话，原对话保留。', 'Device-only message. Your edit starts a new chat without earlier context. The original stays available.')
+      : t('重发将从这里创建分支，原对话保留。', 'Resend in a new branch. The original chat is kept.');
+  }
+
+  function editMessage(message, localOnly, resend) {
+    open(t('编辑消息', 'Edit message'));
+    const input = add(dialog, 'textarea', '');
+    input.value = message.content;
+    input.ariaLabel = t('消息内容', 'Message');
+    input.rows = 5;
+    add(dialog, 'p', editNote(localOnly));
+    const error = add(dialog, 'div', '', 'lib-error');
+    error.role = 'alert';
+    const actions = add(dialog, 'div', '', 'lib-actions');
+    const cancel = button(actions, t('取消', 'Cancel'), () => dialog.close());
+    const submit = button(actions, t('重新发送', 'Resend'), async () => {
+      if (!input.value.trim()) return;
+      submit.disabled = cancel.disabled = input.disabled = true;
+      try {
+        await resend(input.value.trim());
+        dialog.close();
+      } catch (e) {
+        error.textContent = e.message;
+        submit.disabled = cancel.disabled = input.disabled = false;
+      }
+    }, 'lib-primary');
+    input.oninput = () => { submit.disabled = !input.value.trim(); };
+    input.focus();
+  }
+  return { bind, shelf, editNote, editMessage };
 })();

@@ -115,9 +115,14 @@
         </div>
 
         <div class="sidebar-content">
+          <button id="outlineTab" type="button" aria-controls="chapterList" aria-pressed="true">课程大纲</button>
           <div class="chapter-list" id="chapterList"></div>
+          <details id="conversationHistory" class="conversation-history">
+            <summary><span data-ui="历史对话">历史对话</span><span id="conversationCount"></span></summary>
+            <nav id="conversationList" class="conversation-list" aria-label="历史对话" data-ui-aria-label="历史对话"></nav>
+          </details>
           <details id="railToolsFold" class="rail-tools-fold">
-            <summary><span data-ui="更多工具">更多工具</span><span class="rail-fold-hint" data-ui="进度 · 历史 · 错题">进度 · 历史 · 错题</span></summary>
+            <summary><span data-ui="更多工具">更多工具</span><span class="rail-fold-hint" id="toolsHint">进度与错题</span></summary>
             <div class="rail-tools-body">
               <details class="course-progress" id="courseProgress"><summary data-ui="学习进度">学习进度</summary>
                 <div class="overall" id="overallBox">
@@ -133,13 +138,6 @@
                     <small id="overallSub" data-ui="挑一个知识点，我陪你一步步来">挑一个知识点，我陪你一步步来</small>
                     <small id="overallCounts"></small>
                   </div>
-                </div>
-              </details>
-              <details id="conversationHistory" class="conversation-history">
-                <summary><span data-ui="历史对话">历史对话</span><span id="conversationCount" class="conversation-count"></span></summary>
-                <div class="conversation-history-body">
-                  <p class="conversation-memory-note" data-ui="对话按课程分别保存；学习进度归属本课，长期记忆在所有课程间共享。">对话按课程分别保存；学习进度归属本课，长期记忆在所有课程间共享。</p>
-                  <nav id="conversationList" class="conversation-list" aria-label="历史对话" data-ui-aria-label="历史对话"></nav>
                 </div>
               </details>
               <button id="mistakeEntry" class="review-entry mistake-entry" type="button" title="错题本" data-ui-title="错题本">
@@ -226,6 +224,7 @@
           <span id="nowLabel" data-ui="选择一门课程开始">选择一门课程开始</span>
         </div>
         <div class="chat-head-right">
+          <button type="button" id="parentChat" class="btn-ghost" hidden></button>
           <select id="chatSessionPicker" hidden aria-label="切换对话"></select>
           <button type="button" id="chatTopicPractice" class="btn-ghost" hidden>随堂练习</button>
         </div>
@@ -786,7 +785,7 @@
 <script src="/onboarding.js?v=5"></script>
 <script src="/course-manager.js"></script>
 <script src="/learning-library.js"></script>
-<script src="/app.js?v=55"></script>
+<script src="/app.js?v=251"></script>
 <script src="/app-navigation.js?v=6"></script>
 
 </body>

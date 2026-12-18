@@ -611,10 +611,12 @@ function addMessage(role, content, { typing = false, attachments = [], messageId
       files.innerHTML = attachments.map((file) => `<span class="message-attachment">📎 ${escapeHtml(file.name || file.original_name || ui('附件'))}</span>`).join('');
       bubble.prepend(files);
     }
-    if (role === 'user') {
+    if (role === 'user' && !authInfo.guestMode) {
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'msg-edit-btn';
+      editBtn.hidden = !turn;
+      editBtn.disabled = !turn;
       editBtn.title = ui('编辑此消息并从此处重发');
       editBtn.setAttribute('aria-label', ui('编辑此消息并从此处重发'));
       editBtn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="/icons.svg#edit"></use></svg>';
@@ -667,7 +669,13 @@ function startEditUserMessage(wrap, bubble) {
   actions.className = 'msg-inline-actions';
   const note = document.createElement('span');
   note.className = 'msg-inline-note';
-  note.textContent = ui('重发将从本条起重新生成后续对话');
+  const sessionId = SESSION_ID;
+  const turn = Number(wrap.dataset.turn);
+  const localOnly = turn < cloudHistoryStart;
+  const en = eduLanguage() === 'en';
+  note.textContent = OrikiteLibrary.editNote(localOnly);
+  if (bubble.querySelector('.message-attachment')) note.textContent += en ? ' Attachments are not resent.' : ' 不会重发附件。';
+  ta.ariaLabel = en ? 'Edit message' : '编辑消息';
   const btns = document.createElement('div');
   btns.className = 'msg-inline-btns';
   const cancelBtn = document.createElement('button');
@@ -690,49 +698,48 @@ function startEditUserMessage(wrap, bubble) {
   cancelBtn.addEventListener('click', closeEditor);
 
   const commitEdit = async () => {
+    if (resendBtn.disabled || sending || switchingLock || courseMutationBusy || sessionId !== SESSION_ID) return;
+    if (!modelReady || EduStart.needsKey()) return openLlmCard();
     const nextText = ta.value.trim();
     if (!nextText) {
       flashStatus(ui('消息内容不能为空'));
       ta.focus();
       return;
     }
-    const allUsers = [...$('messages').querySelectorAll('.msg.user')];
-    const userMessageIndex = allUsers.indexOf(wrap);
-    resendBtn.disabled = true;
-    cancelBtn.disabled = true;
+    const skill = currentSkill(webOn ? '' : nextText);
+    resendBtn.disabled = cancelBtn.disabled = ta.disabled = true;
+    switchingLock = true;
+    updateBusyUI();
     try {
-      await api(`/api/session/${encodeURIComponent(SESSION_ID)}/rewind`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messageId: wrap.dataset.messageId ? Number(wrap.dataset.messageId) : undefined,
-          turn: wrap.dataset.turn ? Number(wrap.dataset.turn) : undefined,
-          userMessageIndex: userMessageIndex >= 0 ? userMessageIndex : undefined,
-          originalContent: rawText,
-        }),
+      const fork = { messageId: Number(wrap.dataset.messageId) || null, turn, localOnly, generation: chatGeneration };
+      const created = await api('/api/conversations', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId, fork }),
       });
-      if (authInfo.cloudStoragePolicy.historyLimit && wrap.dataset.messageId) {
-        const page = await api('/api/session/' + encodeURIComponent(SESSION_ID) + '/history');
-        await window.EduDeviceHistory(location.origin, SESSION_ID, page, page.messages[0]?.id ?? Number(wrap.dataset.messageId));
-      }
-      // 移除该条及之后所有消息节点与交互卡，再以新内容重发
-      let cur = wrap;
-      while (cur) {
-        const next = cur.nextSibling;
-        cur.remove();
-        cur = next;
-      }
-      await sendMessage(nextText);
+      if (SESSION_ID !== sessionId || created.parentId !== sessionId) throw new Error(en ? 'Reload chat' : '请刷新对话');
+      switchingLock = false;
+      const draft = $('input').value;
+      const files = pendingFiles;
+      await selectConversation(created.id);
+      if (SESSION_ID !== created.id) return;
+      $('railToolsFold').open = false;
+      $('conversationHistory').open = true;
+      $('input').value = draft;
+      resizeInput();
+      pendingFiles = files;
+      renderPendingFiles();
+      await sendMessage(nextText, undefined, { skill });
     } catch (err) {
-      resendBtn.disabled = false;
-      cancelBtn.disabled = false;
+      switchingLock = false;
+      resendBtn.disabled = cancelBtn.disabled = ta.disabled = false;
+      updateBusyUI();
       flashStatus(ui('编辑重发失败：') + (err.message || ui('未知错误')));
     }
   };
 
   resendBtn.addEventListener('click', commitEdit);
   ta.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { e.preventDefault(); closeEditor(); }
+    if (e.key === 'Escape' && !cancelBtn.disabled) { e.preventDefault(); closeEditor(); }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commitEdit(); }
   });
   ta.focus();
@@ -1628,7 +1635,7 @@ function addReplyReport(bubble) {
   bubble.append(report);
 }
 
-async function sendMessage(text, context) {
+async function sendMessage(text, context, edit) {
   text = (text || $('input').value).trim();
   if (sending || switchingLock || courseMutationBusy || !courseData) return;
   if (authInfo.guestMode) {
@@ -1648,14 +1655,16 @@ async function sendMessage(text, context) {
   // 空消息：给明确反馈，而不是"点了没反应"（原实现直接 return）
   if (!text && !pendingFiles.length) { flashStatus(ui("请先输入内容或添加附件，再点发送")); return; }
   if (window.EduNavigation) await window.EduNavigation.navigate('/');
-  if (pendingFiles.length && authInfo.cloudStoragePolicy.allowAttachments === false) {
+  if (!edit && pendingFiles.length && authInfo.cloudStoragePolicy.allowAttachments === false) {
     flashStatus(ui('请在桌面本地模式使用附件'));
     return;
   }
-  const skill = context ? undefined : currentSkill();
-  const filesToUpload = pendingFiles.slice();
-  $('input').value = '';
-  resizeInput();
+  const skill = context ? undefined : edit ? edit.skill : currentSkill(webOn || pendingFiles.length ? '' : text);
+  const filesToUpload = edit ? [] : pendingFiles.slice();
+  if (!edit) {
+    $('input').value = '';
+    resizeInput();
+  }
   sending = true;
   updateBusyUI();
   closeSidebar();
@@ -1683,6 +1692,12 @@ async function sendMessage(text, context) {
     }
     const userBubble = addMessage('user', text, { attachments: uploaded });
     const userWrap = userBubble.closest('.msg');
+    if (skill?.auto) {
+      const label = document.createElement('small');
+      label.className = 'skill-used';
+      label.textContent = (eduLanguage() === 'en' ? 'Auto · ' : '自动 · ') + skill.name;
+      userBubble.prepend(label);
+    }
     typingBubble = addMessage('bot', '', { typing: true });
     msgWrap = typingBubble.closest('.msg');
     workSteps = createWorkSteps(typingBubble);
@@ -1754,7 +1769,10 @@ async function sendMessage(text, context) {
     fullReply = finalData.reply || fullReply;
     if (authInfo.cloudStoragePolicy.historyLimit) {
       await api('/api/session/' + encodeURIComponent(requestSessionId) + '/history')
-        .then(page => window.EduDeviceHistory(location.origin, requestSessionId, page)).catch(() => {});
+        .then(page => {
+          if (requestSessionId === SESSION_ID) rememberChatWindow(page);
+          return window.EduDeviceHistory(location.origin, requestSessionId, page);
+        }).catch(() => {});
     }
     msgWrap.classList.remove('typing');
     typingBubble.innerHTML = renderMarkdown(fullReply || ui("（没有收到回复，请重试）"));
@@ -1772,7 +1790,11 @@ async function sendMessage(text, context) {
 
     // 更新进度与当前知识点（内部 Agent 状态不再展示给用户，仅更新侧栏与调试）
     if (finalData) {
-      if (userWrap && finalData.userTurn) userWrap.dataset.turn = String(finalData.userTurn);
+      if (userWrap && finalData.userTurn) {
+        userWrap.dataset.turn = String(finalData.userTurn);
+        const edit = userWrap.querySelector('.msg-edit-btn');
+        if (edit) edit.disabled = edit.hidden = false;
+      }
       if (finalData.progress) renderOverallStats(finalData.progress);
       if (finalData.currentKp) highlightKp(finalData.currentKp.kpId);
     }
@@ -2042,6 +2064,11 @@ async function refreshSidebarProgress(sessionId = SESSION_ID) {
 
 /** 回显本课程会话的历史消息（若存在）；返回 true 表示有历史 */
 let historyPage = null;
+let chatGeneration, cloudHistoryStart;
+function rememberChatWindow(page) {
+  chatGeneration = page?.generation;
+  cloudHistoryStart = chatGeneration ? page.messages[0]?.turn || 0 : 0;
+}
 async function loadSessionHistory() {
   if (authInfo.guestMode) return false;
   const sessionId = SESSION_ID;
@@ -2054,6 +2081,7 @@ async function loadSessionHistory() {
     if (!res.ok) return false;
     const info = await res.json();
     if (sessionId !== SESSION_ID) return false;
+    rememberChatWindow(page);
     const history = page?.generation ? await window.EduDeviceHistory(location.origin, sessionId, page) : page?.messages;
     if (sessionId !== SESSION_ID) return false;
     const msgs = (history?.length ? history : info.messages || []).filter((m) => m && m.content);
@@ -2144,10 +2172,16 @@ async function loadConversations() {
   list.replaceChildren();
   const conversations = data.conversations || [];
   const en = eduLanguage() === 'en';
+  const parent = conversations.find(item => item.id === sessionId)?.parentId;
+  const back = $('parentChat');
+  back.hidden = !parent || !conversations.some(item => item.id === parent);
+  back.textContent = en ? '↩ Original' : '↩ 原对话';
+  back.onclick = () => selectConversation(parent);
+  const prefix = item => item.parentId ? (en ? 'Branch · ' : '分支 · ') : '';
   const picker = $('chatSessionPicker');
   picker.hidden = conversations.length < 2;
   picker.setAttribute('aria-label', en ? 'Switch conversation' : '切换对话');
-  picker.replaceChildren(...conversations.map(item => new Option(item.title || (en ? 'New chat' : '新对话'), item.id)));
+  picker.replaceChildren(...conversations.map(item => new Option(prefix(item) + (item.title || (en ? 'New chat' : '新对话')), item.id)));
   picker.value = sessionId;
   $('chatTopicPractice').hidden = isDynamicCourse;
   $('chatTopicPractice').textContent = en ? 'Practice' : '随堂练习';
@@ -2161,12 +2195,13 @@ async function loadConversations() {
     button.disabled = sending || switchingLock || !courseData;
     const title = document.createElement('span');
     title.className = 'conversation-title';
-    title.textContent = item.title || `${ui('新对话')} ${createdOrder.findIndex(row => row.id === item.id) + 1}`;
+    title.textContent = prefix(item) + (item.title || `${ui('新对话')} ${createdOrder.findIndex(row => row.id === item.id) + 1}`);
+    button.title = title.textContent;
     const meta = document.createElement('span');
     meta.className = 'conversation-meta';
     const time = document.createElement('time');
     time.dateTime = item.lastAt || item.createdAt;
-    time.textContent = new Date(time.dateTime).toLocaleString();
+    time.textContent = new Date(time.dateTime).toLocaleString(en ? 'en' : 'zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     meta.appendChild(time);
     if (item.id === sessionId) {
       button.setAttribute('aria-current', 'true');
@@ -2177,7 +2212,10 @@ async function loadConversations() {
     }
     button.appendChild(title);
     button.appendChild(meta);
-    button.addEventListener('click', () => selectConversation(item.id));
+    button.addEventListener('click', async () => {
+      await selectConversation(item.id);
+      if (window.EduNavigation) await window.EduNavigation.navigate('/');
+    });
     list.appendChild(button);
   }
 }
@@ -2893,10 +2931,21 @@ async function init() {
 /* ---------- 事件绑定 ---------- */
 initWebToggle();
 $('newConversationBtn').addEventListener('click', newConversation);
+$('outlineTab').textContent = eduLanguage() === 'en' ? 'Outline' : '课程大纲';
+$('toolsHint').textContent = eduLanguage() === 'en' ? 'Progress & mistakes' : '进度与错题';
+$('outlineTab').onclick = () => {
+  $('railToolsFold').open = false;
+  $('conversationHistory').open = false;
+};
+$('conversationHistory').querySelector('summary').onclick = event => {
+  if ($('railToolsFold').open && $('conversationHistory').open) event.preventDefault();
+  $('railToolsFold').open = false;
+};
 const historyOpenKey = `eduowl_history_open:${UID}`;
 $('conversationHistory').open = localStorage.getItem(historyOpenKey) === 'open';
 $('conversationHistory').addEventListener('toggle', () => {
   const open = $('conversationHistory').open;
+  $('outlineTab').setAttribute('aria-pressed', String(!open));
   localStorage.setItem(historyOpenKey, open ? 'open' : 'closed');
   if (open) loadConversations().catch(() => {});
 });

@@ -1496,7 +1496,8 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       const body = await readBody(req);
       const scopeId = String(body.sessionId || 'default');
       if (!requireScopeAccess(res, authInfo, scopeId)) return;
-      const result = await agent.withSessionLock(scopeId, () => agent.createConversation(scopeId));
+      const result = await agent.withSessionLock(scopeId, () => body.fork
+        ? agent.forkConversation(scopeId, body.fork) : agent.createConversation(scopeId));
       sendJSON(res, 201, result);
       return;
     }

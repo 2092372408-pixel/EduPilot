@@ -1038,7 +1038,39 @@
     if (requestSid === appState.sessionId && listRes.ok && Array.isArray(listRes.data?.courses)) appState.coursesList = listRes.data.courses;
   }
 
-  let earlierCursor;
+  let earlierCursor, chatGeneration, cloudHistoryStart;
+  function rememberChatWindow(page) {
+    chatGeneration = page.generation;
+    cloudHistoryStart = chatGeneration ? page.messages[0]?.turn || 0 : 0;
+  }
+
+  function editChatMessage(message) {
+    if (appState.streaming) return;
+    if (EduStart.needsKey()) return EduStart.model();
+    const sessionId = appState.sessionId;
+    const localOnly = message.turn < cloudHistoryStart;
+    const fork = { messageId: message.id, turn: message.turn, localOnly, generation: chatGeneration };
+    $('chatInput').blur();
+    OrikiteLibrary.editMessage(message, localOnly, async text => {
+      const en = appState.lang === 'en';
+      if (appState.streaming || sessionId !== appState.sessionId) throw new Error(en ? 'Reopen the chat' : '请重新打开对话');
+      const skill = currentSkill(appState.webMode === 'on' ? '' : text);
+      const res = await Api.request('/api/conversations', { method: 'POST', body: { sessionId, fork } });
+      if (!res.ok || res.data?.parentId !== sessionId || sessionId !== appState.sessionId) {
+        throw new Error(res.data?.error || (en ? 'Reload this chat' : '请刷新对话'));
+      }
+      appState.sessionId = res.data.id;
+      await loadChatContext();
+      if (appState.sessionId === res.data.id) sendChatMessage(text, skill);
+    });
+  }
+
+  $('parentChat').onclick = () => {
+    const parent = appState.conversations.find(c => c.id === appState.sessionId)?.parentId;
+    if (!parent || appState.streaming) return;
+    appState.sessionId = parent;
+    loadChatContext();
+  };
   $('earlierChat').onclick = async function () {
     const sid = appState.sessionId, cursor = earlierCursor;
     if (!cursor || appState.streaming) return;
@@ -1076,13 +1108,17 @@
       const messages = await window.EduDeviceHistory(Api.getState().serverUrl, sid, histRes.data);
       if (sid !== appState.sessionId) return;
       earlierCursor = histRes.data.nextBefore;
-      appState.chatMessages = messages.map((m) => ({ role: m.role, content: m.content }));
+      rememberChatWindow(histRes.data);
+      appState.chatMessages = messages;
     }
     renderChatMessages();
   }
 
   function renderChatMessages() {
     currentSkill();
+    const parent = appState.conversations.find(c => c.id === appState.sessionId)?.parentId;
+    $('parentChat').hidden = !parent || !appState.conversations.some(c => c.id === parent);
+    $('parentChat').textContent = appState.lang === 'en' ? '↩ Original' : '↩ 原对话';
     if (!appState.chatMessages.length) earlierCursor = null;
     $('earlierChat').hidden = !earlierCursor;
     $('earlierChat').textContent = appState.lang === 'en' ? 'Load earlier messages' : '加载更早的消息';
@@ -1103,7 +1139,21 @@
         const bubble = document.createElement('div');
         bubble.className = 'msg-bubble';
         bubble.textContent = m.content;
+        if (m.autoSkill) {
+          const label = document.createElement('small');
+          label.className = 'skill-used';
+          label.textContent = (appState.lang === 'en' ? 'Auto · ' : '自动 · ') + m.autoSkill;
+          bubble.prepend(label);
+        }
         row.appendChild(bubble);
+        if (m.turn) {
+          const edit = document.createElement('button');
+          edit.type = 'button';
+          edit.className = 'chat-edit';
+          edit.textContent = appState.lang === 'en' ? 'Edit' : '编辑';
+          edit.onclick = () => editChatMessage(m);
+          row.appendChild(edit);
+        }
       } else {
         const card = document.createElement('div');
         card.className = 'msg-bubble';
@@ -1155,7 +1205,7 @@
     $('chatWebModeLabel').textContent = labels[appState.webMode] || labels.auto;
   }
 
-  async function sendChatMessage(overrideText) {
+  async function sendChatMessage(overrideText, editedSkill) {
     if (appState.streaming) return;
     const text = (overrideText != null ? overrideText : $('chatInput').value).trim();
     if (!text) return;
@@ -1175,7 +1225,9 @@
       $('chatInput').value = '';
       $('chatInput').style.height = 'auto';
     }
-    appState.chatMessages.push({ role: 'user', content: text });
+    const skill = editedSkill || currentSkill(appState.webMode === 'on' ? '' : text);
+    const userMsg = { role: 'user', content: text, autoSkill: skill?.auto ? skill.name : null };
+    appState.chatMessages.push(userMsg);
     const assistantMsg = { role: 'assistant', content: '' };
     appState.chatMessages.push(assistantMsg);
     renderChatMessages();
@@ -1184,7 +1236,6 @@
     appState.streaming = true;
     $('chatSendBtn').disabled = true;
     try {
-      const skill = currentSkill();
       await Api.streamChat({
         sessionId: appState.sessionId,
         message: text,
@@ -1196,6 +1247,7 @@
           assistantMsg.content += data.text;
           renderChatMessages();
         } else if (ev === 'done' && data?.reply) {
+          userMsg.turn = data.userTurn;
           assistantMsg.content = data.reply;
           renderChatMessages();
         } else if (ev === 'error') {
@@ -1209,10 +1261,20 @@
     } finally {
       if (appState.auth?.cloudStoragePolicy?.historyLimit) {
         await Api.request('/api/session/' + encodeURIComponent(sid) + '/history')
-          .then(r => window.EduDeviceHistory(Api.getState().serverUrl, sid, r.data)).catch(() => {});
+          .then(r => {
+            if (!r.ok) return;
+            if (sid === appState.sessionId) rememberChatWindow(r.data);
+            return window.EduDeviceHistory(Api.getState().serverUrl, sid, r.data);
+          }).catch(() => {});
       }
       appState.streaming = false;
       $('chatSendBtn').disabled = false;
+      const thread = appState.conversations.find(item => item.id === sid);
+      if (thread && userMsg.turn) {
+        if (!thread.title) thread.title = text.slice(0, 60);
+        thread.lastAt = new Date().toISOString();
+        appState.conversations = [thread, ...appState.conversations.filter(item => item !== thread)];
+      }
     }
   }
 
@@ -1249,7 +1311,7 @@
     const htmlConvs = appState.conversations.map((cv) => `
       <button class="concept-row" type="button" data-drawer-conv="${esc(cv.id || cv.sessionId)}">
         <div class="concept-copy">
-          <strong>${esc(cv.title || '新对话')}</strong>
+          <strong>${esc((cv.parentId ? (appState.lang === 'en' ? 'Branch · ' : '分支 · ') : '') + (cv.title || (appState.lang === 'en' ? 'New chat' : '新对话')))}</strong>
           <small>${esc(cv.lastAt ? new Date(cv.lastAt).toLocaleString() : '')}</small>
         </div>
       </button>`).join('');
@@ -2147,6 +2209,9 @@
     $('chatSendBtn').addEventListener('click', () => sendChatMessage());
     // The software keyboard can shrink the visual viewport without resizing the page.
     const input = $('chatInput'), stream = $('chatMessages'), viewport = window.visualViewport;
+    stream.addEventListener('mousedown', event => {
+      if (document.activeElement === input && event.target.closest('button')) event.preventDefault();
+    });
     let restHeight = window.innerHeight, keyboardSeen = false, pinned = true;
     const rememberScroll = () => { pinned = stream.scrollHeight - stream.clientHeight - stream.scrollTop < 48; };
     function sizeChat() {
@@ -2672,7 +2737,7 @@
     });
 
     $('rowAbout')?.addEventListener('click', () => {
-      showToast('Orikite v2.5.0 · 跨端同步智能学习向导');
+      showToast('Orikite v2.5.1 · 跨端同步智能学习向导');
     });
 
     window.addEventListener('edupilot-mobile-prefs-synced', (e) => {
