@@ -191,8 +191,7 @@ function buildAgentSystemPrompt(agentCfg, agentTools, opts = {}) {
   const cardWillRender = !!opts.cardWillRender; // 本轮题目已由互动答题卡渲染
   // 动态课（user-* 上传素材）：courseInfo 提供真实课程结构，走自由问答
   const courseInfo = opts.courseInfo || null;
-  const enBuiltin = english ? require('../data/course_en').course : null;
-  const activeBuiltin = enBuiltin || course;
+  const activeBuiltin = require('../data/course').getBuiltin(opts.courseId || course.id, english ? 'en' : 'zh') || course;
   const cTitle = (courseInfo && courseInfo.title) || activeBuiltin.title;
   const cDesc = (courseInfo && courseInfo.description) || activeBuiltin.description;
   const kpList = courseInfo
@@ -309,7 +308,7 @@ function buildAgentSystemPrompt(agentCfg, agentTools, opts = {}) {
       `- When asking the student to submit a multiple-choice or coding answer, call present_practice(kind=choice/coding/both) using only the course question bank; never print quiz questions or options in prose.`,
       `- Follow stage gating strictly: Preview (optional check) -> Learn -> Lesson Quiz (all correct) -> Review -> Review Test (all correct) -> Mastered. Do not reveal internal tool names, percentages, or technical implementation details.`,
       `- Never fabricate tool failures or system outages. Ground textbook answers in retrieved excerpts only; state clearly when evidence is insufficient.`,
-      ...(offTopicSubject ? [`- Off-topic subject ("${offTopicSubject}"): state in one sentence that it is outside this Python course and immediately guide back to the lesson; do NOT answer it or call course/web tools.`] : []),
+      ...(offTopicSubject ? [`- Off-topic subject ("${offTopicSubject}"): state in one sentence that it is outside the current course and immediately guide back to the lesson; do NOT answer it or call course/web tools.`] : []),
       ...(Object.keys(agentTools || {}).includes('conversation_search')
         ? [`- Use conversation_search when the student asks about earlier conversation turns beyond the active window.`]
         : []),

@@ -343,7 +343,7 @@
     $('kgNodeSummary').textContent = node.summary || tr('noSummary');
     $('kgKeyPoints').replaceChildren(...node.keyPoints.map(p => element('li', '', p)));
     if (state.guestMode) $('kgLearnLink').textContent = lang() === 'en' ? 'Practice this topic' : '练习此知识点';
-    if (state.graph.localNotes && !state.guestMode && node.courseId === 'python-intro') {
+    if (!state.guestMode && !node.courseId.startsWith('user-') && (state.graph.localNotes || !node.practiceHref)) {
       node.practiceHref = '/choice.html?' + new URLSearchParams({ course: node.courseId, kp: node.kpId });
       $('kgPracticeLink').textContent = lang() === 'en' ? 'Practice questions' : '选择题练习';
     }

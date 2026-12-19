@@ -55,6 +55,19 @@ function loadKB(courseId = 'python-intro') {
   const meta = registry.getDynamicCourse(courseId);
   const version = meta?.indexVersion || null;
   if (cache.has(courseId) && cache.get(courseId).version === version) return cache.get(courseId);
+  // The authored lesson is the source of truth for both reading and retrieval.
+  if (courseId !== 'python-intro' && require('../data/course').getBuiltin(courseId)) {
+    const { getBuiltin, getAllKnowledgePoints } = require('../data/course');
+    const chunks = ['zh', 'en'].flatMap(lang => getAllKnowledgePoints(courseId, lang).map(({kp, chapter}) => ({
+      chunkId: courseId + '-' + lang + '-' + kp.id, docId: getBuiltin(courseId, lang).title,
+      chapter: chapter.title, section: kp.title, kpId: kp.id,
+      content: [kp.title, kp.summary, ...kp.keyPoints, kp.example, ...kp.pitfalls].join('\n')
+    })));
+    const kb = { version, index: null, chunks, vectors: null, statistics: statistics(chunks),
+      byId: new Map(chunks.map(c => [c.chunkId, c])) };
+    cache.set(courseId, kb);
+    return kb;
+  }
   const directory = courseFiles(courseId, meta).chunks;
   if (!fs.existsSync(path.join(directory, 'chunks.json'))) { cache.delete(courseId); return null; }
   const chunks = JSON.parse(fs.readFileSync(path.join(directory, 'chunks.json'), 'utf8'));

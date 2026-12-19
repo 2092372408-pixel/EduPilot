@@ -75,7 +75,7 @@ window.EduStart = (() => {
       <div class="intro-or">${t('或', 'or')}</div>
       <button class="intro-primary" id="introGuest">${t('先看看页面', 'Preview Orikite')}</button>
       ${options.playDemo ? `<button type="button" class="intro-text" id="introDemo">${t('▶ 观看操作演示 · 48 秒','▶ Watch the 48-second demo')}</button>` : ''}
-      <p class="intro-note">${t('访客仅可浏览示例页面。登录后可练习、提问和保存进度。', 'Read-only preview. Sign in to practice, ask questions or save progress.')}</p>
+      <p class="intro-note">${t('免登录体验内置课程和练习。登录后可保存新作答，AI 对话需自备 API Key。', 'Try lessons and quizzes as a guest. Sign in to save new answers. AI chat requires your own API key.')}</p>
       <div class="intro-info"><a href="${options.nativeLogin ? options.origin : ''}/privacy.html" target="_blank" rel="noopener noreferrer">${t('隐私政策','Privacy')}</a>
       <a href="${options.nativeLogin ? options.origin : ''}/terms.html" target="_blank" rel="noopener noreferrer">${t('服务条款','Terms')}</a></div>`);
     find('introGuest').onclick = finish;
@@ -318,7 +318,7 @@ window.EduStart = (() => {
       if (login === 'failed') find('introError').textContent = t('登录未完成，请重试或先看看页面。','Sign-in failed. Retry or preview Orikite first.');
       return;
     }
-    if (auth.guestMode && (config.preview || url.searchParams.get('demo') === '1')) return;
+    if (url.searchParams.get('lesson') || (auth.guestMode && (config.preview || url.searchParams.get('demo') === '1'))) return;
     try { if (localStorage.getItem(storageKey)) return; } catch {}
     if (auth.guestMode) welcome();
     else if (auth.personalModel || (config.localSetup && !config.ready)) model(false);

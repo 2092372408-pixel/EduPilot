@@ -2,38 +2,54 @@
 
 # Orikite
 
+**Turn a stack of lecture notes into a course.** Import a PDF or slide deck on your computer, work through it chapter by chapter and pick up on your phone. Ask an AI tutor when you get stuck, or start with a built-in lesson.
+
+**[Open the web app](https://edupilot.online/?lang=en) · [Watch the 48-second demo](https://edupilot.online/edupilot-en.mp4?v=3) · [Download for Windows / macOS](https://github.com/2092372408-pixel/Orikite/releases/latest) · [Send feedback](https://github.com/2092372408-pixel/Orikite/issues/new?template=learning_feedback.yml)**
+
+[![Turn notes into a course, practice, review your progress and resume on mobile](docs/demos/learning-journey-en.gif)](https://edupilot.online/edupilot-en.mp4?v=3)
+
+## Try your first lesson
+
+1. Pick a course card, read a worked example and select **Try the quiz**. Every answer comes with an explanation. Built-in lessons and quizzes need no API key.
+2. Open **Your trial** to see your results and revisit mistakes. Guest results disappear on reload. Sign in with Google or Microsoft to save new answers to your account.
+3. Connect your own model key when you want AI tutoring. Orikite has no subscription fee. Your provider may charge for key verification and model requests.
+
+| Built-in course | What you will practice | Lessons / questions |
+| --- | --- | --- |
+| Python Intro | Trace variables, decisions and loops | 7 / 15 |
+| Beginner Spanish | Introduce yourself, order at a café and ask for the bill | 6 / 12 |
+| Single-variable calculus | Use a moving car to explore rates, tangents and displacement | 6 / 12 |
+| Biology | Follow carbon into a plant and energy through a food chain | 6 / 12 |
+| Social research methods | Spot sampling bias, rewrite leading questions and check response rates | 6 / 12 |
+
+The five-course bilingual library and guest quizzes are new in this branch. They require a web deployment and are absent from the v2.5.1 installers. Orikite authored the four new short courses. External university and publisher links are further reading.
+
+> Want to study your own notes? On your computer, open **My courses → Choose files**. Review the sections and choose **Create and sync**. Finish the first section, then open **My courses** on your phone. The next section is ready there.
+
+<details>
+<summary>Sign-in, device sync and chat tips</summary>
+
 Formerly EduPilot. Keep using **[edupilot.online](https://edupilot.online/?lang=en)** and your original sign-in method to access your courses and progress.
 
-**[Download for Windows / macOS](https://github.com/2092372408-pixel/Orikite/releases/latest) · [Desktop setup (中文)](docs/桌面启动与退出说明.md)**
+**Skip AI setup or connect a provider.** Choose *This device only* or *Encrypted cloud* before verifying your key. You can return to **Manage API keys** from your profile. The quick tour is skippable and can be replayed.
 
-**Start with a topic you care about.** Explore the course library, bring your own notes or ask a question. The built-in Python course includes graded practice and a knowledge map.
+**Switch devices.** Sign in with the same provider and account. Microsoft and Google accounts stay separate even if they share an email address.
 
 - Switch between Outline and Chat history in the sidebar. Edit and resend a message to start a branch. Choose Original to return. Branches share course progress. Device-only messages start a fresh chat at the edit. Attachments are not resent.
 - Automatic skill selection is on by default. Turn it off in the Skill library or choose a skill to override it. Only built-in skills are matched automatically.
 - In Chat, open **Skill** to learn step by step, rephrase a concept, test your reasoning, debug a problem or revise your writing. Import Markdown or plain text, review the instructions and choose **Use in this chat**. Tap × above the input to stop.
 - Imported skills stay on this device for your account. The active instructions travel with each question to your chosen model. Skills are text only and pause tools and web search. External courses open on their providers’ sites, where progress stays.
 
-**[Open on desktop](https://edupilot.online/?lang=en)　·　[Open on mobile](https://edupilot.online/mobile/?lang=en)**
+[Mobile web](https://edupilot.online/mobile/?lang=en) · [Desktop setup (中文)](docs/桌面启动与退出说明.md)
 
-Orikite is free to use in your browser. No installation or Orikite subscription is required. **AI tutoring is optional.** Bring your own API key to chat. Your provider may charge for key verification and AI requests.
+</details>
 
-**[Play the 48-second demo with music and captions](https://edupilot.online/edupilot-en.mp4?v=3) · [中文版](https://edupilot.online/edupilot-zh.mp4?v=3)**
-
-[![Turn notes into a course, practice, review your progress and resume on mobile](docs/demos/learning-journey-en.gif)](https://edupilot.online/edupilot-en.mp4?v=3)
+## A look inside
 
 <p align="center">
   <a href="https://edupilot.online/?lang=en"><img src="docs/screenshots/web/desktop-home-en.png" width="76%" alt="Desktop Web with the current course, next topic and study calendar"></a>
   <a href="https://edupilot.online/mobile/?lang=en"><img src="docs/screenshots/web/phone-home-en.png" width="21.85%" alt="Mobile Web with Resume practice and My courses"></a>
 </p>
-
-## Try your first lesson
-
-1. **Sign in with Microsoft or Google.** Your first sign-in creates a learner account. To look around first, open the read-only preview. Practice and saved progress require sign-in.
-2. **Skip AI setup or connect a provider.** Choose *This device only* or *Encrypted cloud* before verifying your key. You can return to **Manage API keys** from your profile. The quick tour is skippable and can be replayed.
-3. **Try Python Intro.** Open Practice, answer a question and read the explanation. Use the concept map to find a prerequisite or the report to decide what to review next.
-4. **Switch devices.** Sign in with the same provider and account. Microsoft and Google accounts stay separate even if they share an email address.
-
-> Want to study your own notes? On your computer, open **My courses → Choose files**. Review the sections and choose **Create and sync**. Finish the first section, then open **My courses** on your phone. The next section is ready there.
 
 ### Desktop Web · [edupilot.online](https://edupilot.online/?lang=en)
 
@@ -112,6 +128,17 @@ This guide describes the hosted service. The desktop app can also run locally. L
 | Deployment | Docker on AWS EC2, with separate access controls for administration |
 
 See [Contributing](CONTRIBUTING.md), [Security](SECURITY.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+### Run from source
+
+Install Node.js 22 or later and Python 3. From the repository root, run the following commands.
+
+```sh
+npm ci
+npm start
+```
+
+Open [the local app](http://127.0.0.1:8787/) and pick a course on Home. Local mode keeps progress on this computer. See [Contributing](CONTRIBUTING.md) and the [Roadmap](ROADMAP.md).
 
 ## Copyright and citation
 

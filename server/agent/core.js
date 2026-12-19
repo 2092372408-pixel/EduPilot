@@ -14,7 +14,7 @@
  * 生产环境应把 session 持久化到 Redis / 数据库，这里用内存 Map 便于学习。
  */
 
-const { course, findKnowledgePoint, getAllKnowledgePoints } = require('../data/course');
+const { course, getBuiltin, findKnowledgePoint, getAllKnowledgePoints } = require('../data/course');
 const courseRegistry = require('../kb/course-registry');
 const { createLearningState, PHASES, PHASE_LABEL, computeMastery, overallProgress, emptyProgress, registerQuizResult, upgradeLearningState, nextGate, isMastered, completeQuiz, ensureRecordIds, removeQuizHistory } = require('./state');
 const { estimateMastery, weaknessScore } = require('./mastery'); // 掌握度估计（个性化用，不参与门禁）
@@ -131,7 +131,7 @@ function parseSessionCourseKey(sessionId) {
   const at = String(sessionId || '').lastIndexOf('@');
   if (at < 1) return course.id; // 兼容旧会话
   const key = sessionId.slice(at + 1).split('~')[0];
-  if (key === course.id) return key;
+  if (getBuiltin(key)) return key;
   if (courseRegistry.isDynamicCourseId(key) && courseRegistry.getDynamicCourse(key)) return key;
   return course.id; // 未知课程 key → 回退内置
 }
@@ -142,7 +142,7 @@ function getSession(sessionId) {
     throw Object.assign(new Error('无效的学习会话'), { code: 'invalid_session', status: 400 });
   }
   const encodedCourse = sessionId.includes('@') ? sessionId.slice(sessionId.lastIndexOf('@') + 1).split('~')[0] : null;
-  if (encodedCourse && encodedCourse !== course.id && !courseRegistry.getDynamicCourse(encodedCourse)) {
+  if (encodedCourse && !getBuiltin(encodedCourse) && !courseRegistry.getDynamicCourse(encodedCourse)) {
     throw Object.assign(new Error('课程已删除或不存在，请返回课程列表。'), { code: 'course_deleted', status: 410 });
   }
   if (sessions.has(sessionId) && courseRegistry.isCourseDeleted?.(sessions.get(sessionId).activeCourseId)) {
@@ -268,7 +268,7 @@ function createConversation(scopeId) {
 
 /** 按课程构建学习状态：内置课 = 完整知识点状态机；动态课 = 节级状态机（章/节 = 可学单元） */
 function buildLearningForCourse(courseKey) {
-  if (courseKey === course.id) return createLearningState(course);
+  if (getBuiltin(courseKey)) return createLearningState(getBuiltin(courseKey));
   const dyn = courseRegistry.getDynamicCourse(courseKey);
   if (!dyn) return createLearningState(course);
   return createLearningState(courseRegistry.dynamicCourseView(dyn));
@@ -277,7 +277,7 @@ function buildLearningForCourse(courseKey) {
 /** 存量会话升级：补齐动态课学习单元，并迁移掌握证据；保留对话与真实作答记录 */
 function ensureLearningUpgraded(session) {
   if (!session) return;
-  const dynamic = !!session.activeCourseId && session.activeCourseId !== course.id;
+  const dynamic = !!session.activeCourseId && !getBuiltin(session.activeCourseId);
   let changed = false;
   if (!session.learning || (dynamic && !Object.keys(session.learning.kps || {}).length)) {
     session.learning = buildLearningForCourse(session.activeCourseId);
@@ -300,9 +300,7 @@ function ensureKpsInSync(session) {
   if (!learning || !learning.kps) return false;
   let view = null;
   try {
-    view = session.activeCourseId === course.id
-      ? course
-      : (courseRegistry.getDynamicCourse(session.activeCourseId)
+    view = getBuiltin(session.activeCourseId) || (courseRegistry.getDynamicCourse(session.activeCourseId)
         ? courseRegistry.dynamicCourseView(courseRegistry.getDynamicCourse(session.activeCourseId))
         : null);
   } catch (_) { view = null; }
@@ -380,14 +378,14 @@ async function deleteDynamicCourse(courseId) {
 function switchCourse(sessionId, courseId) {
   const session = getSession(sessionId);
   const target = String(courseId || '');
-  if (target !== course.id && !courseRegistry.isDynamicCourseId(target)) {
+  if (!getBuiltin(target) && !courseRegistry.isDynamicCourseId(target)) {
     return { ok: false, error: `课程不存在: ${target}` };
   }
   const dynamic = courseRegistry.isDynamicCourseId(target) ? courseRegistry.getDynamicCourse(target) : null;
   if (courseRegistry.isDynamicCourseId(target) && !dynamic) {
     return { ok: false, error: `课程不存在: ${target}` };
   }
-  if (session.activeCourseId === target) return { ok: true, courseId: target, title: dynamic ? dynamic.title : course.title, dynamic: !!dynamic };
+  if (session.activeCourseId === target) return { ok: true, courseId: target, title: dynamic ? dynamic.title : getBuiltin(target).title, dynamic: !!dynamic };
   if (String(sessionId).includes('@') || String(sessionId).includes('~')) return { ok: false, error: '请切换到目标课程的对话' };
 
   // 保留每门课自己的进度，兼容旧会话中仅有的内置课程备份。
@@ -401,14 +399,14 @@ function switchCourse(sessionId, courseId) {
   session.activeCourseId = target;
   sessionStore.save(session);
   logger.info('course_switch', `[${sessionId}] 切换到课程 ${target}`);
-  return { ok: true, courseId: target, title: dynamic ? dynamic.title : course.title, dynamic: !!dynamic };
+  return { ok: true, courseId: target, title: dynamic ? dynamic.title : getBuiltin(target).title, dynamic: !!dynamic };
 }
 
 /** 会话当前绑定的课程元信息（前端课程头展示） */
 function getActiveCourse(sessionId) {
   const session = getSession(sessionId);
   const cid = session.activeCourseId || course.id;
-  if (cid === course.id) return { course, dynamic: false };
+  if (getBuiltin(cid)) return { course: getBuiltin(cid), dynamic: false };
   const dyn = courseRegistry.getDynamicCourse(cid);
   if (!dyn) { session.activeCourseId = course.id; return { course, dynamic: false }; }
   // 视图与学习状态机的 kp key 同源（registry.dynamicCourseView）→ 前端 learning.kps[kp.id] 直接命中
@@ -417,7 +415,7 @@ function getActiveCourse(sessionId) {
 
 /** 动态课程视图（与学习状态机同源）；课程不存在/为内置课时返回 null */
 function dynamicViewOf(cid) {
-  if (!cid || cid === course.id) return null;
+  if (!cid || getBuiltin(cid)) return null;
   const dyn = courseRegistry.getDynamicCourse(cid);
   return dyn ? courseRegistry.dynamicCourseView(dyn) : null;
 }
@@ -438,7 +436,7 @@ function dynamicViewOf(cid) {
 function verifyChoiceAnswer(kpId, question, userAnswer, courseId = course.id) {
   const dynamic = courseRegistry.isDynamicCourseId(courseId);
   if (!dynamic) question = locale.canonicalQuestion(question);
-  const questions = dynamic ? require('../kb/quiz-gen').cachedQuiz(courseId, kpId)?.questions : findKnowledgePoint(kpId)?.kp.quiz;
+  const questions = dynamic ? require('../kb/quiz-gen').cachedQuiz(courseId, kpId)?.questions : findKnowledgePoint(kpId, courseId)?.kp.quiz;
   if (!Array.isArray(questions)) return null;
   const norm = (s) => String(s || '').replace(/[\s`"'，。！？、,.:;：；]/g, '').toLowerCase();
   const nq = norm(question);
@@ -457,7 +455,7 @@ function verifyChoiceAnswer(kpId, question, userAnswer, courseId = course.id) {
 
 function recordPracticeAnswer(sessionId, p = {}, grade = null) {
   const session = getSession(sessionId);
-  const isDynamic = session.activeCourseId !== course.id;
+  const isDynamic = !getBuiltin(session.activeCourseId);
   // 素材课（user-*）现已具备由 quiz-gen 生成的题库、也会下发练习卡片，
   // 因此同样允许落库——否则卡片显示"答对"但进度/报告/错题本里什么都没有（静默丢数据）。
   const kpId = String(p.kpId || '');
@@ -556,12 +554,12 @@ async function listMistakes(sessionId) {
   ensureLearningUpgraded(session); // 存量会话惰性升级：旧记录也要能进错题本
   const learning = session.learning || {};
   const cid = session.activeCourseId || course.id;
-  const dynamic = cid !== course.id;
+  const dynamic = !getBuiltin(cid);
   // 旧记录的 id 补齐后就落库：否则每次列表都重新生成，前端拿到的 id 一刷新就失效，删不掉
   if (ensureRecordIds(learning)) sessionStore.save(session);
   const courseTitle = dynamic
     ? ((courseRegistry.getDynamicCourse(cid) || {}).title || cid)
-    : course.title;
+    : getBuiltin(cid).title;
   const out = [];
   for (const [kpId, rec] of Object.entries(learning.kps || {})) {
     const wrong = require('../../public/report-util').mistakeGroups(rec.quizHistory);
@@ -625,7 +623,7 @@ function deleteMistakes(sessionId, ids) {
  */
 async function markDynamicLearning(session, toolCalls, opts = {}) {
   const cid = session && session.activeCourseId;
-  if (!cid || cid === course.id) return;
+  if (!cid || getBuiltin(cid)) return;
   const dyn = courseRegistry.getDynamicCourse(cid);
   const learning = session.learning;
   if (!dyn || !learning || !learning.kps) return;
@@ -732,7 +730,13 @@ function matchDynamicKp(text, courseId) {
   return best;
 }
 /** 从用户消息中匹配知识点（按标题关键词；内置课专用） */
-function matchKnowledgePoint(text) {
+function matchKnowledgePoint(text, id = course.id) {
+  if (id !== course.id) {
+    const matches = ['zh','en'].flatMap(lang => getAllKnowledgePoints(id, lang))
+      .filter(item => String(text).toLowerCase().includes(item.kp.title.toLowerCase()))
+      .sort((a, b) => b.kp.title.length - a.kp.title.length);
+    return matches.length ? findKnowledgePoint(matches[0].kp.id, id) : null;
+  }
   const englishTopics = [
     [/\b(variables?|assignments?)\b/i, 'kp1'], [/\b(data types?|types?)\b/i, 'kp2'],
     [/\b(conditions?|conditionals?|elif|if\s*(?:\/\s*else|statements?)|else\s+clauses?)\b/i, 'kp3'], [/\b(loops?|(?:for|while)\s+(?:loops?|statements?))\b/i, 'kp4'],
@@ -779,7 +783,7 @@ function recognizeIntent(text, learning, opts = {}) {
       return 'chat';
     }
     const matched = courseRegistry.isDynamicCourseId(opts.courseId)
-      ? matchDynamicKp(text, opts.courseId) : matchKnowledgePoint(text);
+      ? matchDynamicKp(text, opts.courseId) : matchKnowledgePoint(text, opts.courseId);
     const followup = /^(?:我(?:想|要)?|请|帮我)?\s*(?:开始学(?:习)?|学习|讲解|教教我|教一下|讲讲|讲一下|说说|解释|深入|展开|不(?:太|大|怎么)?懂|不会)(?:一下|这个|这里|这部分|它|了)?[。！!？?\s]*$|^(?:(?:i\s+)?(?:want to\s+)?(?:learn|understand)|(?:please\s+)?(?:explain|teach)(?:\s+(?:me|this|that|it))?|i (?:don't|do not) understand)[.!?\s]*$/i.test(text.trim());
     // 联网词表使用二元分词，“光合作用”也会命中“作用”，不能拿它判定学习意图。
     const tokens = new Set(scopeEngine.tokenize(text));
@@ -992,7 +996,7 @@ async function buildOfficialQuizCard(session) {
   const rest = quiz.questions.slice(idx);
   if (!rest.length) return null; // 已答完：交给下面的"按薄弱点出题"决定要不要再来一轮
   const cid = session.activeCourseId || course.id;
-  const dynamic = cid !== course.id;
+  const dynamic = !getBuiltin(cid);
   let title = quiz.title || (dynamic ? dynamicKpTitle(cid, quiz.kpId) : quiz.kpId);
   if (!dynamic) {
     const found = findKnowledgePoint(quiz.kpId);
@@ -1019,11 +1023,11 @@ async function buildOfficialQuizCard(session) {
 /** 错题本「重练这题」：只重建这一道题（replay，不推进正式测验） */
 async function buildReplayCard(session, ctx) {
   const kpId = String(ctx.kpId || '');
-  const question = String(session.activeCourseId === course.id ? locale.canonicalQuestion(ctx.question || '') : ctx.question || '');
+  const question = String(getBuiltin(session.activeCourseId) ? locale.canonicalQuestion(ctx.question || '') : ctx.question || '');
   const rec = (session.learning || {}).kps && session.learning.kps[kpId];
   if (!rec || !question) return null;
   const cid = session.activeCourseId || course.id;
-  const dynamic = cid !== course.id;
+  const dynamic = !getBuiltin(cid);
   let title = dynamic ? dynamicKpTitle(cid, kpId) : kpId;
   let bank = [];
   if (dynamic) {
@@ -1098,7 +1102,7 @@ async function buildPracticePayload(session, intent, opts = {}) {
   }
 
   const cid = session.activeCourseId || course.id;
-  const dynamic = cid !== course.id;
+  const dynamic = !getBuiltin(cid);
   const learning = session.learning || {};
   const targets = practiceTargets(session, opts.matched);
   if (!targets.length) return null;
@@ -1165,7 +1169,7 @@ async function presentPractice(session, input = {}, preparedCard = null) {
   if (!card) {
     if (session._presentedPractice) return { error: '本轮已有互动答题卡，请先完成卡片中的练习' };
     const cid = session.activeCourseId || course.id;
-    const dynamic = cid !== course.id;
+    const dynamic = !getBuiltin(cid);
     const problem = input.problemId ? codingProblems.getProblem(input.problemId) : null;
     if (input.problemId && (!problem || dynamic || (input.kpId && input.kpId !== problem.kpId))) {
       return { error: '该编程题不属于当前课程或知识点' };
@@ -1436,24 +1440,24 @@ async function ensureQuizPrepared(learning, turn, intent, matched, ctx) {
  * run() 与 runStream() 共用；真实 LLM（ReAct）模式不经过这里。
  * @returns {{targetKpId, kp, chapter, toolResult}}
  */
-async function orchestrateMock(learning, turn, intent, userMessage, matched, curKpId) {
+async function orchestrateMock(learning, turn, intent, userMessage, matched, curKpId, courseId = course.id) {
   let targetKpId = matched ? matched.kp.id : curKpId;
   if (intent === 'course_overview' || intent === 'progress') targetKpId = null;
   let kp = null, chapter = null, toolResult = null;
 
   if (intent === 'preview') {
-    if (!targetKpId) targetKpId = (getAllKnowledgePoints().find(({ kp: k }) => learning.kps[k.id].phase === PHASES.NOT_STARTED) || {}).kp?.id || curKpId;
+    if (!targetKpId) targetKpId = (getAllKnowledgePoints(courseId).find(({ kp: k }) => learning.kps[k.id].phase === PHASES.NOT_STARTED) || {}).kp?.id || curKpId;
     if (targetKpId) {
       const before = learning.kps[targetKpId].phase;
-      const tr = await invokeCoreTool('update_progress', { action: 'preview', kpId: targetKpId }, { learning });
+      const tr = await invokeCoreTool('update_progress', { action: 'preview', kpId: targetKpId }, { learning, courseId });
       turn.toolCalls.push({ name: 'update_progress', input: { action: 'preview', kpId: targetKpId }, output: tr });
       if (before !== tr.phase) turn.phaseChanged.push({ kpId: targetKpId, from: before, to: tr.phase });
     }
   } else if (intent === 'learn') {
-    if (!targetKpId) targetKpId = (getAllKnowledgePoints().find(({ kp: k }) => learning.kps[k.id].phase === PHASES.NOT_STARTED || learning.kps[k.id].phase === PHASES.PREVIEW) || {}).kp?.id || null;
+    if (!targetKpId) targetKpId = (getAllKnowledgePoints(courseId).find(({ kp: k }) => learning.kps[k.id].phase === PHASES.NOT_STARTED || learning.kps[k.id].phase === PHASES.PREVIEW) || {}).kp?.id || null;
     if (targetKpId) {
       const before = learning.kps[targetKpId].phase;
-      const tr = await invokeCoreTool('update_progress', { action: 'learn', kpId: targetKpId }, { learning });
+      const tr = await invokeCoreTool('update_progress', { action: 'learn', kpId: targetKpId }, { learning, courseId });
       turn.toolCalls.push({ name: 'update_progress', input: { action: 'learn', kpId: targetKpId }, output: tr });
       if (before !== tr.phase) turn.phaseChanged.push({ kpId: targetKpId, from: before, to: tr.phase });
     }
@@ -1461,12 +1465,12 @@ async function orchestrateMock(learning, turn, intent, userMessage, matched, cur
     // 选点顺序：明确匹配 → 进行中的点 → 任意已开始的点 → 首个未掌握点（fallbackKpId）。
     // 最后一步很关键：新学生直接说"做题"时若选不出点，会掉进 fallback 回复"没太理解你的意思"
     // （真实 LLM 模式由 ensureQuizPrepared→fallbackKpId 兜底，mock 模式此前缺这一步）。
-    if (!targetKpId) targetKpId = (getAllKnowledgePoints().find(({ kp: k }) => learning.kps[k.id].phase !== PHASES.NOT_STARTED) || {}).kp?.id || null;
+    if (!targetKpId) targetKpId = (getAllKnowledgePoints(courseId).find(({ kp: k }) => learning.kps[k.id].phase !== PHASES.NOT_STARTED) || {}).kp?.id || null;
     if (!targetKpId) targetKpId = fallbackKpId(learning);
     if (targetKpId) {
       const mode = intent === 'review_quiz' ? 'review' : /预习|\bpreview\b/i.test(userMessage) ? 'preview' : 'learn';
       const before = learning.kps[targetKpId].phase;
-      const tr = await invokeCoreTool('update_progress', { action: intent === 'review_quiz' ? 'review' : 'learn', kpId: targetKpId }, { learning });
+      const tr = await invokeCoreTool('update_progress', { action: intent === 'review_quiz' ? 'review' : 'learn', kpId: targetKpId }, { learning, courseId });
       turn.toolCalls.push({ name: 'update_progress', input: { action: tr.action, kpId: targetKpId }, output: tr });
       if (before !== tr.phase) turn.phaseChanged.push({ kpId: targetKpId, from: before, to: tr.phase });
       const restart = mode === 'learn' && isExplicitLearnRetake(userMessage);
@@ -1480,16 +1484,16 @@ async function orchestrateMock(learning, turn, intent, userMessage, matched, cur
     const beforePhase = learning.kps[quiz.kpId].phase;
     toolResult = await invokeCoreTool('check_answer',
       { kpId: quiz.kpId, question: q.q, userAnswer: userMessage.trim() },
-      { learning }
+      { learning, courseId }
     );
     turn.toolCalls.push({ name: 'check_answer', input: { question: q.q, userAnswer: userMessage.trim() }, output: toolResult });
     const afterPhase = learning.kps[quiz.kpId].phase;
     if (afterPhase !== beforePhase) turn.phaseChanged.push({ kpId: quiz.kpId, from: beforePhase, to: afterPhase });
   } else if (intent === 'review') {
-    if (!targetKpId) targetKpId = (getAllKnowledgePoints().find(({ kp: k }) => learning.kps[k.id].phase === PHASES.LEARNING) || {}).kp?.id || curKpId;
+    if (!targetKpId) targetKpId = (getAllKnowledgePoints(courseId).find(({ kp: k }) => learning.kps[k.id].phase === PHASES.LEARNING) || {}).kp?.id || curKpId;
     if (targetKpId) {
       const before = learning.kps[targetKpId].phase;
-      const tr = await invokeCoreTool('update_progress', { action: 'review', kpId: targetKpId }, { learning });
+      const tr = await invokeCoreTool('update_progress', { action: 'review', kpId: targetKpId }, { learning, courseId });
       turn.toolCalls.push({ name: 'update_progress', input: { action: 'review', kpId: targetKpId }, output: tr });
       if (before !== tr.phase) turn.phaseChanged.push({ kpId: targetKpId, from: before, to: tr.phase });
     }
@@ -1505,7 +1509,7 @@ async function orchestrateMock(learning, turn, intent, userMessage, matched, cur
   if (gatedCall && !turn.gate) {
     const gateKpId = gatedCall.output.kpId || targetKpId;
     const g = (learning.kps[gateKpId] && nextGate(learning.kps[gateKpId])) || { need: gatedCall.output.need, label: gatedCall.output.label };
-    const pre = await invokeCoreTool('generate_quiz', { kpId: gateKpId, mode: g.need }, { learning });
+    const pre = await invokeCoreTool('generate_quiz', { kpId: gateKpId, mode: g.need }, { learning, courseId });
     turn.toolCalls.push({ name: 'generate_quiz', input: { kpId: gateKpId, mode: g.need }, output: pre });
     turn.gate = { kpId: gateKpId, need: g.need, label: g.label || gatedCall.output.label, message: gatedCall.output.message, quiz: pre };
     toolResult = pre;
@@ -1734,7 +1738,7 @@ async function runInner(sessionId, userMessage, { onTool, webMode, context, atta
   const learning = session.learning;
   const learningBeforeReply = structuredClone(learning);
   const courseId = session.activeCourseId || course.id;
-  const isDynamicCourse = courseId !== course.id; // 动态课：自由问答模式
+  const isDynamicCourse = !getBuiltin(courseId); // 动态课：自由问答模式
   const turn = {
     intent: null,
     userMessage,
@@ -1801,7 +1805,7 @@ async function runInner(sessionId, userMessage, { onTool, webMode, context, atta
   //   Mock 模式：规则编排（代码显式按意图调用工具，稳定、省 token）
   //   真实 LLM：ReAct 自主调用（模型自己决定调哪个工具，见 llm.reactLoop）
   // 动态课无内置知识点 → 禁用关键词匹配（防止误映射到 python-intro 的 kp）
-  const matched = isDynamicCourse ? matchDynamicKp(userMessage, session.activeCourseId) : matchKnowledgePoint(userMessage);
+  const matched = isDynamicCourse ? matchDynamicKp(userMessage, session.activeCourseId) : matchKnowledgePoint(userMessage, courseId);
   const curKpId = learning.currentKpId;
   const isMock = llm.detectMode() === 'mock';
   let targetKpId = matched ? matched.kp.id : curKpId;
@@ -1809,7 +1813,7 @@ async function runInner(sessionId, userMessage, { onTool, webMode, context, atta
 
   let kp = null, chapter = null, toolResult = null;
   if (!skill && isMock && !isDynamicCourse) {
-    ({ targetKpId, kp, chapter, toolResult } = await orchestrateMock(learning, turn, intent, userMessage, matched, curKpId));
+    ({ targetKpId, kp, chapter, toolResult } = await orchestrateMock(learning, turn, intent, userMessage, matched, curKpId, courseId));
   }
 
   // 真实模式兜底（内置课与素材课共用）：学习上下文 + 测验建立 + 判分完成 + 联网 + 只读查询
@@ -1946,7 +1950,7 @@ async function runInner(sessionId, userMessage, { onTool, webMode, context, atta
     const view = dynamicViewOf(session.activeCourseId);
     turn.progress = view ? overallProgress(learning, view) : emptyProgress();
   } else {
-    turn.progress = overallProgress(learning, course);
+    turn.progress = overallProgress(learning, getBuiltin(courseId));
   }
   session.turnLog.push({
     ...sourceMeta,
@@ -2017,7 +2021,7 @@ async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep,
   const learning = session.learning;
   const learningBeforeReply = structuredClone(learning);
   const courseId = session.activeCourseId || course.id;
-  const isDynamicCourse = courseId !== course.id; // 动态课：自由问答模式
+  const isDynamicCourse = !getBuiltin(courseId); // 动态课：自由问答模式
   const turn = {
     intent: null,
     userMessage,
@@ -2079,7 +2083,7 @@ async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep,
 
   // ---- 2. 工具执行（Mock 编排；真实 LLM 交给 ReAct） ----
   if (onStep) onStep({ id: 'resources', label: '准备相关学习资料' });
-  const matched = isDynamicCourse ? matchDynamicKp(userMessage, session.activeCourseId) : matchKnowledgePoint(userMessage);
+  const matched = isDynamicCourse ? matchDynamicKp(userMessage, session.activeCourseId) : matchKnowledgePoint(userMessage, courseId);
   const curKpId = learning.currentKpId;
   const isMock = llm.detectMode() === 'mock';
   let targetKpId = matched ? matched.kp.id : curKpId;
@@ -2087,7 +2091,7 @@ async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep,
 
   let kp = null, chapter = null, toolResult = null;
   if (!skill && isMock && !isDynamicCourse) {
-    ({ targetKpId, kp, chapter, toolResult } = await orchestrateMock(learning, turn, intent, userMessage, matched, curKpId));
+    ({ targetKpId, kp, chapter, toolResult } = await orchestrateMock(learning, turn, intent, userMessage, matched, curKpId, courseId));
   }
 
   // 真实模式兜底：① 学习类意图确保 currentKpId/阶段建立；② 出题意图确保测验建立；
@@ -2233,7 +2237,7 @@ async function runStreamInner(sessionId, userMessage, { onTool, onDelta, onStep,
     const view = dynamicViewOf(session.activeCourseId);
     turn.progress = view ? overallProgress(learning, view) : emptyProgress();
   } else {
-    turn.progress = overallProgress(learning, course);
+    turn.progress = overallProgress(learning, getBuiltin(courseId));
   }
   session.turnLog.push({
     ...sourceMeta,

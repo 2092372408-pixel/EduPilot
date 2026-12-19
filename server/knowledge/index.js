@@ -122,7 +122,7 @@ function python(payload, signal) {
 function assertAvailable(courseIds, assertCurrent) {
   assertCurrent?.();
   for (const id of courseIds) {
-    if (id !== 'python-intro' && !registry.getDynamicCourse(id)) throw problem('course_not_found', 409);
+    if (!require('../data/course').getBuiltin(id) && !registry.getDynamicCourse(id)) throw problem('course_not_found', 409);
   }
 }
 

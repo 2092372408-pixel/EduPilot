@@ -190,24 +190,28 @@ window.OrikiteLibrary = (() => {
     ['数据结构', 'Data structures', '浙江大学 · 中文', 'www.icourse163.org/course/ZJU-93001'],
   ];
 
+  const featured = [
+    [1, 'spanish-intro', '西班牙语入门', 'Beginner Spanish'],
+    [3, 'calculus-intro', '单变量微积分', 'Calculus'],
+    [4, 'biology-intro', '生物学', 'Biology'],
+    [0, 'survey-intro', '社会调查方法', 'Social research'],
+    [2, 'python-intro', 'Python 编程入门', 'Python basics']
+  ];
+  function study(id) {
+    if (dialog.open) dialog.close();
+    window.OrikiteStudy.open(id);
+  }
   function shelf(root) {
     if (!root) return;
+    window.OrikiteStudy.preload();
     root.replaceChildren();
     const head = add(root, 'div', '', 'discover-head');
-    add(head, 'h2', t('探索课程', 'Explore courses'));
+    add(head, 'h2', t('内置课程', 'Built-in courses'));
     button(head, t('课程库', 'Course library') + '  →', courses).dataset.coursesOpen = '';
     const rail = add(root, 'div', '', 'discover-rail');
-    const featured = [
-      [1, '西班牙语入门', 'Beginner Spanish'],
-      [3, '单变量微积分', 'Calculus'],
-      [4, '生物学', 'Biology'],
-      [0, '社会调查方法', 'Social research'],
-    ];
-    for (const [i, zh, en] of featured) {
-      const tile = add(rail, 'a', '');
-      tile.href = 'https://' + entries[i][3];
-      tile.target = '_blank';
-      tile.rel = 'noopener noreferrer';
+    for (const [i, id, zh, en] of featured) {
+      const tile = button(rail, '', () => study(id), 'course-tile');
+      tile.dataset.course = id;
       const print = add(tile, 'span', '', 'course-print');
       print.setAttribute('aria-hidden', 'true');
       const strokes = Array.from({length: 15}, (_, n) => {
@@ -218,22 +222,32 @@ window.OrikiteLibrary = (() => {
       });
       print.innerHTML = '<svg viewBox="0 0 106 94" fill="none" stroke="currentColor" stroke-width="1">' + strokes.join('') + '</svg>';
       add(tile, 'strong', t(zh, en));
-      add(tile, 'small', (i === 0 ? t('北京大学', 'Peking University') : entries[i][2].split(' · ')[0]) + ' ↗');
+      add(tile, 'small', i === 2 ? t('7 节 · 开始学习 →','7 lessons · Start →') : t('6 节 · 开始学习 →','6 lessons · Start →'));
     }
   }
 
 
   function courses() {
     open(t('课程库', 'Course library'), chat ? library : null);
-    add(dialog, 'p', t('在原站学习，部分课程需注册或等待开课。外站进度不会同步到 Orikite。', 'Study on the provider’s site. Enrollment and availability vary. External progress stays there.'));
+    add(dialog, 'p', t('内置课程包含讲义、随堂练习和解析，学习无需 API Key。','Read the lessons and check your answers without an API key.'));
     const filter = add(dialog, 'input', '');
     filter.type = 'search';
     filter.ariaLabel = filter.placeholder = t('搜索课程、学校或语言', 'Search courses, schools or languages');
     const results = add(dialog, 'div', '');
     function render() {
       results.replaceChildren();
+      for (const [,id,zh,en] of featured) {
+        if (!(zh + en + id).toLowerCase().includes(filter.value.trim().toLowerCase())) continue;
+        button(results,t(zh,en),()=>study(id),'lib-row');
+      }
+      let external = false;
       for (const [zh, en, source, url] of entries) {
         if (!(zh + en + source).toLowerCase().includes(filter.value.trim().toLowerCase())) continue;
+        if (!external) {
+          add(results,'h3',t('延伸阅读 · 外部课程','Further study · External courses'));
+          add(results,'small',t('在原站打开，进度由原站保存。','Opens on the provider’s site. Progress stays there.'));
+          external = true;
+        }
         const row = add(results, 'div', '', 'lib-row');
         const title = t(zh, en);
         link(row, title, 'https://' + url);

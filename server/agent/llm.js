@@ -525,7 +525,7 @@ async function buildReactMessages(turn) {
       role: 'system',
       // 附注做题区近期记录（选择题/编程实践答对答错）→ 主对话 Agent 记得学生在做题区做了什么
       content: practiceNote.appendToSystemPrompt(
-        buildAgentSystemPrompt(agentCfg, agentTools, { withProtocol: true, webMode: turn.webMode, webScope: turn.webScope, offTopicSubject: turn.offTopicSubject, cardWillRender: !!turn.cardWillRender, courseInfo: isDynamic ? courseRegistry.getDynamicCourse(ctx.activeCourseId) : null, learnerName: profileStore.nicknameOf(ctx && ctx.id), learnerLevel, learnerProfilePrompt }),
+        buildAgentSystemPrompt(agentCfg, agentTools, { withProtocol: true, webMode: turn.webMode, webScope: turn.webScope, offTopicSubject: turn.offTopicSubject, cardWillRender: !!turn.cardWillRender, courseId: ctx?.activeCourseId, courseInfo: isDynamic ? courseRegistry.getDynamicCourse(ctx.activeCourseId) : null, learnerName: profileStore.nicknameOf(ctx && ctx.id), learnerLevel, learnerProfilePrompt }),
         ctx
       ),
     },
@@ -650,7 +650,7 @@ function mockGenerate(turn) {
 
   switch (intent) {
     case 'course_overview':
-      return mock.courseOverview();
+      return mock.courseOverview(cid);
 
     case 'preview':
       if (!kp) return mock.fallback(turn.userMessage);

@@ -1,45 +1,36 @@
-# Orikite Community Launch Kit
+# Orikite community launch kit
 
-This page contains concise, factual copy for GitHub discovery and community submissions. Keep claims aligned with the latest released version.
+[Web app](https://edupilot.online/) · [English demo](https://edupilot.online/edupilot-en.mp4?v=3) · [中文演示](https://edupilot.online/edupilot-zh.mp4?v=3) · [Desktop installers](https://github.com/2092372408-pixel/Orikite/releases/latest) · [Feedback](https://github.com/2092372408-pixel/Orikite/issues/new?template=learning_feedback.yml)
 
-## Canonical links
+## Web beta
 
-- Repository: https://github.com/2092372408-pixel/Orikite
-- Latest release: https://github.com/2092372408-pixel/Orikite/releases/latest
-- Learning journey demo (English): https://github.com/2092372408-pixel/Orikite/blob/master/docs/demos/learning-journey-en.gif
-- Learning home screenshot: https://github.com/2092372408-pixel/Orikite/blob/master/docs/screenshots/learning-home-en.png
-- Learning card screenshot: https://github.com/2092372408-pixel/Orikite/blob/master/docs/screenshots/learning-card-en.png
-- Issues: https://github.com/2092372408-pixel/Orikite/issues
-- Contributing guide: https://github.com/2092372408-pixel/Orikite/blob/master/CONTRIBUTING.md
+Use the lesson links below after the new web build is deployed. Verify each link in a signed-out browser on desktop and mobile first. The v2.5.1 installers predate these courses. The four additions are original Orikite lessons. Their external readings are separate resources.
 
-## Short description
+### 中文学习社区
 
-Orikite is a Windows and macOS AI learning workspace that turns personal study materials into structured courses, connects learning with executable practice, and tracks progress through a personal knowledge graph and shareable learning home.
+**只采访图书馆里的人，能知道全校同学每周读多久吗？**
 
-## One-line descriptions for curated lists
+我们给知鸢做了一节可以直接答题的社会调查课。读一个例子，试着找出抽样的问题，选完就能看解析。想换个口味，也可以试试西语点单、用小车理解微积分，或者看看植物里的碳从哪儿来。
 
-**AI learning:** A desktop AI learning workspace for turning personal materials into chapter-based courses, practicing with verifiable exercises, and tracking progress in a personal knowledge graph.
+[试学社会调查方法](https://edupilot.online/?lang=zh&lesson=survey-intro&utm_source=community) · [试学西班牙语](https://edupilot.online/?lang=zh&lesson=spanish-intro&utm_source=community)
 
-**LangGraph / agent apps:** A bilingual Windows/macOS learning workspace built around agent-assisted course study, material-grounded Q&A, executable Python diagnostic practice, and persistent learning progress.
+随堂题不用登录，也不用模型密钥。试完后想听听你的感受，尤其是哪一道题的解析还没讲清楚。点页面里的「使用反馈」就能告诉我们。
 
-**Local-first desktop apps:** A Windows/macOS AI learning workspace that keeps courses, conversations, and learning records in local application storage while connecting AI features to a model provider chosen by the user.
+### 微信群
 
-Use the LangGraph description only while the current implementation's LangGraph usage remains accurate and verifiable.
+我们在做知鸢，可以把自己的课件按章节整理，在电脑上学完一节，换手机继续。想请大家帮忙试一节[微积分短课](https://edupilot.online/?lang=zh&lesson=calculus-intro&utm_source=wechat)。不用注册，看完例题做两道题就能看到解析。如果有哪一步不知道该点哪里，欢迎告诉我们。
 
-## Feature summary
+### Developers
 
-- Import PDF, Word, PowerPoint, Markdown, TXT, and JSON materials.
-- Organize study into a Preview → Learn → Review flow.
-- Use material-grounded explanations and follow-up questions through the configured model provider.
-- Practice Python with executable feedback, tiered hints, and fresh variants.
-- Connect courses, chapters, and concepts in a personal knowledge graph.
-- Track course progress and skill areas in a personal learning home.
-- Export shareable learning cards.
-- Native desktop installers for Windows and macOS.
+**Show HN – Orikite, a bilingual study workspace with graded lessons**
 
-## Quick-start hook
+I built Orikite to keep my lecture notes, practice and review in one place. Try [a short biology lesson](https://edupilot.online/?lang=en&lesson=biology-intro&utm_source=hn) without an account or model key. A guest quiz runs in the browser. Signed-in practice is graded on the server and saved by course. AI tutoring uses your own provider key and may incur charges.
 
-Users can try the built-in Python diagnostic exercises before configuring an API key. AI conversations and generated course content require a model provider configured by the user and may incur that provider's API costs.
+The [source](https://github.com/2092372408-pixel/Orikite) includes the Node.js course registry, SQLite progress tracking, lesson retrieval and LangGraph tutoring workflows. It is available under the [EduPilot Noncommercial Source License](../../LICENSE). I'd especially like feedback on switching languages mid-course and picking up a lesson on a second device.
+
+### 中文开发者社区
+
+知鸢这次把五门中英双语课程放进同一套课程目录。讲义、练习、检索和进度共用知识点 ID。你可以从[课程定义](../../server/data/starters.js)看到一节课怎样进入[试学页面](../../public/study-course.js)，再到[学习服务](../../server/agent/core.js)核对服务端判分。欢迎试一下切换语言、重复提交或错题重练，遇到问题可以[提 Issue](https://github.com/2092372408-pixel/Orikite/issues/new?template=bug_report.yml)。
 
 ## GitHub Topics proposal
 
@@ -57,7 +48,7 @@ Suggested category: **Practise and get tested** or **Follow a path**, depending 
 
 Suggested entry:
 
-- **[Orikite](https://github.com/2092372408-pixel/Orikite)**: A Windows/macOS learning workspace that turns personal study materials into structured courses, guides learners through preview, study and review, and checks understanding with executable Python practice and progress tracking. `self-hosted`
+- **[Orikite](https://github.com/2092372408-pixel/Orikite)**: A web and desktop learning workspace that turns personal study materials into structured courses, guides learners through preview, study and review, and checks understanding with executable Python practice and progress tracking. `self-hosted`
 
 Why it fits: the list's stated criteria prioritize tools that let learners manipulate something or test what they know. Orikite's executable diagnostic exercises and review flow are the strongest fit. Do not describe it as a browser tool.
 
@@ -69,7 +60,7 @@ Suggested entry:
 
 | Project | Description | GitHub Stars |
 |---|---|---|
-| [2092372408-pixel/Orikite](https://github.com/2092372408-pixel/Orikite) | Bilingual Windows/macOS AI learning workspace using LangGraph-based workflows, material-grounded study, executable Python practice, and a personal knowledge graph | ![GitHub stars](https://img.shields.io/github/stars/2092372408-pixel/Orikite?style=social)<br>![Last commit](https://img.shields.io/github/last-commit/2092372408-pixel/Orikite) |
+| [2092372408-pixel/Orikite](https://github.com/2092372408-pixel/Orikite) | Bilingual web and desktop learning workspace using LangGraph-based workflows, material-grounded study, executable Python practice, and a personal knowledge graph | ![GitHub stars](https://img.shields.io/github/stars/2092372408-pixel/Orikite?style=social)<br>![Last commit](https://img.shields.io/github/last-commit/2092372408-pixel/Orikite) |
 
 Before submitting, verify the current LangGraph implementation and the target list's inclusion rules. Keep the description under 200 characters if the maintainer requires it.
 

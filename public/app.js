@@ -1104,7 +1104,7 @@ function updatePracticeLinks() {
     } else {
       a.classList.remove('disabled-entry');
       a.removeAttribute('aria-disabled');
-      a.setAttribute('href', page + '?course=' + encodeURIComponent(homeMode && id !== 'knowledgeGraphLink' ? 'python-intro' : courseData.id)
+      a.setAttribute('href', page + '?course=' + encodeURIComponent((id === 'codingLink' || id === 'learningLabLink' || (isDynamicCourse && homeMode && id === 'choiceLink')) ? 'python-intro' : courseData.id)
         + (id === 'knowledgeGraphLink' ? '&sessionId=' + encodeURIComponent(SESSION_ID) : ''));
       a.setAttribute('title', origTitle);
     }
@@ -2926,6 +2926,7 @@ async function init() {
   }
   window.EduOnboarding.start(UID, authInfo.personalModel || authInfo.guestMode ? () => EduStart.tour() : null);
   initFirstRun(runtime);
+  if (authInfo.authenticated) window.OrikiteStudy.openShared();
 }
 
 /* ---------- 事件绑定 ---------- */

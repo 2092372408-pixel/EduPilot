@@ -243,7 +243,7 @@ async function loadCourse() {
     // 素材课程：无内置题库 → 引导回主界面学习，不渲染 Python 单元
     showPracticeEmpty(
       ui("📚 当前是素材课程《<b>") + escapeHtmlSafe(courseData.title) + ui("</b>》。<br>") +
-      ui("素材课程没有内置配套题库——选择题练习仅内置《Python 编程入门》提供。<br><br>") +
+      ui("请在课程对话中开始素材练习，或切换至内置课程。<br><br>") +
       ui("<a href=\"/\" style=\"color:var(--primary)\">↩ 回到主界面，用对话学这份素材</a>"));
     return;
   }
@@ -278,7 +278,7 @@ async function selectUnit(kp, restart = false) {
   currentKp = kp;
   document.querySelectorAll('.kp-item').forEach((el) => el.classList.toggle('active', el.dataset.kpId === kp.id));
   $('unitLabel').textContent = ui("当前单元：") + kp.title;
-  const d = accountLearning && kp.quiz ? { quiz: kp.quiz } : guestMode
+  const d = !guestMode && kp.quiz ? { quiz: kp.quiz } : guestMode
     ? { quiz: guestCatalog?.quizzes?.[kp.id] || [] }
     : await (await eduFetch('/api/coding/quiz?kpId=' + kp.id)).json();
   if (currentKp !== kp) return;

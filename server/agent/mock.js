@@ -47,7 +47,8 @@ module.exports = {
   },
 
   /** 课程介绍 */
-  courseOverview() {
+  courseOverview(id) {
+    const course = require('../data/course').getBuiltin(id || 'python-intro');
     const chapters = course.chapters
       .map((ch, i) => `第 ${i + 1} 章 ${ch.title}（${ch.knowledgePoints.map((kp) => kp.title).join('、')}）`)
       .join('\n');
@@ -60,8 +61,8 @@ module.exports = {
       chapters,
       ``,
       `我们可以这样开始：`,
-      `1. 回复「**预习 变量**」— 先了解知识点全貌`,
-      `2. 回复「**学习 函数**」— 深入讲解某个知识点`,
+      `1. 回复「**预习 ${course.chapters[0].knowledgePoints[0].title}**」— 先了解知识点全貌`,
+      `2. 回复「**学习 ${course.chapters[0].knowledgePoints[0].title}**」— 深入讲解某个知识点`,
       `3. 回复「**做题**」— 随堂练习巩固`,
       `4. 回复「**我的进度**」— 查看学习进度`,
     ].join('\n');
@@ -182,6 +183,7 @@ module.exports = {
 
   /** 学习情况（按教学阶段叙述，不做百分比折算） */
   progress(ctx) {
+    const course = require('../data/course').getBuiltin(ctx.activeCourseId || 'python-intro');
     const progress = overallProgress(ctx.learning, course);
     const cur = progress.current;
     const lines = [

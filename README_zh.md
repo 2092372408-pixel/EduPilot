@@ -2,38 +2,54 @@
 
 # Orikite 知鸢
 
+**把讲义变成一门课。** 在电脑上导入 PDF 或课件，按章节学，换到手机接着读。遇到难点可以问 AI 导师，也可以从内置课程开始，边学边练。
+
+**[打开网页版](https://edupilot.online/?lang=zh) · [看 48 秒演示](https://edupilot.online/edupilot-zh.mp4?v=3) · [下载 Windows / macOS](https://github.com/2092372408-pixel/Orikite/releases/latest) · [试学反馈](https://github.com/2092372408-pixel/Orikite/issues/new?template=learning_feedback.yml)**
+
+[![导入讲义、同步课程、练习和复习，换到手机续学、创建计划和打卡](docs/demos/learning-journey-zh.gif)](https://edupilot.online/edupilot-zh.mp4?v=3)
+
+## 先试一节
+
+1. 点首页的课程卡片，读例题，再点「做随堂练习」。每题都能立即看解析。讲义和随堂题无需 API Key。
+2. 在「本次试学」查看结果，点答错的小节重新练习。访客记录只在本页保留，刷新后清空。使用 Microsoft 或 Google 登录后，新作答才会计入账号。
+3. 想用 AI 导师时再配置自己的模型密钥。Orikite 不收取订阅费，验证密钥和模型调用可能产生服务商费用。
+
+| 内置课程 | 你会练什么 | 小节 / 题目 |
+| --- | --- | --- |
+| Python 编程入门 | 读懂变量、条件判断和循环 | 7 / 15 |
+| 西班牙语入门 | 从自我介绍到点单、问价和结账 | 6 / 12 |
+| 一元微积分 | 用小车的运动理解变化率、切线和位移 | 6 / 12 |
+| 生物学 | 追踪碳进入植物、能量沿食物链传递的过程 | 6 / 12 |
+| 社会调查方法 | 识别抽样偏差，改写诱导性问题，核对回复率 | 6 / 12 |
+
+五门中英双语课程和访客答题属于本分支新增功能。官网部署后可用，已发布的 v2.5.1 安装包不包含这次更新。新增四门课由知鸢编写，课程库里的高校与出版机构资源供延伸阅读。
+
+> 想用自己的资料？在电脑上打开「我的课件 → 选择学习资料」，核对章节后点「创建并同步」。读完第一节，点「完成本节，继续」。在手机上打开「我的课件」，就能从第二节接着读。
+
+<details>
+<summary>登录、跨端同步与对话技巧</summary>
+
 原 EduPilot，网址仍为 **[edupilot.online](https://edupilot.online/?lang=zh)**。请继续使用原来的登录方式访问课程和进度。
 
-**[下载 Windows / macOS 桌面版](https://github.com/2092372408-pixel/Orikite/releases/latest) · [安装与升级](docs/桌面启动与退出说明.md)**
+**选择是否开启 AI。** 可以跳过配置，先体验课程。要用 AI 时，选择服务商和模型，再选「仅保存在本机」或「加密保存到云端」，粘贴密钥并验证。使用引导可以跳过，也能从账号菜单重新打开。
 
-**从想学的主题开始。** 在课程库里找一门公开课，导入自己的讲义，或直接向导师提问。内置 Python 课程提供自动判题和知识图谱。
+**在另一台设备继续。** 用同一登录平台和账号进入。即使邮箱地址相同，Microsoft 和 Google 账号也不会自动合并。
 
 - 在侧栏切换「课程大纲」和「历史对话」。编辑并重发自己的消息会创建分支，点击「原对话」即可返回。学习进度由同一课程的各分支共享。仅存本机的旧消息从编辑处开始新对话，附件不会随编辑重发。
 - Skill 库默认开启「自动选择 Skill」，根据提问匹配内置教学方式。可随时关闭，手动选择优先，自己导入的 Skill 需要手动启用。
 - 在「对话 → Skill」选择分步教学、换种讲法、追问论证、系统排错或写作修改。点「导入 Skill」可预览并保存 Markdown 或纯文本，点输入框上方的 × 停用。
-- 自定义指令按账号留在当前设备，启用后随问题发送给所选模型。Skill 只使用文本指令，暂停联网和工具调用。课程库在原站打开资源，外站进度独立保存。
+- 自定义指令按账号留在当前设备，启用后随问题发送给所选模型。Skill 只使用文本指令，暂停联网和工具调用。课程库中的延伸阅读在原站打开，外站进度独立保存。
 
-**[打开电脑网页版](https://edupilot.online/?lang=zh)　·　[打开手机网页版](https://edupilot.online/mobile/?lang=zh)**
+[手机网页版](https://edupilot.online/mobile/?lang=zh) · [桌面安装与升级](docs/桌面启动与退出说明.md)
 
-打开浏览器即可使用，无需下载安装，Orikite 不收取使用费。**AI 辅导按需开启**，需要自己的 API Key。验证密钥与后续调用可能产生模型服务商的费用。
+</details>
 
-**[播放中文版 · 音乐与字幕 · 48 秒](https://edupilot.online/edupilot-zh.mp4?v=3)　·　[English demo](https://edupilot.online/edupilot-en.mp4?v=3)**
-
-[![导入讲义、同步课程、练习和复习，换到手机续学、创建计划和打卡](docs/demos/learning-journey-zh.gif)](https://edupilot.online/edupilot-zh.mp4?v=3)
+## 学习界面
 
 <p align="center">
   <a href="https://edupilot.online/?lang=zh"><img src="docs/screenshots/web/desktop-home-zh.png" width="76%" alt="电脑网页版学习主页，显示课程、下一步和学习日历"></a>
   <a href="https://edupilot.online/mobile/?lang=zh"><img src="docs/screenshots/web/phone-home-zh.png" width="21.85%" alt="手机网页版首页，可继续练习或打开我的课件"></a>
 </p>
-
-## 第一次使用
-
-1. **用 Microsoft 或 Google 登录。** 首次授权会自动创建学习账号。也可以先浏览只读示例，登录后再练习和保存进度。
-2. **选择是否开启 AI。** 可以跳过配置，先体验课程。要用 AI 时，选择服务商和模型，再选「仅保存在本机」或「加密保存到云端」，粘贴密钥并验证。使用引导可以跳过，也能从账号菜单重新打开。
-3. **试一道 Python 选择题。** 打开「练习」，选完答案看解析。不理解某个概念，可以去图谱看看它依赖哪些基础，再从学习报告里找出需要复习的内容。
-4. **在另一台设备继续。** 用同一登录平台和账号进入。即使邮箱地址相同，Microsoft 和 Google 账号也不会自动合并。
-
-> 想用自己的资料？在电脑上打开「我的课件 → 选择学习资料」，核对章节后点「创建并同步」。读完第一节，点「完成本节，继续」。在手机上打开「我的课件」，就能从第二节接着读。
 
 ### 电脑网页版 · [edupilot.online](https://edupilot.online/?lang=zh)
 
@@ -112,6 +128,17 @@
 | 部署 | AWS EC2 和 Docker，管理端单独限制访问 |
 
 [参与贡献](CONTRIBUTING.md) · [安全说明](SECURITY.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
+
+### 从源码运行
+
+准备 Node.js 22 或更新版本和 Python 3。在项目根目录执行以下命令。
+
+```sh
+npm ci
+npm start
+```
+
+打开 [本地学习主页](http://127.0.0.1:8787/)，在首页点课程卡片。本地模式保存到当前电脑。详见[贡献指南](CONTRIBUTING.md)和[路线图](ROADMAP.md)。
 
 ## 版权与引用
 

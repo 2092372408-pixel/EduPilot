@@ -21,7 +21,7 @@
  *   recommend_next       根据进度推荐下一步学习动作
  */
 
-const { course, findKnowledgePoint, getAllKnowledgePoints } = require('../data/course');
+const { course, getBuiltin, findKnowledgePoint } = require('../data/course');
 const { PHASES, PHASE_LABEL, setPhase, registerQuizResult, computeMastery, overallProgress, completeQuiz, gateFor, nextGate, CHECK_LABEL, unansweredQuestions } = require('./state');
 const { isMastered } = require('../../public/progress');
 const kbSearch = require('../kb/search');
@@ -37,7 +37,7 @@ const execution = require('./execution');
  * @returns {boolean} 当前 ctx 是否处于动态课程上下文
  */
 function isDynamicCtx(ctx) {
-  return !!ctx && !!ctx.courseId && ctx.courseId !== course.id;
+  return !!ctx && !!ctx.courseId && !getBuiltin(ctx.courseId);
 }
 
 function trustedDynamicQuestion(ctx, kpId, question) {
@@ -217,7 +217,8 @@ const tools = {
     parameters: {'type':'object','properties':{}},
     run(input, ctx) {
       const cid = (ctx && ctx.courseId) || course.id;
-      if (cid !== course.id) {
+      const active = getBuiltin(cid);
+      if (!active) {
         // 动态课：两级结构（章 → 节）。sections 映射为 knowledgePoints；
         // 无小节章节（hasSections=false）其内容挂章下，可整章提问
         const dyn = courseRegistry.getDynamicCourse(cid);
@@ -237,9 +238,9 @@ const tools = {
         };
       }
       return {
-        course: course.title,
-        description: course.description,
-        chapters: course.chapters.map((ch) => ({
+        course: active.title,
+        description: active.description,
+        chapters: active.chapters.map((ch) => ({
           id: ch.id,
           title: ch.title,
           knowledgePoints: ch.knowledgePoints.map((kp) => ({
@@ -287,7 +288,7 @@ const tools = {
         return { kpId: input.kpId, title, chapter, summary, keyPoints, example, pitfalls, sources,
           ...original };
       }
-      const { kp, chapter } = findKnowledgePoint(input.kpId) || {};
+      const { kp, chapter } = findKnowledgePoint(input.kpId, ctx.courseId || course.id) || {};
       if (!kp) return { error: '未找到该知识点', kpId: input.kpId };
       return {
         kpId: kp.id,
@@ -370,7 +371,7 @@ const tools = {
           if (wrongItems.length) questions = [...wrongItems, ...questions.filter((q) => !wrongQ.includes(q.q))];
         }
       } else {
-        const { kp } = findKnowledgePoint(kpId) || {};
+        const { kp } = findKnowledgePoint(kpId, ctx.courseId || course.id) || {};
         if (!kp) return { error: '未找到该知识点' };
         title = kp.title;
         questions = kp.quiz.slice();
@@ -414,7 +415,7 @@ const tools = {
       const quiz = activeQuizOf(ctx.learning);
       const curQ = quiz && quiz.questions[ctx.learning.currentQuizIndex];
       const effKpId = (curQ && quiz.kpId) || kpId || (quiz && quiz.kpId);
-      const { kp } = findKnowledgePoint(effKpId) || {};
+      const { kp } = findKnowledgePoint(effKpId, ctx.courseId || course.id) || {};
 
       // 题目匹配：当前题优先；否则按传参做容错匹配（精确 → 前缀 → 归一化）
       const normText = (s) => String(s).replace(/[\s`"'，。！？、]/g, '').toLowerCase();
@@ -494,7 +495,7 @@ const tools = {
       const learning = ctx.learning;
       const ids = Object.keys(learning.kps || {});
       const dynTitle = (id) => dynamicKpTitles(ctx.courseId)[id] || id;
-      const titleOf = (id) => (isDynamicCtx(ctx) ? dynTitle(id) : ((findKnowledgePoint(id) || {}).kp || {}).title || id);
+      const titleOf = (id) => (isDynamicCtx(ctx) ? dynTitle(id) : ((findKnowledgePoint(id, ctx.courseId || course.id) || {}).kp || {}).title || id);
       const kpId = input.kpId || learning.currentKpId;
       if (!kpId) {
         // 没有进行中的知识点：找第一个未开始的（内置课=课程顺序，素材课=节顺序）
@@ -550,9 +551,9 @@ const tools = {
           note: '提问和阅读仅代表学习覆盖；没有完成测验的内容尚未评估掌握情况，不能把重复提问当作掌握或虚构成绩',
         };
       }
-      const progress = overallProgress(ctx.learning, course);
+      const progress = overallProgress(ctx.learning, getBuiltin(ctx.courseId || course.id));
       const kps = Object.entries(ctx.learning.kps).map(([id, rec]) => {
-        const found = findKnowledgePoint(id);
+        const found = findKnowledgePoint(id, ctx.courseId || course.id);
         return {
           kpId: id,
           title: found ? found.kp.title : id,

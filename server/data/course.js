@@ -261,21 +261,25 @@ const course = {
   ]
 };
 
-/** 工具函数：按 id 查知识点、查章节 */
-function findKnowledgePoint(kpId) {
-  for (const ch of course.chapters) {
-    const kp = ch.knowledgePoints.find((k) => k.id === kpId);
-    if (kp) return { kp, chapter: ch };
+// All shipped courses share one registry. Uploads remain in the user registry.
+const starters = require('./starters');
+const editions = { zh: [course, ...starters.zh], en: [require('./course_en').course, ...starters.en] };
+const topics = new Map();
+for (const item of editions.zh) {
+  for (const chapter of item.chapters) for (const kp of chapter.knowledgePoints) {
+    if (topics.has(kp.id)) throw Error('Duplicate built-in topic ' + kp.id);
+    topics.set(kp.id, { kp, chapter, owner: item.id });
   }
-  return null;
 }
-
-function getAllKnowledgePoints() {
-  const list = [];
-  for (const ch of course.chapters) {
-    for (const kp of ch.knowledgePoints) list.push({ kp, chapter: ch });
-  }
-  return list;
+function listBuiltins(lang) { return editions[lang === 'en' ? 'en' : 'zh']; }
+function getBuiltin(id, lang) { return listBuiltins(lang).find(item => item.id === id); }
+function findKnowledgePoint(kpId, courseId) {
+  const result = topics.get(kpId);
+  if (!result || (courseId && courseId !== result.owner)) return null;
+  return { kp: result.kp, chapter: result.chapter };
 }
-
-module.exports = { course, findKnowledgePoint, getAllKnowledgePoints };
+function getAllKnowledgePoints(id = course.id, lang) {
+  return (getBuiltin(id, lang)?.chapters || []).flatMap(chapter =>
+    chapter.knowledgePoints.map(kp => ({ kp, chapter })));
+}
+module.exports = { course, getBuiltin, listBuiltins, findKnowledgePoint, getAllKnowledgePoints };

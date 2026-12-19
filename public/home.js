@@ -547,6 +547,7 @@
   $('homeMoreSkills').addEventListener('click', () => { state.moreSkills = !state.moreSkills; renderSkills(); });
   $('homeLanguage').addEventListener('click', () => window.setEduLanguage(language() === 'en' ? 'zh' : 'en'));
   $('homeRetry').addEventListener('click', load);
+  window.addEventListener('orikite:practice', load);
   window.addEventListener('edu-language-change', () => { localize(); load(); });
   window.addEventListener('edu:navigation-status', event => {
     if (event.detail?.code === 'course_busy') { $('homeNavigationNotice').textContent = tr('courseBusy'); $('homeNavigationNotice').hidden = false; }

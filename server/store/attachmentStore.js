@@ -125,7 +125,7 @@ async function create({ sessionId, filename, mime, data }, { assertCurrent } = {
   const registry = require('../kb/course-registry');
   const generation = sessionStore.scopeVersion(sessionId).generation;
   const assertWritable = () => {
-    if (scope.courseId !== 'python-intro' && !registry.getDynamicCourse(scope.courseId)) {
+    if (!require('../data/course').getBuiltin(scope.courseId) && !registry.getDynamicCourse(scope.courseId)) {
       throw Object.assign(new Error('课程已删除或不存在，不能再上传附件。'), { code: 'course_deleted', status: 410 });
     }
     if (sessionStore.scopeVersion(sessionId).generation !== generation) {

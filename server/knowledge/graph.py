@@ -151,6 +151,19 @@ def build(payload):
                 edges.append(make_edge(course_node["id"], chapter_node["id"], "contains", "course_outline"))
                 edges.extend(make_edge(chapter_node["id"], n["id"], "contains", "course_outline") for n in chapter_concepts)
 
+    for cid, prefix, pairs in [
+        ("spanish-intro", "es", [(3, 4), (4, 6), (5, 6)]),
+        ("calculus-intro", "ca", [(1, 3), (2, 3), (3, 4), (1, 5), (4, 6), (5, 6)]),
+        ("biology-intro", "bi", [(1, 2), (2, 3), (3, 4), (3, 5), (5, 6)]),
+        ("survey-intro", "su", [(1, 3), (2, 4), (1, 5), (3, 6), (5, 6)]),
+    ]:
+        for a, b in pairs:
+            source = node_id("concept", cid, prefix + str(a))
+            target = node_id("concept", cid, prefix + str(b))
+            if source in by_id and target in by_id:
+                reason = ("Build on " if en else "先理解") + by_id[source]["title"]
+                edges.append(make_edge(source, target, "prerequisite", "curated_course_map", reason))
+
     for a, b, zh_note, en_note in PREREQUISITES:
         source, target = node_id("concept", "python-intro", a), node_id("concept", "python-intro", b)
         if source in by_id and target in by_id:
