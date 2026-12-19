@@ -1,7 +1,6 @@
 const { AsyncLocalStorage } = require('node:async_hooks');
 const messages = require('../public/ui-en');
-const zhCourse = require('./data/course').course;
-const enCourse = require('./data/course_en').course;
+const { listBuiltins, getBuiltin } = require('./data/course');
 const context = new AsyncLocalStorage();
 const content = new Map();
 const canonical = new Map();
@@ -18,7 +17,7 @@ function pair(zh, en) {
     for (const key of Object.keys(zh)) pair(zh[key], en[key]);
   }
 }
-pair(zhCourse, enCourse);
+for (const course of listBuiltins()) pair(course, getBuiltin(course.id, 'en'));
 const problemTranslations = [
   ['Swap variables', 'Given `a = 1` and `b = 2`, swap their values so that `a == 2` and `b == 1`. You may use a temporary variable.', 'a = 1\nb = 2\n# Write the swap here\n', ['After swapping: a=2, b=1', 'a and b are different']],
   ['Inspect a type', 'Define `x = 3.14`. Print its type name using `type(x).__name__`, then its integer conversion on the next line.', 'x = 3.14\n# Write your code here\n', ['x is a float', 'Converting to an integer gives 3']],
@@ -140,7 +139,7 @@ const canonicalQuestion = text => canonical.get(text) ?? text;
 
 // Only application-owned display fields are localized. Messages, uploaded source
 // text, filenames, nicknames, user answers, and program output retain their content.
-const displayFields = new Set(['title', 'courseTitle', 'kpTitle', 'chapter', 'q', 'question', 'options', 'explanation',
+const displayFields = new Set(['title', 'courseTitle', 'kpTitle', 'chapter', 'q', 'question', 'answeredQuestions', 'options', 'explanation',
   'desc', 'difficulty', 'description', 'starterCode', 'phaseLabel', 'name', 'label', 'tip', 'error', 'hint', 'note', 'reason']);
 const preserveFields = new Set(['messages', 'memories', 'summary', 'nickname', 'userAnswer', 'code', 'stdout', 'stderr', 'content', 'text']);
 function display(value, field = '') {

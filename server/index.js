@@ -39,7 +39,7 @@ const harness = require('./harness/runtime');
 const knowledge = require('./knowledge');
 const learningHome = require('./learning-home');
 const courseLifecycle = require('./course-lifecycle');
-const { course, findKnowledgePoint } = require('./data/course');
+const { course, findKnowledgePoint, getBuiltin, listBuiltins } = require('./data/course');
 const courseEn = require('./data/course_en');
 const kbUpload = require('./kb/upload');
 const courseRegistry = require('./kb/course-registry');
@@ -133,10 +133,7 @@ const SECURITY_HEADERS = {
 
 function translateBuiltinCourse(courseObj, url) {
   const lang = url.searchParams.get('lang');
-  if (lang === 'en' && courseObj && courseObj.id === 'python-intro') {
-    return courseEn.course;
-  }
-  return courseObj;
+  return getBuiltin(courseObj?.id, lang) || courseObj;
 }
 
 function pickCourse(url) {
@@ -485,7 +482,7 @@ function requestIdentity(value) {
 function graphInputs(sessionId, lang, current) {
   const scope = agent.learningScopeId(sessionId);
   const owner = scope.includes('@') ? scope.slice(0, scope.indexOf('@')) : scope;
-  const all = [lang === 'en' ? courseEn.course : course,
+  const all = [...listBuiltins(lang),
     ...courseRegistry.listDynamicCourses().map(meta => courseRegistry.dynamicCourseView(meta))];
   return all.map(view => {
     const saved = agent.sessions.get(owner + '@' + view.id)
@@ -673,6 +670,21 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
 
     if (oauth.socialOnly() && ['/api/auth/send-code', '/api/auth/register', '/api/auth/reset-password'].includes(p) && req.method === 'POST') {
       sendJSON(res, 403, { ok: false, error: '请使用 Google 或 Microsoft 账号登录' });
+      return;
+    }
+
+    const trialEvent = /^\/api\/guest\/trial\/(view|start|answer|finish)$/.exec(p);
+    if (trialEvent && req.method === 'POST') {
+      const limit = alerts.checkRateLimit('trial', clientIp(req));
+      if (!limit.ok) { sendRateLimited(res, limit); return; }
+      require('./store/trialMetrics').count(trialEvent[1]);
+      res.writeHead(204, SECURITY_HEADERS);
+      res.end();
+      return;
+    }
+    // Public, authored lessons only. Never enumerate uploads or open a session here.
+    if (p === '/api/guest/lessons' && req.method === 'GET') {
+      sendJSON(res, 200, { courses: listBuiltins(locale.english() ? 'en' : 'zh') });
       return;
     }
 
@@ -1199,11 +1211,10 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
 
     if (p === '/api/course') {
       // 课程大纲：按会话绑定返回（默认 python-intro）；?courseId= 显式预览某课
-      const builtinCourse = pickCourse(url);
       const sessionId = url.searchParams.get('sessionId') || 'default';
       const reqCourseId = url.searchParams.get('courseId');
       if (url.searchParams.has('sessionId') && !requireScopeAccess(res, authInfo, sessionId)) return;
-      if (reqCourseId && reqCourseId !== course.id) {
+      if (reqCourseId && !getBuiltin(reqCourseId)) {
         const dyn = courseRegistry.getDynamicCourse(reqCourseId);
         if (!dyn) { sendJSON(res, 404, { error: `课程不存在: ${reqCourseId}` }); return; }
         sendJSON(res, 200, {
@@ -1212,17 +1223,17 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
         });
         return;
       }
-      if (reqCourseId === course.id) {
-        sendJSON(res, 200, { course: builtinCourse, learning: null, dynamic: false });
+      if (reqCourseId) {
+        sendJSON(res, 200, { course: getBuiltin(reqCourseId, url.searchParams.get('lang')), learning: null, dynamic: false });
         return;
       }
       if (!requireScopeAccess(res, authInfo, sessionId)) return;
       // 先确保会话存在（getActiveCourse 内部会按会话 id 解析课程并初始化），再取学习状态
       const active = agent.getActiveCourse(sessionId);
       const info = agent.getSessionInfo(sessionId);
-      const boundDyn = info && info.activeCourseId && info.activeCourseId !== course.id
+      const boundDyn = info && info.activeCourseId && !getBuiltin(info.activeCourseId)
         ? courseRegistry.getDynamicCourse(info.activeCourseId) : null;
-      if (info && info.activeCourseId && info.activeCourseId !== course.id && !boundDyn) {
+      if (info && info.activeCourseId && !getBuiltin(info.activeCourseId) && !boundDyn) {
         agent.switchCourse(sessionId, course.id); // 动态课已被删除 → 回退内置
         const active2 = agent.getActiveCourse(sessionId);
         const info2 = agent.getSessionInfo(sessionId);
@@ -1295,8 +1306,8 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
     }
 
     if (p === '/api/courses') {
-      // 课程列表：内置 python-intro + 动态课程（user-*），动态课带 chunks/chapters 元信息
-      const builtinCourse = pickCourse(url);
+      // 课程列表：所有内置课程 + 动态课程（user-*），动态课带 chunks/chapters 元信息
+      const builtinCourses = listBuiltins(url.searchParams.get('lang'));
       const dynamic = courseRegistry.listDynamicCourses().map((c) => ({
         id: c.id, title: c.title, description: c.description,
         source: 'upload', chapterCount: c.chapterCount, chunkCount: c.chunkCount, createdAt: c.createdAt,
@@ -1304,7 +1315,7 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       sendJSON(res, 200, {
         pendingDeletions: courseLifecycle.listPendingDeletions(),
         courses: [
-          { id: builtinCourse.id, title: builtinCourse.title, description: builtinCourse.description, source: 'builtin', chapterCount: builtinCourse.chapters.length },
+          ...builtinCourses.map(({ id, title, description, chapters }) => ({ id, title, description, source: 'builtin', chapterCount: chapters.length })),
           ...dynamic,
         ],
       });
@@ -1582,7 +1593,7 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
         return {
           id: s.id,
           courseId: cid,
-          courseTitle: cid === course.id ? course.title : ((courseRegistry.getDynamicCourse(cid) || {}).title || cid),
+          courseTitle: getBuiltin(cid)?.title || ((courseRegistry.getDynamicCourse(cid) || {}).title || cid),
           lastAt: s.turnLog.length ? s.turnLog[s.turnLog.length - 1].at : null,
           turns: s.turnLog.length,
           lastIntent: s.turnLog.length ? s.turnLog[s.turnLog.length - 1].intent : null,
@@ -1837,6 +1848,7 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
           version: require('../package.json').version,
           diagnostics,
           users: userStore.countUsers(),
+          trial: require('./store/trialMetrics').overview(),
           sessionsCount: agent.sessions.size,
           usage: usageEngine.summary(),
           runtime: llm.runtimeInfo(),
@@ -2236,7 +2248,7 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       return;
     }
 
-    if (storage.cloud && p === '/' && (!url.search || [...url.searchParams.keys()].every(key => key === 'lang')) && /Android|iPhone|iPod|Mobile/i.test(req.headers['user-agent'] || '')) {
+    if (storage.cloud && p === '/' && ([...url.searchParams.keys()].every(key => ['lang', 'demo', 'lesson', 'trial'].includes(key) || /^utm_[a-z]+$/.test(key))) && /Android|iPhone|iPod|Mobile/i.test(req.headers['user-agent'] || '')) {
       res.writeHead(302, { Location: '/mobile/' + url.search, Vary: 'User-Agent', 'Cache-Control': 'no-store', ...SECURITY_HEADERS });
       res.end();
       return;
@@ -2246,7 +2258,7 @@ const server = http.createServer((req, res) => locale.runRequest(req, async () =
       res.end();
       return;
     }
-    // Signed-out requests never load interactive study pages or local learner data.
+    // Signed-out requests use the public lessons page and cannot load a learner workspace.
     if (storage.cloud && (p === '/' || p === '/mobile/' || p.endsWith('.html'))
         && !['/privacy.html', '/terms.html', '/login.html', '/admin.html'].includes(p)
         && !auth.authenticate(req, { installId: installationId, host: HOST }).ok) {

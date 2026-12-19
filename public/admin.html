@@ -363,7 +363,10 @@
 
       const al = ov.diagnostics.alerts || {};
       const mem = ov.diagnostics.memoryMB || {};
+      const trial = ov.trial || {};
       const kpis = [
+        { label:'近 7 个 UTC 日 · 访问 / 打开课程', val:`${trial.view || 0} / ${trial.start || 0}`, sub:`尝试答题 ${trial.answer || 0} · 完成一节 ${trial.finish || 0} · 各事件每页最多计一次` },
+        { label:'近 7 天注册后已练习 / 新学习账号', val:`${trial.practiced || 0} / ${trial.joined || 0}`, sub:trial.joined ? '有已保存练习的账号占 '+(100*trial.practiced/trial.joined).toFixed(1)+'%' : '暂无新学习账号' },
         { label: '服务状态与运行时长', val: ov.diagnostics.ok ? '在线' : '需关注', sub: `运行 ${fmtUptime(ov.diagnostics.uptimeSec)} · 内存 ${mem.rss || 0}MB` },
         { label: '模型与引擎', val: ov.runtime.model || '未配置', sub: `${ov.runtime.provider || '-'} · ${ov.runtime.engine}` },
         { label: '注册用户 / 已保存会话', val: `${ov.users.total || 0} / ${ov.sessionsCount || 0}`, sub: `正常 ${ov.users.active || 0} · 停用 ${ov.users.disabled || 0} · 24h 新增 ${ov.users.new24h || 0} / 登录 ${ov.users.loggedIn24h || 0}` },

@@ -126,6 +126,7 @@
         }
       }
       if (revision !== state.revision) return;
+      const initial = !state.graph;
       state.graph = graph;
       if (graph.localNotes) {
         if (window.parent !== window && window.parent.EduLessons) {
@@ -142,10 +143,11 @@
         $('kgNote').placeholder = lang() === 'en' ? 'Saved on this device' : '仅保存在这台设备上';
       }
       if (!selected()) state.selected = graph.recommendations?.[0]?.nodeId || graph.nodes.find(n => n.kind === 'concept')?.id || null;
-      const currentFilter = $('kgCourse').value;
+      const currentFilter = initial ? (params.has('node') ? selected()?.courseId : courseId) : $('kgCourse').value;
       $('kgCourse').replaceChildren(new Option(tr('allCourses'), 'all'));
       for (const course of graph.courses) $('kgCourse').append(new Option(course.title, course.id));
       $('kgCourse').value = [...$('kgCourse').options].some(o => o.value === currentFilter) ? currentFilter : 'all';
+      if ($('kgCourse').value !== 'all' && selected()?.courseId !== $('kgCourse').value) state.selected = filtered()[0]?.id || null;
       $('kgLoading').hidden = true;
       $('kgContent').hidden = false;
       render();
@@ -198,8 +200,9 @@
     const visible = matching.slice(0, 60);
     if (state.selected && matching.some(n => n.id === state.selected) && !visible.some(n => n.id === state.selected)) visible[visible.length - 1] = selected();
     $('kgVisibleCount').textContent = state.view === 'list' ? tr('listCount', { n: matching.length }) : tr('shown', { n: visible.length, total: matching.length });
-    const available = matching.length === 7 && matching.every(n => n.courseId === 'python-intro') &&
-      state.graph.edges.some(e => e.provenance === 'curated_course_map');
+    const ids = new Set(matching.map(n => n.id));
+    const available = matching.length > 1 && matching.every(n => n.courseId === matching[0].courseId) &&
+      state.graph.edges.some(e => e.provenance === 'curated_course_map' && ids.has(e.source) && ids.has(e.target));
     const path = available && state.view === 'path';
     $('kgPathTab').disabled = !available;
     $('kgPathTab').setAttribute('aria-pressed', path);
@@ -215,6 +218,7 @@
       TopicPath.draw(graph, visible, state.graph.edges, { selected:state.selected, choose:select, en:lang()==='en', zoom:state.zoom });
       return;
     }
+    graph.style.removeProperty('min-width');
     if (!visible.length) {
       graph.setAttribute('viewBox', '0 0 1000 500'); graph.setAttribute('height', '500');
       graph.append(svg('text', { x: 500, y: 220, 'text-anchor': 'middle', fill: '#7b8773', 'font-size': 15 }, tr('noMatch'))); return;
@@ -343,7 +347,7 @@
     $('kgNodeSummary').textContent = node.summary || tr('noSummary');
     $('kgKeyPoints').replaceChildren(...node.keyPoints.map(p => element('li', '', p)));
     if (state.guestMode) $('kgLearnLink').textContent = lang() === 'en' ? 'Practice this topic' : '练习此知识点';
-    if (state.graph.localNotes && !state.guestMode && node.courseId === 'python-intro') {
+    if (!state.guestMode && !node.courseId.startsWith('user-') && (state.graph.localNotes || !node.practiceHref)) {
       node.practiceHref = '/choice.html?' + new URLSearchParams({ course: node.courseId, kp: node.kpId });
       $('kgPracticeLink').textContent = lang() === 'en' ? 'Practice questions' : '选择题练习';
     }
@@ -422,7 +426,12 @@
     finally { state.busy = false; document.querySelectorAll('.kg-form button,.kg-connection button,#kgRefresh').forEach(b => { b.disabled = false; }); }
   }
   $('kgRefresh').addEventListener('click', load);
-  $('kgSearch').addEventListener('input', renderMap); $('kgCourse').addEventListener('change', renderMap); $('kgStatus').addEventListener('change', renderMap);
+  $('kgSearch').addEventListener('input', renderMap); $('kgCourse').addEventListener('change', () => {
+    const nodes = filtered();
+    if (!nodes.some(n => n.id === state.selected)) state.selected = nodes[0]?.id || null;
+    renderMap();
+    renderDetail();
+  }); $('kgStatus').addEventListener('change', renderMap);
   $('kgPathTab').addEventListener('click', () => { state.view = 'path'; zoom(1); });
   $('kgGraphTab').addEventListener('click', () => { state.view = 'graph'; renderMap(); }); $('kgListTab').addEventListener('click', () => { state.view = 'list'; renderMap(); });
   function zoom(value) { state.zoom = Math.max(.75, Math.min(1.75, value)); $('kgZoomReset').textContent = Math.round(state.zoom * 100) + '%'; renderMap(); }

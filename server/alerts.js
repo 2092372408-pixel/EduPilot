@@ -16,6 +16,7 @@ let alertSeq = 0;
 
 /* ----------------------------- 1. 滑动窗口限流 ----------------------------- */
 const RATE_BUCKETS = {
+  trial: { windowMs: 60000, max: 240, label: '试学计数' },
   auth: { windowMs: 5 * 60 * 1000, max: 25, label: '登录/注册' },
   mail: { windowMs: 10 * 60 * 1000, max: 6, label: '邮箱验证码' },
   python: { windowMs: 60 * 1000, max: 30, label: '代码运行' },
@@ -25,7 +26,7 @@ const RATE_BUCKETS = {
 };
 
 const hitStore = new Map();
-const rateStats = { totalBlocked: 0, byBucket: { auth: 0, mail: 0, chat: 0, python: 0, upload: 0, sync: 0, account: 0 } };
+const rateStats = { totalBlocked: 0, byBucket: { trial: 0, auth: 0, mail: 0, chat: 0, python: 0, upload: 0, sync: 0, account: 0 } };
 
 function checkRateLimit(bucket, key) {
   const cfg = RATE_BUCKETS[bucket];

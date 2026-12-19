@@ -179,11 +179,11 @@
     $('lessonLibrary').querySelector('strong').textContent = en ? 'My courses' : '我的课件';
     $('lessonLibrary').querySelector('small').textContent = en ? 'Pick up a course you created on your computer' : '查看电脑上创建的课程，接着上次的进度学';
     $('graphLessons').textContent = en ? 'Outline' : '课件结构';
-    OrikiteLibrary.shelf(document.querySelector('.discover'));
     $('chatChapterQuickBtn').ariaLabel = en ? 'Chapters' : '大纲';
     $('chatDismiss').setAttribute('aria-label', en ? 'Hide keyboard' : '收起键盘');
     $('chatSendBtn').setAttribute('aria-label', en ? 'Send' : '发送');
     document.documentElement.lang = appState.lang === 'en' ? 'en' : 'zh-CN';
+    OrikiteLibrary.shelf(document.querySelector('.discover'));
     document.querySelectorAll('[data-label-en]').forEach(el => {
       el.dataset.labelZh ||= el.getAttribute('aria-label');
       el.setAttribute('aria-label', en ? el.dataset.labelEn : el.dataset.labelZh);
@@ -740,6 +740,7 @@
     }
     window.dispatchEvent(new CustomEvent('edupilot-mobile-planner-synced'));
     if (!appState.auth?.authenticated) await loadCourseData();
+    else OrikiteStudy.openShared();
     await Promise.all([loadHome(), loadGraph()]);
   }
 
@@ -800,6 +801,8 @@
   const practiceKey = () => Api.getState().native ? deviceKey('guest-practice') : undefined;
 
   let homeRevision = 0;
+  window.addEventListener('orikite:discuss', e => openCourseInChat(e.detail.id, e.detail.topic));
+  window.addEventListener('orikite:practice', async () => { await loadHome(); await loadGraph(); });
   async function loadHome() {
     const revision = ++homeRevision;
     const owner = deviceKey('home');
@@ -873,6 +876,7 @@
     }
     if (outdated()) return;
     appState.homeData = data;
+    if (appState.graphData?.nodes?.length) renderGraph();
     renderHeaderIdentity();
     renderHome();
   }
@@ -1723,7 +1727,9 @@
 
     const svgEl = $('graphConstellationSvg');
     if (svgEl) {
-      const core = nodes.filter(n => n.courseId === 'python-intro');
+      const core = nodes.filter(n => n.courseId === appState.courseId && !n.courseId.startsWith('user-') && n.progress);
+      const heading = svgEl.parentElement.querySelector('.constellation-title');
+      if (heading && core.length) heading.textContent = core[0].courseTitle;
       svgEl.parentElement.hidden = !core.length;
       if (core.length) TopicPath.draw(svgEl, core, appState.graphData.links, {
         phone:true, choose:openConceptDetail, en:appState.lang === 'en',
@@ -1794,7 +1800,7 @@
         ${node.progress?.quizTotal ? `<p class="concept-evidence">${en ? 'Correct answers' : '累计答对'} ${node.progress.quizCorrect} / ${node.progress.quizTotal}</p>` : ''}
         <div class="concept-actions">
           ${appState.auth?.authenticated ? `<button type="button" class="btn-solid" id="askConcept">${en ? 'Ask tutor' : '问 AI 导师'}</button>` : ''}
-          ${courseId === 'python-intro' ? `<button type="button" class="btn-solid" id="practiceConcept">${en ? 'Practice' : '练习此知识点'}</button>` : ''}
+          ${!courseId.startsWith('user-') ? `<button type="button" class="btn-solid" id="practiceConcept">${en ? 'Practice' : '练习此知识点'}</button>` : ''}
         </div>
       </div>
       ${relatedLinks.length ? `<h4 class="sub-heading">${en ? 'Related concepts' : '关联知识点'}</h4><div class="card-list">${relatedLinks.map(l => `

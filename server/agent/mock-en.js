@@ -1,16 +1,17 @@
 /* Offline English lessons use the same topic IDs and assessment state. */
-const { course } = require('../data/course_en');
+const { getBuiltin } = require('../data/course');
 const { translate, display } = require('../locale');
 const { overallProgress } = require('../../public/progress');
 const phases = { not_started: 'Not started', preview: 'Previewing', learning: 'Learning', reviewing: 'Reviewing', mastered: 'Mastered' };
-const topic = id => course.chapters.flatMap(c => c.knowledgePoints).find(k => k.id === id);
+
 function questionBlock(questions, index = 0) {
   const q = display(questions[index]);
   return q ? `**Question ${index + 1} of ${questions.length}**\n\n${q.q}\n\n${(q.options || []).map((o, i) => `${'ABCD'[i]}. ${o}`).join('\n')}\n\nReply A, B, C, or D.` : 'Choose a topic and ask for a quiz to begin.';
 }
 module.exports = function generate(turn) {
   const { ctx, intent } = turn;
-  const kp = topic(turn.kp?.id || ctx.learning.currentKpId);
+  const course = getBuiltin(ctx.activeCourseId || 'python-intro', 'en');
+  const kp = course?.chapters.flatMap(c => c.knowledgePoints).find(k => k.id === (turn.kp?.id || ctx.learning.currentKpId));
   if (turn.gate?.quiz) {
     const gate = turn.gate;
     return `📌 Complete the **${translate(gate.label)}** before moving on.\n\n` +
@@ -28,7 +29,7 @@ module.exports = function generate(turn) {
     return hits.length ? '**Source excerpts**\n\n' + hits.map((h, i) => `**${i + 1}. ${h.docId}**\n\n${String(h.content).slice(0, 300)}`).join('\n\n') + '\n\n> Offline demo: these are original source excerpts. Connect a model for an explanation in English.'
       : 'No matching passages found in this material. Try a different question or choose a chapter.';
   }
-  if (intent === 'course_overview') return `📚 **${course.title}**\n\n${course.description}\n\n` + course.chapters.map(ch => `**${ch.title}**\n${ch.knowledgePoints.map(k => '- ' + k.title).join('\n')}`).join('\n\n') + '\n\nTry **Preview variables** to begin.';
+  if (intent === 'course_overview') return `📚 **${course.title}**\n\n${course.description}\n\n` + course.chapters.map(ch => `**${ch.title}**\n${ch.knowledgePoints.map(k => '- ' + k.title).join('\n')}`).join('\n\n') + '\n\nSelect the first topic to begin.';
   if (intent === 'progress') return '**Your learning journey**\n\n' + course.chapters.flatMap(ch => ch.knowledgePoints.map(k => `- ${k.title}: ${phases[ctx.learning.kps[k.id]?.phase] || phases.not_started}`)).join('\n');
   if (intent === 'answer') {
     const check = turn.toolResult || turn.checkResult;
@@ -44,5 +45,5 @@ module.exports = function generate(turn) {
     if (intent === 'review') return `🔁 **Review: ${kp.title}**\n\n${kp.summary}\n\n${kp.keyPoints.map(k => '- ' + k).join('\n')}\n\nExplain these ideas in your own words, then try **Review test** to verify your understanding.`;
     return `📖 **${kp.title}**\n\n${kp.summary}\n\n**Key ideas**\n${kp.keyPoints.map(k => '- ' + k).join('\n')}\n\n**Example**\n${kp.example}\n\n**Common pitfalls**\n${kp.pitfalls.map(k => '- ' + k).join('\n')}\n\nTry **Quiz** to check your understanding, or ask about anything that is unclear.`;
   }
-  return 'I can guide you through **Preview → Learn → Review**. Try **Preview variables**, **Learn loops**, **Quiz**, **Review**, **My progress**, or **Course overview**.\n\nThis is offline demo mode, using built-in lessons. Connect a model for open-ended explanations.';
+  return 'I can guide you through **Preview → Learn → Review**. Try **Preview**, **Learn**, **Quiz**, **Review**, **My progress**, or **Course overview**.\n\nThis is offline demo mode, using built-in lessons. Connect a model for open-ended explanations.';
 };

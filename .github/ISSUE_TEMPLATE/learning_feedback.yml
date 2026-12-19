@@ -1,0 +1,32 @@
+name: Learning feedback / 试学反馈
+description: Tell us what helped or where you got stuck / 哪一步有用，哪一步让你停下来了？
+title: "[Lesson] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Leave out contact details, API keys, private materials and account data.
+        内容公开可见，请勿填写联系方式、密钥、私人课件或账号信息。
+  - type: input
+    id: lesson
+    attributes:
+      label: Course and lesson / 课程和小节
+      placeholder: "Biology, lesson 2 / 生物学第 2 节"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Device / 使用设备
+      options:
+        - Mobile web / 手机网页
+        - Desktop web / 电脑网页
+        - Desktop app / 桌面版
+        - Local build / 本地运行
+  - type: textarea
+    id: experience
+    attributes:
+      label: What worked or could be clearer? / 哪一步有帮助，哪里还想改进？
+      description: A specific question or step is especially helpful. / 能指出具体题目或操作步骤就更好了。
+    validations:
+      required: true

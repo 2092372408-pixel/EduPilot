@@ -24,7 +24,8 @@ window.TopicPath = (() => {
     svg.replaceChildren();
     const route = edges.filter(e => e.provenance === 'curated_course_map' && e.confirmed && e.relation === 'prerequisite');
     const levels = [], positions = new Map();
-    let rest = nodes.filter(n => n.courseId === 'python-intro');
+    const python = nodes[0]?.courseId === 'python-intro';
+    let rest = [...nodes];
     while (rest.length) {
       const layer = rest.filter(n => !route.some(e => e.target === n.id && rest.some(p => p.id === e.source)));
       if (!layer.length) break;
@@ -37,7 +38,10 @@ window.TopicPath = (() => {
       levels.push(layer);
       rest = rest.filter(n => !positions.has(n.id));
     }
-    const width = phone ? 340 : 760, height = phone ? 250 : 385;
+    const breadth = Math.max(3, ...levels.map(layer => layer.length));
+    const depth = Math.max(3, levels.length);
+    const width = phone ? 340 + (breadth-3)*112 : 760 + (depth-3)*245;
+    const height = phone ? 250 + (depth-3)*89 : 385 + (breadth-3)*109;
     const w = phone ? 102 : 200, h = phone ? 52 : 78;
     const accent = 'var(--primary,var(--brand,#2458db))';
     svg.setAttribute('viewBox','0 0 ' + width + ' ' + height);
@@ -45,6 +49,7 @@ window.TopicPath = (() => {
     svg.setAttribute('aria-label',en?'Suggested learning order':'建议学习路线');
     svg.setAttribute('height',height*zoom);
     svg.style.width = zoom*100 + '%';
+    if (!phone) svg.style.minWidth = (width * 0.78) + 'px';
     const defs=make('defs',{},svg);
     for(const [id,color] of [['pathArrow','#96a8c1'],['pathSelected',accent]]) {
       const marker=make('marker',{id,viewBox:'0 0 9 9',refX:7,refY:4.5,markerWidth:5,markerHeight:5,orient:'auto'},defs);
@@ -52,10 +57,10 @@ window.TopicPath = (() => {
     }
     levels.forEach((level,i) => {
       if(!phone) make('text',{x:135+245*i,y:32,'text-anchor':'middle',fill:'var(--text-2,#54667e)','font-size':14,'font-weight':650},svg,
-        (en?['Foundations','Core patterns','Putting it together']:['基础概念','核心用法','组合应用'])[i]);
+        !python ? (en ? 'Step ' : '第 ') + (i+1) + (en ? '' : ' 步') : (en?['Foundations','Core patterns','Putting it together']:['基础概念','核心用法','组合应用'])[i]);
       level.forEach((node,j) => {
         const row = j - (level.length-1)/2;
-        positions.set(node.id,phone?{x:170+row*112,y:36+89*i}:{x:135+245*i,y:210+row*109});
+        positions.set(node.id,phone?{x:width/2+row*112,y:36+89*i}:{x:135+245*i,y:210+(breadth-3)*54.5+row*109});
       });
     });
     const lines = [];
@@ -95,7 +100,10 @@ window.TopicPath = (() => {
       make('title',{},g,node.title);
       make('rect',{x:-w/2,y:-h/2,width:w,height:h,rx:phone?11:14,fill:active?'var(--primary-light,var(--brand-soft,#e7efff))':'var(--panel,var(--surface,#fff))',
         stroke:active?accent:'var(--border-strong,#cfdaeb)','stroke-width':active?2:1.2},g);
-      make('text',{y:phone?-4:-6,'text-anchor':'middle','font-size':phone?13:17,'font-weight':660,fill:active?accent:'var(--text,var(--ink,#172c48))'},g,labels[Number(node.kpId.slice(2))-1]||node.title);
+      const title = python ? labels[Number(node.kpId.slice(2))-1] || node.title : node.title;
+      const limit = phone ? (en ? 13 : 7) : (en ? 21 : 10);
+      const caption = title.length > limit ? title.slice(0,limit-1).trimEnd()+'…' : title;
+      make('text',{y:phone?-4:-6,'text-anchor':'middle','font-size':phone?13:17,'font-weight':660,fill:active?accent:'var(--text,var(--ink,#172c48))'},g,caption);
       make('text',{y:phone?14:20,'text-anchor':'middle','font-size':phone?10.5:14,fill:status?color:'var(--text-2,var(--ink-secondary,#62748c))'},g,'● '+captions[status]);
       g.onclick = () => choose(node.id);
       g.onmouseenter = g.onfocus = () => highlight(node.id);

@@ -104,6 +104,7 @@ const _cache = new Map(); // courseId → { allow:Set, deny:Set }
 
 /** 构建某课程的"可联网词表"（课程标题/章/知识点/教材正文 + 领域词） */
 function buildVocab(courseId) {
+  const builtin = require('../data/course').getBuiltin(courseId) || builtinCourse;
   const allow = new Set();
   for (const w of DOMAIN) { allow.add(w); for (const t of tokenize(w)) allow.add(t); }
 
@@ -123,8 +124,8 @@ function buildVocab(courseId) {
       for (const kp of ch.knowledgePoints || []) for (const t of tokenize(kp.title)) allow.add(t);
     }
   } else {
-    for (const t of tokenize(builtinCourse.title + ' ' + builtinCourse.description)) allow.add(t);
-    for (const ch of builtinCourse.chapters) {
+    for (const t of tokenize(builtin.title + ' ' + builtin.description)) allow.add(t);
+    for (const ch of builtin.chapters) {
       for (const t of tokenize(ch.title)) allow.add(t);
       for (const kp of ch.knowledgePoints) {
         for (const t of tokenize([kp.title, kp.summary, (kp.keyPoints || []).join(' '), (kp.pitfalls || []).join(' ')].join(' '))) allow.add(t);

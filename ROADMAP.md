@@ -4,7 +4,20 @@ This roadmap communicates current direction, not a delivery promise. Priorities 
 
 Suggestions and discussion are welcome through [GitHub Issues](https://github.com/2092372408-pixel/Orikite/issues).
 
+## In this branch
+
+- Preload five bilingual courses with worked lessons, graded questions and explanations.
+- Let guests try a lesson and review mistakes before signing in. Save subsequent practice under the learner’s account.
+- Keep external reading separate from the built-in lessons.
+
 ## Shipped
+
+### [v2.5.1](docs/releases/v2.5.1.md)
+
+- Switch between course outlines and conversation history. Edit a message to start a branch with shared course progress.
+- Automatically select built-in tutoring skills, with a manual override.
+
+Earlier release notes cover [v2.5.0](docs/releases/v2.5.0.md), [v2.4.0](docs/releases/v2.4.0.md), [v2.3.0](docs/releases/v2.3.0.md) and [v2.2.0](docs/releases/v2.2.0.md).
 
 ### v2.1.0
 

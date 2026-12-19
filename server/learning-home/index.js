@@ -55,7 +55,8 @@ function collect({ uid, builtinCourse, sessions, lang }) {
   validateUid(uid, lang);
   const catalog = registry.listDynamicCourses();
   const watched = [];
-  const views = [{ view: builtinCourse, source: 'builtin' }, ...catalog.map(meta => ({ view: registry.dynamicCourseView(meta), source: 'upload' }))];
+  const views = [{ view: builtinCourse, source: 'builtin' },
+    ...require('../data/course').listBuiltins(lang).slice(1).map(view => ({ view, source: 'builtin' })), ...catalog.map(meta => ({ view: registry.dynamicCourseView(meta), source: 'upload' }))];
   const courses = views.map(({ view, source }) => {
     const scopeId = uid + '@' + view.id;
     const session = sessions.get(scopeId);
