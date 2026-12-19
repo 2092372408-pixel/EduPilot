@@ -171,7 +171,7 @@ window.OrikiteLibrary = (() => {
     button(actions, t('浏览课程库', 'Browse courses'), courses);
     const personal = saved();
     for (const [index, skill] of personal.concat(builtins()).entries()) {
-      const row = button(dialog, '', () => detail(skill), 'lib-row');
+      const row = button(dialog, '', () => detail(skill), 'lib-row skill-row');
       const badge = add(row, 'span', skill.path ? ['Aa', '?', '↳', '⌘', '✎'][index - personal.length] : '✦', 'lib-badge');
       badge.ariaHidden = 'true';
       add(row, 'strong', skill.name);

@@ -802,7 +802,7 @@
 
   let homeRevision = 0;
   window.addEventListener('orikite:discuss', e => openCourseInChat(e.detail.id, e.detail.topic));
-  window.addEventListener('orikite:practice', loadHome);
+  window.addEventListener('orikite:practice', async () => { await loadHome(); await loadGraph(); });
   async function loadHome() {
     const revision = ++homeRevision;
     const owner = deviceKey('home');
@@ -876,6 +876,7 @@
     }
     if (outdated()) return;
     appState.homeData = data;
+    if (appState.graphData?.nodes?.length) renderGraph();
     renderHeaderIdentity();
     renderHome();
   }
@@ -1726,7 +1727,9 @@
 
     const svgEl = $('graphConstellationSvg');
     if (svgEl) {
-      const core = nodes.filter(n => n.courseId === 'python-intro');
+      const core = nodes.filter(n => n.courseId === appState.courseId && !n.courseId.startsWith('user-') && n.progress);
+      const heading = svgEl.parentElement.querySelector('.constellation-title');
+      if (heading && core.length) heading.textContent = core[0].courseTitle;
       svgEl.parentElement.hidden = !core.length;
       if (core.length) TopicPath.draw(svgEl, core, appState.graphData.links, {
         phone:true, choose:openConceptDetail, en:appState.lang === 'en',

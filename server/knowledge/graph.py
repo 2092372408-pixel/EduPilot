@@ -152,7 +152,7 @@ def build(payload):
                 edges.extend(make_edge(chapter_node["id"], n["id"], "contains", "course_outline") for n in chapter_concepts)
 
     for cid, prefix, pairs in [
-        ("spanish-intro", "es", [(3, 4), (4, 6), (5, 6)]),
+        ("spanish-intro", "es", [(1, 2), (2, 4), (3, 4), (4, 6), (5, 6)]),
         ("calculus-intro", "ca", [(1, 3), (2, 3), (3, 4), (1, 5), (4, 6), (5, 6)]),
         ("biology-intro", "bi", [(1, 2), (2, 3), (3, 4), (3, 5), (5, 6)]),
         ("survey-intro", "su", [(1, 3), (2, 4), (1, 5), (3, 6), (5, 6)]),
